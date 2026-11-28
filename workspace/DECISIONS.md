@@ -39132,3 +39132,372 @@ market-1e8e467c85be. Full QT 07:00:31-07:23:21 UTC: exit 0, 0 FAIL, 344 rows, st
 run 2). Fingerprint 6467949c20cddecb at the start. FEATURES row stays 🔨 Working (Run A built, Run B next); nothing moved
 to Live. Two founder questions open (an unscaled new viewport; Crop as New Page and the read on load). Pushes and the
 end fingerprint in CLOSEOUT-LOG.md.
+
+## D-1413
+### D-1413 — Answers to REPORT_2026-12-06: unscaled viewports and Crop as New Page (2026-11-28, logged by the main session; build in viewports Run B)
+Founder, verbatim: "Answers to REPORT_2026-12-06 (log in DECISIONS; Run B):
+1 A new, unscaled viewport keeps the scale around it (nothing changes on drawing it), but shows amber "Not scaled: using the sheet scale" and is listed in Needs attention until scaled.
+2 Crop as New Page: if the crop is fully inside one viewport, the new page takes that viewport's scale; otherwise the sheet scale. Read on load only suggests viewports (D-1410 Q4)."
+Readings (Run B):
+- 1: Run A's rule stands (an unscaled viewport reads the box around it, else the sheet scale). Run B adds the amber
+  state on the box and in the viewport list, and a Needs attention entry per unscaled viewport, cleared when it is
+  scaled. Where the scale it falls back to is a parent viewport's, the label still reads as the founder wrote it.
+- 2: Crop as New Page: a crop fully inside one viewport (the innermost one holding it all, as shapes are placed) gives
+  the new page that viewport's scale; a crop that is not fully inside one viewport takes the sheet scale. A crop inside
+  an unscaled viewport takes what that viewport reads (its fallback). Read on load creates no viewport; it only offers
+  found scales as suggestions (D-1410 Q4).
+
+## D-1413 (part b)
+### D-1413 (part b) — Correction: the unscaled label names the scale it uses (2026-11-28, logged by the main session; Run B)
+Founder, verbatim: "D-1413 correction: the unscaled viewport's label names the scale it actually uses: "Not scaled:
+using the sheet scale" or "Not scaled: using <outer viewport name>'s scale". Crop inside an unscaled viewport taking the
+scale it uses: fine."
+- Replaces part a's "the label still reads as the founder wrote it": the amber label reads "Not scaled: using the sheet
+  scale" when it falls back to the sheet, and "Not scaled: using <outer viewport name>'s scale" when it falls back to a
+  parent viewport (the innermost scaled one around it). The crop reading of part a is confirmed.
+
+## D-1414
+### D-1414 — Night run 2026-12-07 (2026-11-28, from 14:34 UTC; logged by the main session)
+Founder's brief, verbatim:
+"RUN, unattended, NO time limit, from morning-report-2026-12-06/NEXT-RUN.md in this order: (1) the deletion answers + worker import check; (2) groundwater depth input + its Needs attention flag; (3) viewports Run B with my two answers above. Standing rules as always (hard rules 12–14, heartbeats; gate helpers; no client or book names; no keys; no Live moves; founder projects read-only; throwaways purged). Fingerprint baseline 6467949c20cddecb; if different, run the read-only check; my own edits → adopt; anything else → stop and report. Max 2 builders; checkpoint after every item; if usage runs low, stop at an item boundary and close out.
+Close-out when done: merge origin/staging if anything came in, fold migrations, prove, gates, FULL quantity table 0 FAIL, name scans, mirror, purge, fingerprint, ONE push per repo. Report in morning-report-2026-12-07, real bids first, with NOTE_FOR_ABDULLAH.md (migration ids, what testers will notice). Status to me at the push."
+Run start (main session):
+- 14:34 UTC: every repo on umer-dev, clean, even with origin (app b5e0652, api bb95bb8, infra c771613, market e027fe0);
+  origin/staging has nothing new; locks free; 13 bench containers Up; founder digest 6467949c20cddecb = baseline.
+- Power check (D-1401 1): not retried; the read was refused by the permission check twice on 12-05. The run treats the
+  laptop as possibly on battery: a checkpoint after every item, a heartbeat every minute.
+- D-numbers: item 1 D-1415 (D-1411 deletion changes + worker import check), item 2 D-1416 (D-1409 groundwater depth +
+  Needs attention), item 3 D-1417 (viewports Run B per D-1410, D-1412, D-1413 a and b).
+- Builders: A items 1 then 2; B item 3.
+
+## D-1415 — Deletion changes (D-1411 2 and 3) and the worker import check, readings before building (builder A, run 2026-12-07)
+**Status:** Accepted (2026-11-28, logged before any change, builder A; the founder's D-1411 2, 3 and "Add").
+- **Day 30, rows whatever the files did (D-1411 2):** at erasure the bucket is listed under every prefix of the
+  subject first; each object becomes a *bare file reference* on the deletion record: its key cut after its last uuid
+  segment (so a file name in a key, as `project-file/<ws>/<project>/<file>/<name>`, is never kept: the reference is
+  `project-file/<ws>/<project>/<file>/`) and the size of the objects under it. A prefix whose listing fails is kept
+  whole as a reference with no size. Then the files are deleted; a reference is dropped only once a listing under it
+  comes back empty (confirmed deleted). Then the rows go, whatever the file pass did. The record's old
+  `failed_prefixes` becomes `file_refs` (`[{key, size}]`); its error text keeps only the reference and the error's
+  kind or code, never a key with a name in it.
+- **Every row holding personal data or project content:** a workspace's row (everything it owns cascades). For an
+  account: every row whose key to the person cascades (memberships, sessions, notifications to them, Forum posts and
+  media, time sessions, visits, their own themes and requests: read from the database's own foreign keys, so a new
+  table is covered), the invitations they sent and those addressed to them (workspace and project), notifications
+  whose actor they are (the line names them), and their name and address wherever text copies them: `audit_log`
+  (actor name, target, before, after), `takeoff_item_event.actor_name`, estimate comments ("— <name>, <date>").
+  Then the user row: deleted when nothing else names it; otherwise kept as a tombstone with every personal field
+  cleared, named "Former member" (email `erased-<uuid>@erased.invalid`, an unusable password).
+- **Retry and the day-40 alert:** the nightly job retries every record with references left (each night counted);
+  when a record still has references on day 40 (its erase date + 10 days) every platform admin is told once (the
+  worker's error log, the app, an email: the stuck-purge channel). Replaces "after 3 nights". The retry goes on after.
+- **Greyed during the grace (D-1411 3):** the member list carries `deleting_on` (the account's erase date) for a
+  member whose account is deleted; the row shows greyed with "Deleting on <date>". **After erasure** every
+  attribution reads "Former member": the tombstone's name is "Former member" and the short-name helper answers
+  "Former member" for an erased address, so created by, changed by, comments and the share links list all read it.
+- **The worker import check (D-1411 Add):** in the founder-gate hook, after a valid quiet, before a save of a `.py`
+  file under `intelcost-app-fastapi/app/` with the editor tools (Write, Edit, MultiEdit), the hook builds the file's
+  new content and asks the bench worker container (`intelcost-bench-worker-1`, a read-only exec of python on stdin)
+  to compile it and import the workers' modules (`app.worker.celery_app` and every module Celery includes) with
+  that one file's new content in place of the old (an import hook in that process; nothing written). A failure
+  refuses the save with the error's last line, and the quiet stamp is not spent. A shell write into a `.py` file
+  under `app/` is refused outright (its content cannot be read before it lands): save api Python with the editor
+  tools. A check that cannot run (no Docker, no worker container) refuses too. New file
+  `.claude/hooks/worker-import-check.js`, mirrored in `intelcost-infra/workspace/.claude/hooks/`; the gates hash
+  changes, so older pass stamps are void (D-1400). Proof: a deliberate broken save on a scratch change, refused.
+- Migration (one file, revises the head at the time): `deletion_record.file_refs` from `failed_prefixes`, which is
+  dropped; downgrade puts the keys back. Notes shown to users carry no D-number.
+
+## D-1417 — Viewports Run B, readings before building (builder B, night run 2026-12-07, 2026-11-28 14:45 UTC)
+**Status:** Accepted as readings of the approved spec (`docs/tasks/viewports_spec.md`, D-1410), Run A's api and lib
+(D-1412 part b) and the founder's D-1413 (a, b). Built in checkpoints, each a commit and SECTION.md.
+- **Viewport tool** (Scale group, beside Scale and Dimension): drag a box on the sheet; a small popover asks its name
+  (blank: the api's "Viewport n") with Create and "Create and set its scale". A partial overlap is refused before the
+  call with the api's own sentence (`overlapRefusal`), and an api 422 is shown as it comes.
+- **Boxes:** a thin dashed outline, the name and scale in a tag at the top-left corner; hidden with Markups. An unscaled
+  box is amber, its tag naming what it really uses (D-1413 b): "Not scaled: using the sheet scale", or "Not scaled:
+  using <outer viewport name>'s scale" (the innermost scaled box around it). With nothing to fall back to (no scaled
+  box around it and no sheet scale) it reads "Not scaled" alone: its shapes count 0 and stale, as Run A measures them.
+  With the Select tool a click on a tag selects the box: it drags by its tag and resizes by its corners; let go, it is
+  saved (PATCH).
+- **Re-derive dialog (D-1410 a):** after a create, move, resize or delete whose api answer lists `changes`, a dialog
+  lists each item "Pipe A: 240.0 LF → 80.0 LF" (stale said), with OK and Undo. No change: a toast says none moved.
+- **One undo step:** each create, move, resize, rename or delete is one Ctrl+Z step on the sheet (the session
+  history's custom step, as a scale change is, D-642). Undo of a create deletes it; of a move puts the box back; of a
+  delete creates it again with its name, box and scale (the restore route with its new uuid). The api re-derives the
+  shapes each time, so every quantity comes back to what it was. A box made again keeps one holder, so a later redo or
+  undo acts on its new uuid.
+- **Calibrate per viewport:** the Calibrate tool's two points set the scale of the innermost box under the first point,
+  else the sheet scale. The Scale menu (preset, custom) sets the scale of the box picked with "Set its scale" (popover
+  or the list), shown as a chip "Scaling <name>" beside the Scale control until it is saved, cleared, or the sheet
+  changes; with no box picked it sets the sheet scale as today. Undo and redo per viewport (`?viewport_uuid=`).
+- **Viewports list** (Scale menu, "Viewports on this sheet"): name, scale (amber label when unscaled), shapes inside,
+  Rename, Set scale, Show (zooms to it), Delete (asks first; the before/after dialog follows).
+- **Measuring:** a draft takes the box under its first point; the cursor tip, live quantity and dimension read that
+  box's scale (`scaleAt`); the tip says "Crosses <name>'s edge: measured at the sheet scale" once the pointer leaves
+  it. "Sheet not scaled" becomes "Not scaled here" when the point has no scale to read while the sheet has viewports.
+  The hover panel reads each shape's own stored place (`viewport_uuid`, `viewport_flag`).
+- **Crossing flag on shapes:** an amber dashed edge over a crossing shape; the hover panel says "Crosses <name>'s edge:
+  measured at the sheet scale"; the item's row on the Sheets panel says "1 shape crosses a viewport" (the api's
+  `crossing`). A deduct `apart` says "Deduct alone in its viewport: subtracts nothing".
+- **Legend:** a row whose shapes on the sheet sit at more than one scale lists them in its tooltip; a crossing item's
+  row carries the amber mark. **Sheets panel:** the ruler icon's tooltip lists every scale on the sheet; amber when a
+  viewport has no scale. **Paste:** the copied shapes' scale is that of their place (their first shape's), the
+  target's the scale at the paste point, rescaled as between sheets today. **Print:** each box and its tag drawn.
+- **GPS Export (D-1410 b):** reads the sheet scale only and leaves out, by `placeShape`, the page's export shapes
+  (utility lines, trenches, pits, structures, bores) inside a viewport, and the drawing's linework pieces wholly inside
+  a box; the dialog and the README say "n shapes in viewports not exported". The surfaces come from the saved Calculate
+  as today (earthwork keeps the sheet scale, its viewports out of scope, D-1410 Q3).
+- **Crop as New Page (D-1413 a 2, b):** the api gives the new page the scale of the innermost viewport holding the
+  whole crop (its own, else what it falls back to), else the sheet scale; none: unscaled as today. Stored as a preset
+  scale is (the source's label and unit). One pure function each side (`crop_scale` / `cropScale`), QT rows on both.
+- **Needs attention (D-1413 a 1):** Estimating's panel lists "Viewports not scaled (n)", each sheet and box with its
+  amber label; a click opens the sheet. Not lines, so not in the line count; the icon goes amber. Gone once scaled.
+- **Read on load (D-1410 Q4):** when a sheet's waiting printed scales hold two or more different scales, the sheet
+  shows "n scales found: draw a viewport for each?" with each scale's "Draw its viewport": it arms the Viewport tool
+  with that scale queued for the box drawn next. The reader knows where the scale text is printed, not the drawing's
+  extent, so no box is proposed and nothing is created without the estimator drawing it.
+- **Viewer and guest seats:** the boxes, tags and list read only; no tool.
+- **Sub-item preview:** `lib/takeoff/subItems/env.ts` callers get each shape's own scale if the checkpoint allows; else
+  left for the next run and said so (the api's stored figures are already per shape, D-1412).
+
+## D-1416 — Groundwater when no bores exist (D-1409), readings before building (builder A, run 2026-12-07)
+**Status:** Accepted (2026-11-28, logged before any change, builder A; the founder's D-1409). Dewatering stays Working.
+- **Where the input lives:** the project's earthwork assumptions, beside the design water buffer:
+  `earthwork_assumptions.groundwater_depth_ft` (null: not entered), read and saved with the geotech settings
+  (`GET /geotech`, `PUT /geotech/settings`; a save that leaves the field out keeps it). On screen: Bores › Slope rule,
+  under the buffer, "Groundwater depth (ft below grade, from geotech)", empty = not entered, one undo step.
+- **Bores override:** the depth is used only while no bore of the project has a water reading (a depth or "not
+  encountered": both are the geotech's own water). With any reading the bores' design water is used everywhere and
+  the depth is not (the field says "Not used: the bores' water readings override it.").
+- **Depth below grade to an elevation, per run:** at every knot of a run's profile the water is the existing grade
+  there (the surveyed existing ground where it is drawn; where none is, the run's own start surface, as its typed
+  grades or rims) less the depth. So the water follows the ground; a trench whose bottom is below that line has a
+  dewatering stretch and Calculate writes its dewatering line, priced or manual by the method as for bore water
+  (D-1331). A structure pit reads it the same way at its point. The depth is in the Calculate key (bores' key), so
+  entering or changing it marks Calculate out of date; a project without one keeps the key it had.
+- **The flag:** Needs attention on the Estimating tab, "Groundwater not entered: dewatering not priced.", on any
+  project with utility runs (an `is_utility` item) and neither a bore water reading nor a project depth. It clears
+  as soon as either is entered (no Calculate needed for the flag itself).
+- Pure rules in `lib/takeoff/earthwork/water/groundwater.ts`; the profile in `utilities/breakpoints.ts`. QT rows with
+  hand-worked answers through the app's profile and quantities. Migration revises D-1415's. No Live move.
+
+## D-1418
+### D-1418 — Idle tabs: no whole-project re-read every minute; the founder gate counts only real activity (2026-11-28, ~16:50 UTC; logged by the main session; this run)
+Founder, verbatim: "I'm closing my tabs now. Queue for this run (after the drafts are saved, before Run B): (1) find what in
+the app re-reads the whole project and workspace every minute on an idle tab (which code, since when; likely tonight's
+sharing/deletion/rule-note checks or a realtime fallback); fix it to fetch only what changed, or stop when the tab is
+hidden. (2) The founder-active check counts only real activity (writes, and loads I start by clicking); idle automatic
+refreshes don't count. Prove with an idle tab left open: runs are not blocked."
+Context: 14:41-16:42 UTC both builders were held by about 40 GET requests a minute (at :08-:13 past each minute) from an
+open tab on P08 (test) and a founder workspace; no founder edits. Nothing was saved.
+Readings:
+- Order this run: builder A's drafts (D-1415, D-1416) are saved and proved first; then (1) D-1418 part 1 and (2)
+  D-1418 part 2 (the read-only investigation may start at once); then viewports Run B (D-1417) from builder B's drafts.
+- (1) Report which code fires the minute re-read and the commit that added it (git log/blame), then fix it: fetch only
+  what changed (or rely on realtime) and pause while the tab is hidden; the fix is an app change, smoke-proved with an
+  idle throwaway tab (network log: no whole-project re-read per minute, hidden tab sends nothing but the heartbeat).
+- (2) founder-active.sh counts as activity only writes (POST/PUT/PATCH/DELETE) and loads the founder starts (a page
+  navigation or a click-driven read), not automatic refreshes. How a click-driven read is told from an automatic one is
+  decided from what the api log can see (for example a request header the app sets on automatic refreshes); the reading
+  goes in DECISIONS before code. Proof: an idle throwaway tab left open while founder-active is run repeatedly reads
+  quiet; a click and a write read active. founder-active.sh and the hook are gate scripts (D-1402): stamps void.
+
+## D-1418 (part b) — Idle tabs and the founder gate, readings before building (builder B, 2026-11-28 ~18:10 UTC)
+**Status:** Accepted as readings of D-1418. Investigation read only (the api log through `docker compose logs`, the
+app and api code, git log); the fix is drafted in builder B's scratch, nothing saved.
+- **What re-read the project every minute (part 1).** It was not new code tonight. The founder's tab was hidden or
+  backgrounded. A browser wakes a hidden tab's timers about once a minute, so the realtime socket's 5 s ping
+  (`core/realtime/socket.ts`, PING_MS) misses the api's 20 s silence limit (`realtime/schemas.py` SILENCE_SECONDS,
+  "No ping for 20 seconds"). The api closes the socket; the tab reconnects at its next wake. Every reconnect
+  refetches every query on screen (`core/realtime/provider.tsx`, onReconnect → `invalidateQueries`, D-13).
+  - In the api log: one `WebSocket /api/realtime` accepted each minute and about 55 GETs right after it. The GETs
+    cover the whole takeoff page (sheets, items, markups, earthwork, estimate, equipment, weather), the workspace
+    (`/api/workspace`, capability, classification, assembly), `auth/me` and `resolve`. There were no founder writes:
+    4 work-session heartbeats and 7 token refreshes in 200 minutes.
+  - Where it came from: the silence limit and the ping came in F8 Block A (api 029a9f3 and app 8a4239c, 2026-09-25).
+    The reconnect refetch came in F8 Block A/B (8a4239c, 45f77be, 2026-09-25); the "delta" exception came in 3f29e11
+    (2026-10-21). An idle tab sent no GET when the gate was checked on 2026-11-15, but that tab was visible. A hidden
+    tab is what shows the problem.
+- **Fix (app), part 1:** a reconnect heard while the tab is hidden only notes that a refetch is owed. The one refetch
+  runs when the tab is shown again (`visibilitychange`). A visible tab refetches on reconnect as before (D-13 stands).
+  Lists that read only what changed (`meta.onReconnect: "delta"`) are unchanged. A hidden tab then sends nothing but
+  the socket's reconnect and the heartbeat. Interval queries (invitations, delete rules) already pause while hidden
+  (React Query's default).
+- **How a read the founder starts is told from an automatic one (part 2).** The api's access log shows the method,
+  the path and the query string, not headers. So the mark is a query parameter, not a header. The app's one fetch
+  site (`core/api/client.ts`) adds `ic_auto=1` to a GET that starts while the tab is hidden, or with no input in the
+  15 s before it. Inputs are a click, a key, a wheel, a touch, a back or forward navigation, window focus, the tab
+  shown again, and the page load itself. The api ignores unknown query parameters, so no api change is needed. Writes
+  are never marked.
+- **`founder-active.sh` (part 2):** a GET with `ic_auto=1` no longer counts toward the 5 minutes of quiet. Everything
+  else stands: any write other than the work-session heartbeat or a visit is an edit, and an unmarked GET (a read the
+  founder started, or one from an app build before this fix) counts as the founder being there. Until the app ships,
+  the gate behaves as today (the safe direction).
+  - It is a gate script (D-1402), so pass stamps go void. The live hook and the `workspace/.claude/hooks/` mirror
+    need no change.
+- **Proof planned:** a smoke with an idle throwaway tab on the Takeoff page, visible and then hidden for over 5
+  minutes:
+  - the network log shows no whole-project re-read per minute while hidden, and one catch-up when the tab is shown;
+  - automatic reads carry `ic_auto=1`;
+  - founder-active, run with a guard list naming the throwaway, reads quiet while the tab is idle, and active after a
+    click and after a write.
+- **Order:** this saves after builder A's drafts are in (A holds the app tree), then viewports Run B (D-1417).
+
+## D-1415 (part b) — The worker import check reads the source; it does not run the import (builder A, 18:25 UTC)
+Measured 18:07 UTC: a real import of the workers' modules (`app.worker.celery_app` and Celery's includes) in the worker
+container takes about 18 s, past the hook's 10 s limit (a hook over its limit lets the call through). So the check
+reads instead of imports: (1) the new content compiles; (2) every app import it makes resolves (the module exists and
+defines the name, read with `ast`); (3) every other app module still finds what it imports from this one. The host
+sends the files' text (reading the bind mount from the container is slow on Windows). 1.2 to 2.5 s a save. It catches
+what took the workers down on 12-05 (a broken string), a missing module and a removed or misspelt name; it does not
+catch an error that only running the module shows (a bad name inside a function, a failing call at import). The hook's
+timeout in `.claude/settings.json` was not changed (configuration, not a builder's to change).
+
+## D-1418 (part c)
+### D-1418 (part c) — Real activity includes zoom, pan, drags and keys (2026-11-28, logged by the main session; this run)
+Founder, verbatim: "Fix 2 change: "real activity" in the last 15 s includes mouse wheel (zoom), pointer drags (pan,
+draw), key presses and clicks, not only clicks and typing. Add to the proof: an active zoom/pan session with no clicks
+for 60 s reads ACTIVE."
+Readings:
+- The app's input list for the 15 s window is: wheel, pointer down and pointer moves while a button is held (pan, draw,
+  drag), key presses, clicks, touch, back/forward, focus and the tab shown again, and the page load.
+- A zoom or pan may send no request at all, and founder-active reads only the api log. So while real input continues,
+  the app sends one small unmarked activity request (at most every 30 s, only while input happened in the last 15 s and
+  the tab is visible) that founder-active counts as activity. Writes still count; marked automatic reads still do not.
+- Proof adds: a throwaway tab zoomed and panned with no click for 60 s reads ACTIVE on founder-active; the same tab left
+  idle (visible, then hidden) reads quiet.
+
+## D-1418 (part d) — Real activity includes zoom, pan and drags: readings (builder B, 2026-11-28 ~18:25 UTC)
+**Status:** Accepted as readings of part c. Replaces part b's input list; the rest of part b stands. Drafted, not saved.
+- **Real input**, which opens the 15 s window: wheel (zoom), pointer down, pointer move with a button held (pan, draw,
+  drag), key down, click, touch, back or forward navigation, window focus, the tab shown again, and the page load.
+  A pointer move with no button held is not input.
+  - A GET started inside the window goes unmarked.
+  - A GET started outside it, or from a hidden tab, gets `ic_auto=1` (`core/api/activity.ts`).
+- **The activity read:** while real input goes on, `RealtimeConnection` (`core/realtime/provider.tsx`) checks every
+  5 s. When input came in the last 15 s, the tab is shown, and no activity read went in the last 30 s, it sends one
+  `GET /api/workspace/{workspace}/capability?ic_active=1`.
+  - That is an existing, cheap read of the member's capability map. It needs no new api route.
+  - It goes unmarked, so founder-active counts it: a founder zooming and panning with no click reads ACTIVE.
+  - `ic_active=1` only makes the log line say why the read was sent; the api ignores it.
+  - Guests and signed-out tabs send none.
+- **founder-active.sh:** as drafted in part b (a GET with `ic_auto=1` does not count); no further change. The
+  activity read lands under the workspace, so the gate labels it "a founder workspace".
+- **Proof adds:**
+  - a throwaway tab zoomed and panned with no click for 60 s reads ACTIVE;
+  - the same tab idle, visible and then hidden, reads quiet;
+  - a click and a write read active.
+
+## D-1419
+### D-1419 — Hook limit 25 s for the worker import check; Real bid A and B groundwater stays empty (2026-11-28, logged by the main session; build next run)
+Founder, verbatim, answering the 12-07 questions: "Q1 Yes: hook limit 25 s; log any check over 10 s. Q2 Leave Real bid A
+and B groundwater empty; they should show the Needs attention flag."
+Readings:
+- Q1 (next run, not during tonight's close-out): raise the PreToolUse hook timeout in .claude/settings.json to 25 s (the
+  founder's explicit authorization for that one settings change), switch the worker import check (D-1415) from reading the
+  source to running the real import of the worker modules (about 18 s measured), and log every check that takes over
+  10 s (time, file, duration) to a log outside git. The mirror carries settings.json and the hooks equal; the gates hash
+  changes (D-1402). Proof: a deliberate broken save that only the real import catches is refused; one slow check is logged.
+- Q2: no depth is entered on Real bid A or Real bid B; both keep "Groundwater not entered: dewatering not priced." in
+  Needs attention, as built (D-1416). Nothing to build.
+
+## D-1420
+### D-1420 — Sub-item preview at each shape's own scale (2026-11-28, logged by the main session; build next run)
+Founder, verbatim: "Sub-item preview: yes, each shape's own scale (matching the stored quantities). QT row: a sub-item on
+a shape inside a 1" = 10' viewport on a 1" = 30' sheet, preview equals stored."
+- The app's sub-item preview (lib/takeoff/subItems/env.ts) uses each shape's own scale (its viewport's, by the same
+  placing rule as the api), so the preview equals the stored figure. Hard rule 2: the lib stays pure.
+- QT row (both engines): a sub-item on a shape inside a 1" = 10' viewport on a 1" = 30' sheet; the preview equals the
+  stored quantity, with the hand-worked answer.
+
+## D-1421
+### D-1421 — Sheet viewports to Live (2026-11-28, the founder's confirmation; logged by the main session)
+Founder, verbatim: "Viewports: I tested them on localhost and they work. Move "Sheet viewports" to Live in FEATURES (my
+confirmation). The sub-item preview fix (each shape's own scale) still goes in the next run."
+- FEATURES: "Sheet viewports" moves from 🔨 Working to ✅ Live, with its flow, files (api takeoff/viewport.py,
+  drawing/crop.py and the viewport routes; app lib/takeoff/viewports.ts and the Viewport tool) and the spec link; the
+  spec moves to docs/archive/; the MANAGER row is dropped. The Live row notes the one open follow-up: the sub-item
+  preview at each shape's own scale (D-1420, next run).
+- Done in tonight's close-out (it holds the workspace files).
+
+## D-1422
+### D-1422 — Scale menu: remove "Check a printed length" (2026-11-28, logged by the main session; build next run)
+Founder, verbatim: "from the scale button, remove check a printed length, we already have a dimension button to check
+lengths".
+- The Scale menu keeps Calibrate Scale, Add Custom Scale, Viewports on this sheet and the scale lists; "Check a printed
+  length" is removed from it (and its dialog, if nothing else opens it). The Dimension tool stays the way to check a
+  length. Smoke: the Scale menu without the entry; Dimension still measures.
+
+## D-1422 (part b)
+### D-1422 (part b) — Also from the site-join panel (2026-11-28, logged by the main session; build next run)
+Founder, verbatim: "yes remove it from there too" (the site-join panel's "Check a printed length on <sheet>",
+useSiteJoin.tsx).
+- "Check a printed length" is removed everywhere: the Scale menu (ScaleControls.tsx), the site-join panel
+  (useSiteJoin.tsx), the toast and handler in ProjectTakeoff.tsx, and ScaleCheckDialog.tsx with whatever only it uses.
+  The Dimension tool checks lengths. Smoke: neither place shows it; Dimension still measures; site joining still works.
+
+## D-1423
+### D-1423 — Change a viewport's scale from its tag (2026-11-28, logged by the main session; build next run)
+Founder, verbatim (screenshot of the tag "Viewport 1 1/2" = 1'-0""): "can you make this clickable so user can change
+scale from here too from the list".
+Readings:
+- The scale part of a viewport's tag (or "Not scaled: ..." on an unscaled one) becomes a button. A click opens the same
+  scale list as the Scale menu (architectural, engineering, the workspace's custom scales), with the viewport's current
+  scale ticked; picking one sets that viewport's scale through the existing route, with the before/after quantities
+  dialog and one undo step (D-1410 a), exactly as from the Scale menu.
+- The name part keeps dragging the box (moving it), so a click on the scale never starts a move. Keyboard: the button is
+  focusable and opens with Enter or Space. Tokens only.
+- Smoke: on a throwaway, change a viewport's scale from its tag, see before/after, undo it; drag by the name still moves.
+
+## D-1423 (part b)
+### D-1423 (part b) — "Calibrate this viewport…" in the tag's list (2026-11-28, logged by the main session; build next run)
+Founder, verbatim: "Item 4: yes, add "Calibrate this viewport…" at the bottom of the tag's scale list."
+- The tag's scale list ends with "Calibrate this viewport…", which starts the calibrate flow aimed at that viewport (as
+  the Scale menu's Calibrate Scale does with that viewport targeted), with the same before/after and undo. Smoke adds it.
+
+## D-1424
+### D-1424 — A "Site conditions" dialog for weather and groundwater (2026-11-28, logged by the main session; build next run)
+Founder, verbatim: "Item 5: yes, its own dialog, named "Site conditions": weather station, work start, contract weather
+table, lost-days preview, AND the project groundwater depth (with a link to bores/soil layers when they exist). Opened
+from the Setup line, the estimate's Weather row and every weather/groundwater Needs attention entry. Equipment Settings
+keeps a one-line link "Site conditions… (<station>)". No price changes; QT unchanged to the cent. Tell me where the
+groundwater input lives today."
+Context: today the Setup "Weather: …" line, the estimate's Weather row and the weather Needs attention entries all open
+Equipment Settings (EstimatingView.tsx, setEquipmentSettingsOpen), whose Weather section (features/equipment-library/
+Weather.tsx, D-1331) holds the controls. The groundwater depth (D-1416) lives in the takeoff page's Bores panel, Slope rule
+section (features/takeoff/earthwork/geotech/SlopeRuleSection.tsx, mounted in BoresPanel.tsx, saved through useBores.tsx
+with an undo step), beside the water buffer.
+Readings:
+- New "Site conditions" dialog with: the weather station, the work start, the contract weather table, the lost-days
+  preview (moved from Equipment Settings › Weather, same controls and saves), and the project groundwater depth (the same
+  setting and save as the Bores panel, with its undo), plus "Bores and soil layers…" opening the Bores panel on the
+  takeoff page when the project has any bores or soil layers.
+- The Bores panel keeps its depth field too (one stored value, two places to edit it), unless the founder says to move it.
+- Opened from: the Setup line (renamed "Site conditions: <station> · groundwater <n ft | not entered>"), the estimate's
+  Weather row, and every weather or groundwater Needs attention entry (including "Groundwater not entered: dewatering not
+  priced."). Equipment Settings keeps one line, "Site conditions… (<station>)", that opens it.
+- No price changes: the full quantity table equal to the cent with the previous run; smoke opens it from each entry point.
+
+## D-1424 (part b)
+### D-1424 (part b) — Groundwater depth in both places (2026-11-28, logged by the main session; build next run)
+Founder, verbatim: "Groundwater depth: keep it in the Bores panel too, same stored value, same label in both places;
+editing either updates the other immediately."
+- The Bores panel keeps its field; Site conditions has the same field with the same label ("Groundwater depth (ft below
+  grade, from geotech)"), both reading and writing the one stored value through one shared query, so an edit in either
+  shows in the other at once (same tab without reload; other tabs through realtime). One undo step per edit. Smoke: edit
+  in each place, see the other update.
+
+## D-1414 (part b) — Close-out of the 12-07 night run (2026-11-28, from 22:40 UTC; times in morning-report-2026-12-07/CLOSEOUT-LOG.md)
+Built and proved: D-1415 (deletion changes D-1411 2, 3 and the worker import check; migration d1415b3e7a92; api 64c9659,
+app 907c868, infra c67c0e1, 67d1a07), D-1416 (groundwater depth when no bores, D-1409; migration d1416c8a2f61; api
+4672128, app 56fdf50, infra 67d1a07), D-1418 (idle tabs and the founder gate; app 737bbf7, infra e5cd48a), D-1417
+(viewports Run B; app 4d9016e, api d5c2101, infra 7196440; no migration). Migrations one file per commit, one head
+d1416c8a2f61, the bench at it; nothing folded. Nothing came in from origin/staging or origin/umer-dev. Gates on HEAD
+fresh (gates 170edc71e3f9): app app-570bc30d86b9, api api-e3313f9a469a, market market-1e8e467c85be. Full QT
+23:01:27-23:30:30 UTC: exit 0, 0 FAIL, 344 rows, stamp qt-b4ce1929e8c7. Fingerprint 6467949c20cddecb at the start.
+Founder answers logged during the close-out and applied to the workspace files and NEXT-RUN.md: D-1419 (Q1 hook limit
+25 s next run; Q2 real-bid groundwater stays empty), D-1420 (sub-item preview per shape, next run), D-1421 (Sheet
+viewports moved to ✅ Live on the founder's confirmation; spec to docs/archive/; the only Live move), D-1422 (a, b),
+D-1423 (a, b), D-1424 (a, b) queued. Dewatering (D-1331), deletion changes and the idle-tab fix stay 🔨 Working. No
+settings.json or hook change. Pushes and the end fingerprint in CLOSEOUT-LOG.md.
