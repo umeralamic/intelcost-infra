@@ -10,6 +10,8 @@
 #
 # Quiet (D-1284) means both: no founder edit in the window, and no founder request at all in the last 5
 # minutes except the open tab's own heartbeat. Run it before EACH save of a batch (the gate spends the stamp).
+# D-1418: a read the app made on its own (the app marks it `ic_auto=1`: a refetch with no click, key, navigation or
+# tab return in the 15 s before it, or from a hidden tab) is not the founder at work and does not count. Writes count.
 #
 # Exit 0: quiet. Exit 1: the founder is active (say so, and wait or ask). Exit 2: it could not tell (no
 # guard list, no api log): treat it as active.
@@ -56,11 +58,13 @@ const heartbeat = (path) => /\/work-session(\/|$)|\/visit$/.test(path);
 const QUIET_MIN = 5;
 const quietSince = Date.now() - QUIET_MIN * 60 * 1000;
 const tick = (method, path) => method === "PATCH" && /\/work-session(\/|$)/.test(path);
+// D-1418: an automatic read (a refetch the app made on its own, marked ic_auto=1) is not the founder at work.
+const automatic = (method, query) => method === "GET" && /[?&]ic_auto=1(&|$)/.test(query ?? "");
 const seen = new Map();
 for (const line of fs.readFileSync(0, "utf8").split("\n")) {
-  const m = line.match(/(\d{4}-\d\d-\d\dT[\d:]+)\S* .*"(GET|POST|PUT|PATCH|DELETE) (\/api\/workspace\/([0-9a-f-]{36})(?:\/project\/([0-9a-f-]{36}))?[^ ?]*)/);
+  const m = line.match(/(\d{4}-\d\d-\d\dT[\d:]+)\S* .*"(GET|POST|PUT|PATCH|DELETE) (\/api\/workspace\/([0-9a-f-]{36})(?:\/project\/([0-9a-f-]{36}))?[^ ?]*)(\?[^ ]*)?/);
   if (!m) continue;
-  const [, at, method, path, ws, pj] = m;
+  const [, at, method, path, ws, pj, query] = m;
   const label = pj && projects[pj] ? projects[pj] : workspaces.has(ws) ? "a founder workspace" : null;
   if (!label) continue;
   const s = seen.get(label) ?? { n: 0, edits: 0, lastEdit: null, last: at, lastSeen: null };
@@ -69,7 +73,7 @@ for (const line of fs.readFileSync(0, "utf8").split("\n")) {
     s.edits += 1;
     s.lastEdit = at;
   }
-  if (!tick(method, path) && Date.parse(`${at}Z`) >= quietSince) s.lastSeen = at;
+  if (!tick(method, path) && !automatic(method, query) && Date.parse(`${at}Z`) >= quietSince) s.lastSeen = at;
   s.last = at;
   seen.set(label, s);
 }
