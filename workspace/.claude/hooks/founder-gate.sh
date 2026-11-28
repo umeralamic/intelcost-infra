@@ -43,6 +43,12 @@
 # D-1388 (the founder's D-1384 Q6): every git push in the legacy repo (intelcost/, read-only: fetch and pull only)
 # is refused, in any form, --dry-run included.
 #
+# D-1415 (the founder's D-1411 "Add"): after a valid quiet, an editor save (Write, Edit, MultiEdit) of a .py file under
+# intelcost-app-fastapi/app/ runs worker-import-check.js beside this file: the new content compiled and every app import
+# to and from it resolved, read from the source in the bench worker container (a read-only exec, nothing written,
+# about 1.2-2.5 s; a real import of the workers' modules takes about 18 s, past the hook's 10 s); a failure refuses the
+# save and leaves the stamp unspent. A shell write into such a file is refused (its content cannot be read first).
+#
 # Reads the tool call as JSON on stdin and blocks (exit 2, reason on stderr), as the rule 7 and D-592 hooks do.
 # Each refusal is appended to .private/founder-gate.log.
 
@@ -119,9 +125,18 @@ valid() { # <file>: fresh and made by the current gate scripts
   [ -n "$gates_now" ] || gates_now=$(bash "$root/intelcost-infra/qt-key.sh" --gates 2>/dev/null) || gates_now=''
   [ -n "$gates_now" ] && grep -qx "gates $gates_now" "$1"
 }
+import_check=''
 if [ -n "$commits" ]; then
   while IFS=$'\t' read -r tag kind arg; do
     [ -n "$tag" ] || continue
+    # D-1415: api Python is saved only where the worker import check can read the new content first.
+    if [ "$tag" = IMPORTSHELL ]; then
+      refuse "a shell write into api Python ($kind)" \
+        "Blocked by D-1415 (the worker import check): a shell write into $kind, api Python the workers may import.
+Its new content cannot be read before it lands, so it cannot be checked. Save api Python with the editor tools
+(Write, Edit), which the check reads: it compiles the file and checks every app import to and from it first."
+    fi
+    [ "$tag" = IMPORT ] && import_check="$kind"
     if [ "$tag" = COMMITBAD ]; then
       refuse "git commit in $kind with $arg" \
         "Blocked by D-1367: a git commit in the $kind repo with $arg commits a tree other than the staged one, which no gate read. Stage by name, then commit the staged tree (app, api: intelcost-infra/gate-commit.sh)."
@@ -212,6 +227,18 @@ at=''
 if [ -n "$at" ]; then
   age=$((now - at))
   if [ "$age" -ge -5 ] && [ "$age" -le "$max_age" ]; then
+    # D-1415 (the founder's D-1411 "Add"): before a save of api Python, the workers must still import with the new
+    # content. Refused, the stamp is not spent, so the corrected save goes through on the same quiet.
+    if [ -n "$import_check" ]; then
+      why=$(printf '%s' "$input" | node "$here/worker-import-check.js" 2>/dev/null)
+      if [ $? -ne 0 ]; then
+        refuse "${what}: the worker import check failed (${why:-no reason given})" \
+          "Blocked by D-1415 (the worker import check): ${what}.
+With this content the workers' modules do not import, so every worker and beat would stop on the reload:
+  ${why:-the check gave no reason}
+Fix the content and save again (the quiet stamp was not spent)."
+      fi
+    fi
     # D-1284: one quiet, one save. The stamp is spent here, so the next save in a batch runs
     # founder-active again, and stops the batch if the founder became active.
     rm -f "$stamp" 2>/dev/null

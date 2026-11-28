@@ -13,6 +13,12 @@ with ids only. An account deleted: sign-in answers account_deleted, its access t
 deleted with it; restored with its password; deleted and erased: the user row gone. An account whose work another
 workspace keeps is anonymized, not deleted. A failed file delete is retried nightly and the platform admins told
 once at the third failed retry (captured, rolled back: no one is told). The guard refuses a founder id first.
+
+D-1415 (the founder's D-1411 2 and 3): a file whose delete fails on day 30 leaves a bare reference on the record
+(the key cut after its last uuid, no file name; its size) while the rows go; the retry confirms it deleted and drops
+it; the admins are told once on day 40, no longer at the third night. A deleted member stays in the roster with the
+day they are erased; after erasure the audit log holds no copy of their address and reads Former member; comments
+they signed read Former member; the short name of an erased account is Former member.
 """
 
 import guard  # noqa: F401  (first: the protected projects refused before any read or write, D-667)
@@ -197,12 +203,56 @@ async def run() -> int:
         check("d1407-account-restored", back.status_code, 200)
         solo = {"Authorization": f"Bearer {back.json()['access_token']}"}
         check("d1407-own-workspace-back", (await client.get(f"/api/workspace/{w2}", headers=solo)).status_code, 200)
+        # D-1415: a file whose key carries its name, in a project of the solo workspace; its delete fails on day 30.
+        p2 = (await client.post(f"/api/workspace/{w2}/project", headers=solo, json={"name": "fx.qt-del solo"})).json()["uuid"]
+        fid = uuid_module.uuid4()
+        named_key = storage.build_key("project-file", uuid_module.UUID(w2), uuid_module.UUID(p2), str(fid), "qt d1415 named probe.txt")
+        storage.put_bytes(named_key, b"qt d1415 probe 17", "text/plain")
         check("d1407-account-deleted-again", (await client.post("/api/auth/me/delete", headers=solo, json={"password": passwords[solo_email]})).status_code, 200)
         solo_uuid = made_users[-1]
-        counts = force(solo_uuid)
+        real_delete = storage.delete_prefix
+
+        def refused(prefix: str, **kw: Any) -> int:
+            if w2 in prefix:
+                raise OSError("injected: the bucket refused the delete")
+            return real_delete(prefix, **kw)
+
+        try:
+            storage.delete_prefix = refused  # type: ignore[assignment]
+            counts = force(solo_uuid)
+        finally:
+            storage.delete_prefix = real_delete  # type: ignore[assignment]
         check("d1407-account-erased", (counts["workspaces"], counts["accounts"], counts["anonymized"]), (1, 1, 0))
+        check("d1415-day30-files-failed", counts["files_failed"], 1)
         async with SessionFactory() as s:
             check("d1407-user-row-gone", await s.scalar(select(User.id).where(User.uuid == uuid_module.UUID(solo_uuid))), None)
+            check("d1415-rows-gone-whatever-files", (await s.scalar(select(Workspace.id).where(Workspace.uuid == uuid_module.UUID(w2))), await s.scalar(select(Project.id).where(Project.uuid == uuid_module.UUID(p2)))), (None, None))
+        rec2 = await record_of(w2)
+        refs = rec2.file_refs if rec2 else None
+        check("d1415-bare-reference", refs, [{"key": f"project-file/{w2}/{p2}/{fid}/", "size": 17}])
+        check("d1415-no-name-kept", ("probe" in repr(refs), "named" in repr(refs), "probe" in (rec2.error or "") if rec2 else None), (False, False, False))
+        check("d1415-file-still-there", storage.list_keys(f"project-file/{w2}/"), [named_key])
+        check("d1415-not-cleared", rec2.files_cleared_at is None if rec2 else None, True)
+        with SyncSessionFactory() as s:
+            out = erase.retry_files(s, datetime.now(UTC), only=uuid_module.UUID(w2))
+        check("d1415-retry-clears", (out["retried"], out["retry_failed"], out["alerted"]), (1, 0, 0))
+        rec2 = await record_of(w2)
+        check("d1415-confirmed-deleted", (rec2.file_refs, rec2.files_cleared_at is not None, rec2.files_deleted) if rec2 else None, ([], True, 1))
+        check("d1415-file-gone", storage.list_keys(f"project-file/{w2}/"), [])
+        # The bare reference rule (pure): cut after the last uuid, never the object's own segment.
+        u1, u2, u3 = (str(uuid_module.uuid4()) for _ in range(3))
+        check("d1415-ref-file-name", erase.bare_reference(f"project-file/{u1}/{u2}/{u3}/Site plan.pdf"), f"project-file/{u1}/{u2}/{u3}/")
+        check("d1415-ref-pages", erase.bare_reference(f"takeoff/{u1}/{u2}/pages/{u3}/3"), f"takeoff/{u1}/{u2}/pages/{u3}/")
+        check("d1415-ref-uuid-named", erase.bare_reference(f"takeoff/{u1}/{u2}/snippets/{u3}.png"), f"takeoff/{u1}/{u2}/")
+        check("d1415-ref-logo", erase.bare_reference(f"workspace-logo/{u1}/{u3}.png"), f"workspace-logo/{u1}/")
+        check("d1415-ref-community", erase.bare_reference(f"community/{u1}/{u3}-poster.jpg"), f"community/{u1}/")
+        # Comments signed by the erased person read Former member; others' stay.
+        cell = "\n".join(["Check depth — QT Worker, 11/2/2026", "Looks right — Pat D, 11/3/2026", "Revised — QT Worker, 11/4/2026"])
+        resigned = "\n".join(["Check depth — Former member, 11/2/2026", "Looks right — Pat D, 11/3/2026", "Revised — Former member, 11/4/2026"])
+        check("d1415-comments-resigned", erase.resign_comments(cell, "QT Worker"), resigned)
+        from app.core.names import short_name
+
+        check("d1415-short-name-erased", (short_name(None, f"erased-{u1}@erased.invalid"), short_name("Former member", f"erased-{u1}@erased.invalid"), short_name("Sara Williams", "s@x.io")), ("Former member", "Former member", "Sara W."))
         rec = await record_of(solo_uuid)
         check("d1407-account-record", (rec.kind, rec.outcome) if rec else None, ("account", "deleted"))
 
@@ -214,12 +264,28 @@ async def run() -> int:
         p3 = (await client.post(f"/api/workspace/{w3}/project", headers=worker, json={"name": "fx.qt-del kept"})).json()["uuid"]
         check("d1407-worker-deleted", (await client.post("/api/auth/me/delete", headers=worker, json={"password": passwords[worker_email]})).status_code, 200)
         worker_uuid = made_users[-1]
+        # D-1415: during the grace the member list keeps them, with the day they are erased (the roster greys them).
+        roster = {m["user_uuid"]: m.get("deleting_on") for m in (await client.get(f"/api/workspace/{w3}/member", headers=host)).json()}
+        async with SessionFactory() as s:
+            due = await s.scalar(select(User.erase_after).where(User.uuid == uuid_module.UUID(worker_uuid)))
+        check("d1415-deleting-on-listed", (worker_uuid in roster, roster.get(worker_uuid) is not None and datetime.fromisoformat(roster[worker_uuid].replace("Z", "+00:00")) == due), (True, True))
+        check("d1415-others-not-deleting", sorted(v for k, v in roster.items() if k != worker_uuid and v is not None), [])
         counts = force(worker_uuid)
         check("d1407-anonymized", counts["anonymized"], 1)
+        roster_after = [m["user_uuid"] for m in (await client.get(f"/api/workspace/{w3}/member", headers=host)).json()]
+        check("d1415-gone-from-roster", worker_uuid in roster_after, False)
+        with SyncSessionFactory() as s:
+            from sqlalchemy import text as sql
+
+            wid = s.scalar(select(Workspace.id).where(Workspace.uuid == uuid_module.UUID(w3)))
+            copies = s.scalar(sql("SELECT count(*) FROM audit_log WHERE workspace_id = :w AND (strpos(coalesce(target, ''), :e) > 0 OR strpos(coalesce(before::text, ''), :e) > 0 OR strpos(coalesce(after::text, ''), :e) > 0 OR strpos(coalesce(actor_name, ''), :n) > 0)"), {"w": wid, "e": worker_email, "n": "QT worker"})
+            signed = s.scalars(sql('SELECT DISTINCT a.actor_name FROM audit_log a JOIN "user" u ON u.id = a.actor_user_id WHERE a.workspace_id = :w AND u.uuid = :u'), {"w": wid, "u": uuid_module.UUID(worker_uuid)}).all()
+        check("d1415-audit-no-copies", copies, 0)
+        check("d1415-audit-former-member", list(signed), ["Former member"])
         async with SessionFactory() as s:
             row = await s.scalar(select(User).where(User.uuid == uuid_module.UUID(worker_uuid)))
             kept = await s.scalar(select(Project.id).where(Project.uuid == uuid_module.UUID(p3)))
-            check("d1407-anonymized-row", (row.email == f"erased-{worker_uuid}@erased.invalid", row.full_name, row.is_active) if row else None, (True, None, False))
+            check("d1407-anonymized-row", (row.email == f"erased-{worker_uuid}@erased.invalid", row.full_name, row.is_active) if row else None, (True, "Former member", False))
             check("d1407-their-work-kept", kept is not None, True)
 
         # A file delete that fails: retried nightly, the admins told once at the third failure. Rolled back.
@@ -240,15 +306,17 @@ async def run() -> int:
                 storage.delete_prefix = flaky  # type: ignore[assignment]
                 erase.outbox.commit_and_drain = lambda sess: sess.flush()  # type: ignore[assignment,attr-defined]
                 erase.mail.queue = lambda *a, **k: told.append("mail")  # type: ignore[assignment,attr-defined]
-                rec = DeletionRecord(kind="workspace", subject_uuid=probe, requested_at=datetime.now(UTC), erase_after=datetime.now(UTC), erased_at=datetime.now(UTC), prefixes=[f"project-file/{probe}/"], failed_prefixes=[f"project-file/{probe}/"])
+                day30 = datetime.now(UTC) - timedelta(days=12)
+                rec = DeletionRecord(kind="workspace", subject_uuid=probe, requested_at=day30 - timedelta(days=30), erase_after=day30, erased_at=day30, prefixes=[f"project-file/{probe}/"], file_refs=[{"key": f"project-file/{probe}/", "size": None}])
                 s.add(rec)
                 s.flush()
                 seen = []
-                for night in range(1, 6):
-                    fail[0] = night < 5
-                    out = erase.retry_files(s, datetime.now(UTC), only=probe)
-                    seen.append((rec.failed_retries, out["alerted"], rec.files_cleared_at is not None))
-                check("d1407-retry-nights", seen, [(1, 0, False), (2, 0, False), (3, 1, False), (4, 0, False), (4, 0, True)])
+                # D-1415: nights on day 31, 32, 39 (no alert), day 40 (told once), day 41 (not again), day 42 (cleared).
+                for day, ok in ((31, False), (32, False), (39, False), (40, False), (41, False), (42, True)):
+                    fail[0] = not ok
+                    out = erase.retry_files(s, day30 + timedelta(days=day - 30, seconds=1), only=probe)
+                    seen.append((day, rec.failed_retries, out["alerted"], rec.files_cleared_at is not None))
+                check("d1415-retry-day40", seen, [(31, 1, 0, False), (32, 2, 0, False), (39, 3, 0, False), (40, 4, 1, False), (41, 5, 0, False), (42, 5, 0, True)])
                 admins = s.scalar(select(__import__("sqlalchemy").func.count()).select_from(User).where(User.is_platform_admin.is_(True))) or 0
                 check("d1407-told-once-each", len(told), admins)
             finally:
@@ -276,7 +344,7 @@ async def run() -> int:
         check("d1407-throwaways-removed", len(left), 0)
     for line in wrong:
         print(line)
-    print(f"account and workspace deletion (D-1407): {n} rows, {'all right' if not wrong else f'{len(wrong)} wrong'}")
+    print(f"account and workspace deletion (D-1407, D-1415): {n} rows, {'all right' if not wrong else f'{len(wrong)} wrong'}")
     return 1 if wrong else 0
 
 

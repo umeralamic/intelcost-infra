@@ -26,6 +26,11 @@
 //   - (D-1279 Q27) a new container of the same code: `docker compose|docker-compose ... run` of the service api,
 //     app or worker*, and `docker [container] run|create` of the image intelcost-bench-<api|app|worker*>[:tag]
 //     (it mounts the same source and reaches the same database and bucket), `--rm ... true` included.
+//
+// D-1415 (the founder's D-1411 "Add", the worker import check): after the first line, `IMPORT\t<path>` for an editor
+// save (Write, Edit, MultiEdit) of a .py file under intelcost-app-fastapi/app/ (the shell half runs
+// worker-import-check.js on it after a valid quiet), and `IMPORTSHELL\t<path>` for a shell write into one (refused:
+// its content cannot be read before it lands).
 
 const path = require("path").posix;
 
@@ -34,6 +39,9 @@ const APP =
 const API = /(^|\/)intelcost-app-fastapi\/(app\/|main\.py$|alembic\/)/;
 const REPO = /(^|\/)intelcost-app-(react|fastapi)(\/|$)/;
 const gated = (p) => APP.test(p) || API.test(p);
+// The api Python the workers may import (D-1415).
+const API_PY = /(^|\/)intelcost-app-fastapi\/app\/.+\.py$/;
+const imports = [];
 
 let input = "";
 process.stdin.on("data", (c) => (input += c));
@@ -48,7 +56,7 @@ process.stdin.on("end", () => {
   try {
     const what = decide(call);
     // Line 1: the gated action (or nothing). Then one line per git commit (D-1367).
-    const extra = commitsOf(call);
+    const extra = [...commitsOf(call), ...imports];
     if (what || extra.length) process.stdout.write([what, ...extra].join("\n"));
   } catch {
     process.stdout.write("?");
@@ -81,7 +89,9 @@ function decide(call) {
   if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(tool)) {
     const f = t.file_path ?? t.notebook_path ?? t.path;
     if (!f) return "";
-    return gated(resolve(cwd, f)) ? `a save to ${f}` : "";
+    const p = resolve(cwd, f);
+    if (/^(Edit|Write|MultiEdit)$/.test(tool) && API_PY.test(p)) imports.push(`IMPORT\t${f}`);
+    return gated(p) ? `a save to ${f}` : "";
   }
   if (/^(Bash|PowerShell)$/.test(tool)) {
     const cmd = String(t.command ?? "");
@@ -294,7 +304,10 @@ function writes(cmd, cwd) {
       }
       for (const tg of targets) {
         if (!tg || tg.startsWith("&") || tg.startsWith("$")) continue;
-        if (gated(resolve(base, tg))) return `a save to ${tg}`;
+        if (gated(resolve(base, tg))) {
+          if (API_PY.test(resolve(base, tg))) imports.push(`IMPORTSHELL\t${tg}`);
+          return `a save to ${tg}`;
+        }
       }
     }
   }
@@ -307,7 +320,11 @@ function writes(cmd, cwd) {
     /\b(?:write_text|write_bytes)\b[^\n]*?Path\(\s*r?["']([^"']+)["']\)/g,
   ];
   for (const re of inline)
-    for (const r of cmd.matchAll(re)) if (gated(resolve(base, r[1]))) return `a save to ${r[1]}`;
+    for (const r of cmd.matchAll(re))
+      if (gated(resolve(base, r[1]))) {
+        if (API_PY.test(resolve(base, r[1]))) imports.push(`IMPORTSHELL\t${r[1]}`);
+        return `a save to ${r[1]}`;
+      }
   return "";
 }
 

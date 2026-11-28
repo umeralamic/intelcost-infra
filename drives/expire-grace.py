@@ -1,7 +1,9 @@
-"""Bench only: end one throwaway's 30-day deletion grace now and erase it (D-1407), for a smoke.
+"""Bench only: end one throwaway's 30-day deletion grace now and erase it (D-1407, D-1415), for a smoke.
 
-    docker compose exec -T api sh -lc "cd /srv && python drives/expire-grace.py --workspace <uuid>"
-    docker compose exec -T api sh -lc "cd /srv && python drives/expire-grace.py --account <email>"
+    docker compose exec -T api sh -lc "cd /srv && python drives/expire-grace.py --workspace <uuid> [--fail-files]"
+    docker compose exec -T api sh -lc "cd /srv && python drives/expire-grace.py --account <email> [--fail-files]"
+    docker compose exec -T api sh -lc "cd /srv && python drives/expire-grace.py --day40 <subject uuid> [--fail-files]"
+    docker compose exec -T api sh -lc "cd /srv && python drives/expire-grace.py --retry <subject uuid>"
 
 Never an api route: the grace ends early only here, on the local bench, for a throwaway. Refused, before
 anything is read: ENVIRONMENT not local; any id or address on the guard list (founder workspaces and
@@ -9,11 +11,22 @@ accounts, protected and test projects, kept workspaces, the test copy, the seede
 module refuses a founder id on the command line at import as well); a workspace whose name, or an
 account whose address, does not start with `fx.`; a subject not deleted. Then it sets that subject's
 `erase_after` (and for an account, its own deleted workspaces') to now and runs the erasure for that
-subject alone: files first, rows after, its deletion record kept. Prints the record, no name or address.
+subject alone: references and files first, rows after, its deletion record kept.
+
+`--fail-files` (D-1415): in this process only, every file delete under the subject fails (as if the bucket
+refused it), so the day-30 erasure keeps bare file references while the rows go.
+`--day40 <subject>`: an erased throwaway's record with references left is moved to day 40 (its erase date
+10 days and a second back) and the nightly retry run for it alone: the admins' alert fires once. The alert's
+in-app notifications and emails are captured and rolled back (counted, never sent: a platform admin can be a
+founder account); the worker's error line is printed. `--retry <subject>`: the nightly retry for it alone, for
+real (no failure): its references cleared. Both take only a record erased in the last 24 hours whose subject
+is not on the guard list (the subject's row is gone, so its name cannot be read any more).
+Prints the record: ids, counts and references (keys cut after their last uuid, no names), never a name or address.
 """
 
 import guard  # noqa: F401  (first: the protected projects refused before any read or write, D-667)
 
+import logging
 import sys
 import uuid as uuid_module
 from datetime import UTC, datetime, timedelta
@@ -29,6 +42,7 @@ REFUSED_IDS = {
     TEST_COPY,
 }
 REFUSED_EMAILS = {*FOUNDER_EMAILS, FOUNDER_OWNER, SEEDED_EMAIL}
+MODES = ("--workspace", "--account", "--day40", "--retry")
 
 
 def refuse(why: str) -> int:
@@ -37,9 +51,11 @@ def refuse(why: str) -> int:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2 or argv[0] not in ("--workspace", "--account"):
-        return refuse("usage: --workspace <uuid> | --account <email>")
-    kind, value = argv[0], argv[1].strip().lower()
+    fail_files = "--fail-files" in argv
+    args = [a for a in argv if a != "--fail-files"]
+    if len(args) != 2 or args[0] not in MODES or (fail_files and args[0] == "--retry"):
+        return refuse("usage: --workspace <uuid> | --account <email> | --day40 <uuid> [--fail-files] | --retry <uuid>")
+    kind, value = args[0], args[1].strip().lower()
     if value in REFUSED_IDS or value in REFUSED_EMAILS:
         return refuse("that id or address is on the guard list")
 
@@ -47,6 +63,7 @@ def main(argv: list[str]) -> int:
 
     import app.models_registry  # noqa: F401
     from app.config import settings
+    from app.core import storage
     from app.database import SyncSessionFactory
     from app.features.auth.models import User
     from app.features.deletion import erase
@@ -57,7 +74,19 @@ def main(argv: list[str]) -> int:
         return refuse("this is not the local bench")
     now = datetime.now(UTC)
     with SyncSessionFactory() as session:
-        if kind == "--workspace":
+        if kind in ("--day40", "--retry"):
+            try:
+                subject = uuid_module.UUID(value)
+            except ValueError:
+                return refuse("not a uuid")
+            record = session.scalar(
+                select(DeletionRecord).where(DeletionRecord.subject_uuid == subject).order_by(DeletionRecord.id.desc()).limit(1)
+            )
+            if record is None or record.erased_at is None or record.erased_at < now - timedelta(hours=24):
+                return refuse("no record of that subject erased in the last 24 hours")
+            if not record.file_refs:
+                return refuse("that record has no file references left")
+        elif kind == "--workspace":
             workspace = session.scalar(select(Workspace).where(Workspace.uuid == uuid_module.UUID(value)))
             if workspace is None or not workspace.name.startswith("fx."):
                 return refuse("no throwaway workspace (named fx.) with that id")
@@ -84,16 +113,55 @@ def main(argv: list[str]) -> int:
                 .where(Workspace.owner_id == user.id, Workspace.deleted_at.is_not(None))
                 .values(erase_after=now - timedelta(seconds=1))
             )
-        session.commit()
-        counts = erase.erase_due(session, now, only=subject)
+
+        if fail_files:
+            real_delete = storage.delete_prefix
+
+            def refused(prefix: str, **_: object) -> int:
+                if str(subject) not in prefix:
+                    raise AssertionError("a delete outside the subject")  # never reached: the erasure is scoped
+                raise OSError("injected on the bench: the bucket refused the delete")
+
+            storage.delete_prefix = refused  # type: ignore[assignment]
+            logging.getLogger("app.features.deletion.erase").setLevel(logging.ERROR)
+
+        if kind == "--day40":
+            told: list[str] = []
+            erase.mail.queue = lambda *a, **k: told.append("email")  # type: ignore[assignment,attr-defined]
+            erase.outbox.commit_and_drain = lambda sess: sess.flush()  # type: ignore[assignment,attr-defined]
+            record.erase_after = now - erase.ALERT_AFTER - timedelta(seconds=1)
+            session.flush()
+            counts = erase.retry_files(session, now, only=subject)
+            from app.features.notification.models import Notification
+
+            notes = session.scalar(
+                select(__import__("sqlalchemy").func.count()).select_from(Notification).where(
+                    Notification.kind == "storage.purge_stuck", Notification.created_at >= now
+                )
+            )
+            alerted_at = record.retry_alerted_at
+            refs = list(record.file_refs)
+            session.rollback()  # the alert's notifications, the date moved and the counts: nothing kept
+            print(f"expire-grace: day 40 for {subject}: {counts}; told {notes} admin(s) in the app and {len(told)} by email "
+                  f"(captured, rolled back); alert time {alerted_at:%Y-%m-%d %H:%M:%S} UTC" if alerted_at else
+                  f"expire-grace: day 40 for {subject}: {counts}; no alert")
+            print(f"references left: {len(refs)}: " + ", ".join(f"{r['key']} ({r['size']} bytes)" for r in refs))
+            return 0
+        if kind == "--retry":
+            counts = erase.retry_files(session, now, only=subject)
+            print(f"expire-grace: retry for {subject}: {counts}")
+        else:
+            session.commit()
+            counts = erase.erase_due(session, now, only=subject)
+            print(f"expire-grace: erased {counts}")
         record = session.scalar(
             select(DeletionRecord).where(DeletionRecord.subject_uuid == subject).order_by(DeletionRecord.id.desc()).limit(1)
         )
-        print(f"expire-grace: erased {counts}")
         if record is not None:
             print(
                 f"record {record.uuid}: kind {record.kind}, subject {record.subject_uuid}, erased {record.erased_at:%Y-%m-%d %H:%M:%S} UTC, "
-                f"outcome {record.outcome}, files deleted {record.files_deleted}, prefixes failed {len(record.failed_prefixes)}"
+                f"outcome {record.outcome}, files deleted {record.files_deleted}, references left {len(record.file_refs)}"
+                + (": " + ", ".join(f"{r['key']} ({r['size']} bytes)" for r in record.file_refs) if record.file_refs else "")
             )
     return 0
 
