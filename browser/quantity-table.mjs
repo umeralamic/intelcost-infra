@@ -2028,6 +2028,7 @@ try {
     const stab = await import("/src/lib/takeoff/earthwork/stabilization.ts");
     const lines = await import("/src/lib/takeoff/earthwork/lines.ts");
     const cr = await import("/src/lib/takeoff/earthwork/utilities/continueRun.ts");
+    const gw = await import("/src/lib/takeoff/earthwork/water/groundwater.ts");
     const ov = await import("/src/lib/takeoff/earthwork/utilities/overlaps.ts");
     const rd = await import("/src/features/takeoff/earthwork/utilities/runDefaults.ts");
     const um = await import("/src/lib/takeoff/earthwork/utilities/materials.ts");
@@ -3083,6 +3084,8 @@ try {
         const s = sc.utilityScene(c.origin, { pipes: c.pipes, structures: c.structures });
         return { pipePoints: s.pipes.map((p) => p.points.map((pt) => pt.map(r2))), structureSpans: s.structures.map((t) => [r2(t.x), r2(t.z), r2(t.y0), r2(t.y1), t.r == null ? null : r2(t.r)]) };
       }
+      // D-1416 (the founder's D-1409): Needs attention's groundwater line, and the bores-override rule.
+      if (c.kind === "groundwater") return { attention: gw.groundwaterAttention(c.input), depth: gw.projectGroundwaterDepth(Boolean(c.input.boreReadings), c.input.depthFt) };
       // A run read through the profile builder: planes as single pieces, features, typed grades.
       if (c.kind === "profile") {
         const p = cat.resolvePipe(c.pipe);
@@ -3100,7 +3103,9 @@ try {
           odIn: p.od,
           idIn: p.id,
           bottoms: [],
-          water: null,
+          water: plane(c.water),
+          // D-1416: the project's depth below grade, only while no bore has a reading (bores override).
+          groundwaterDepthFt: gw.projectGroundwaterDepth(Boolean(c.boreReadings), c.groundwaterDepthFt ?? null),
           bores: [],
         });
         const r = q.runQuantities({
@@ -3119,7 +3124,7 @@ try {
           materials: { bedding: "imported", zone: "imported", backfill: "native" },
           restoration: null,
         });
-        return { excavationCY: r2(r.excavationCF / 27), notes: prof.notes, knots: prof.knots.length };
+        return { excavationCY: r2(r.excavationCF / 27), notes: prof.notes, knots: prof.knots.length, dewateringLF: r2(r.dewateringLF), dewaterLine: r.dewateringLF > 1e-9 ? ln.dewaterLine(r).name : null };
       }
       // A run on a profile: ends at s = 0 and s = length; layers and water by depth below the start surface.
       const p = cat.resolvePipe(c.pipe);

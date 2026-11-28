@@ -567,6 +567,82 @@ export const UTILITY_CASES = [
     expect: { excavationCY: 498.07, notes: ["Grade from rims: no surface here."] },
   },
 
+  // --- D-1416 (the founder's D-1409): groundwater from the project's depth below grade when no bore has a reading ---
+  {
+    // FG 100 flat, the trench bottom 94 (6 ft down); the geotech's groundwater 5 ft below grade: the water at 95 the
+    // whole 100 ft, 1 ft above the bottom: 100 LF of dewatering, and its line.
+    id: "util-1416-project-depth-wet",
+    kind: "profile",
+    pipe: SDR35_8,
+    path: [[0, 0], [100, 0]],
+    fg: { plane: [100, 0, 0], box: [-50, -50, 150, 50] },
+    trenchBottom: 94,
+    groundwaterDepthFt: 5,
+    layers: [{ ...CLAY_B, depth: null }],
+    expect: { dewateringLF: 100, dewaterLine: "Trench dewatering, sump pumping" },
+  },
+  {
+    // The same trench, the water 7 ft below grade (93): below the bottom: no dewatering, no line.
+    id: "util-1416-project-depth-dry",
+    kind: "profile",
+    pipe: SDR35_8,
+    path: [[0, 0], [100, 0]],
+    fg: { plane: [100, 0, 0], box: [-50, -50, 150, 50] },
+    trenchBottom: 94,
+    groundwaterDepthFt: 7,
+    layers: [{ ...CLAY_B, depth: null }],
+    expect: { dewateringLF: 0, dewaterLine: null },
+  },
+  {
+    // The depth is below the existing grade, which rises 100 → 104 over the run: the water 93 + 0.04x crosses the
+    // flat bottom 94 at x = 25, so the last 75 ft are below it: 75 LF.
+    id: "util-1416-follows-grade",
+    kind: "profile",
+    pipe: SDR35_8,
+    path: [[0, 0], [100, 0]],
+    eg: { plane: [100, 0.04, 0], box: [-50, -50, 150, 50] },
+    trenchBottom: 94,
+    groundwaterDepthFt: 7,
+    layers: [{ ...CLAY_B, depth: null }],
+    expect: { dewateringLF: 75 },
+  },
+  {
+    // A bore reading overrides it: the bores' design water at 90 (below the bottom 94) with the project's depth 5 ft
+    // also typed (which alone gives 100 LF): 0 LF.
+    id: "util-1416-bore-overrides-dry",
+    kind: "profile",
+    pipe: SDR35_8,
+    path: [[0, 0], [100, 0]],
+    fg: { plane: [100, 0, 0], box: [-50, -50, 150, 50] },
+    water: { plane: [90, 0, 0], box: [-50, -50, 150, 50] },
+    boreReadings: true,
+    trenchBottom: 94,
+    groundwaterDepthFt: 5,
+    layers: [{ ...CLAY_B, depth: null }],
+    expect: { dewateringLF: 0 },
+  },
+  {
+    // And the other way: the bores' water at 96 with the project's depth 7 ft (which alone gives 0): 100 LF.
+    id: "util-1416-bore-overrides-wet",
+    kind: "profile",
+    pipe: SDR35_8,
+    path: [[0, 0], [100, 0]],
+    fg: { plane: [100, 0, 0], box: [-50, -50, 150, 50] },
+    water: { plane: [96, 0, 0], box: [-50, -50, 150, 50] },
+    boreReadings: true,
+    trenchBottom: 94,
+    groundwaterDepthFt: 7,
+    layers: [{ ...CLAY_B, depth: null }],
+    expect: { dewateringLF: 100 },
+  },
+  // Needs attention: utility runs, no bore reading, no depth: the line; it clears with a depth or a reading.
+  { id: "util-1416-flag-not-entered", kind: "groundwater", input: { utilityRuns: 3, boreReadings: false, depthFt: null }, expect: { attention: "Groundwater not entered: dewatering not priced.", depth: null } },
+  { id: "util-1416-flag-depth-entered", kind: "groundwater", input: { utilityRuns: 3, boreReadings: false, depthFt: 6.5 }, expect: { attention: null, depth: 6.5 } },
+  { id: "util-1416-flag-bore-reading", kind: "groundwater", input: { utilityRuns: 3, boreReadings: true, depthFt: null }, expect: { attention: null, depth: null } },
+  { id: "util-1416-flag-reading-overrides-depth", kind: "groundwater", input: { utilityRuns: 3, boreReadings: true, depthFt: 6.5 }, expect: { attention: null, depth: null } },
+  { id: "util-1416-flag-no-runs", kind: "groundwater", input: { utilityRuns: 0, boreReadings: false, depthFt: null }, expect: { attention: null, depth: null } },
+  { id: "util-1416-flag-zero-depth", kind: "groundwater", input: { utilityRuns: 1, boreReadings: false, depthFt: 0 }, expect: { attention: null, depth: 0 } },
+
   {
     // A section across a run (D-579): the run (0,0)→(60,80)→(160,80) crosses the line (100,60)→(100,100)
     // 20 ft along the line and 140 ft along the run (100 + 40).

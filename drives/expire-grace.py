@@ -115,10 +115,13 @@ def main(argv: list[str]) -> int:
             )
 
         if fail_files:
-            real_delete = storage.delete_prefix
+            # The subject and, for an account, its own workspaces (erased in the same pass).
+            ours = {str(subject)}
+            if kind == "--account":
+                ours |= {str(w.uuid) for w in owned}
 
             def refused(prefix: str, **_: object) -> int:
-                if str(subject) not in prefix:
+                if not any(u in prefix for u in ours):
                     raise AssertionError("a delete outside the subject")  # never reached: the erasure is scoped
                 raise OSError("injected on the bench: the bucket refused the delete")
 
