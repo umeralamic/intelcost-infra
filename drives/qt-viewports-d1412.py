@@ -52,7 +52,18 @@ def pure() -> int:
     for b in body["boxes"]:
         others = [vp.Viewport(v["uuid"], tuple(v["box"]), v["fpp"], v["name"]) for v in b["viewports"]]
         boxes.append({"id": b["id"], "refused": vp.overlap_refusal(b["name"], tuple(b["box"]), others) or False})
-    json.dump({"rows": rows, "boxes": boxes}, sys.stdout)
+    # D-1417: Crop as New Page's scale and its source; GPS Export's left-out test.
+    crops = []
+    for c in body.get("crops", []):
+        viewports = tuple(vp.Viewport(v["uuid"], tuple(v["box"]), v["fpp"], v["name"]) for v in c["viewports"])
+        frame = vp.Frame((float(c["page"][0]), float(c["page"][1])), c["sheetFpp"], viewports)
+        box = tuple(c["box"])
+        crops.append({"id": c["id"], "fpp": vp.crop_scale(box, frame), "source": vp.crop_source(box, frame)})
+    gps = []
+    for c in body.get("gps", []):
+        viewports = tuple(vp.Viewport(v["uuid"], tuple(v["box"]), v["fpp"], v["name"]) for v in c["viewports"])
+        gps.append({"id": c["id"], "left": vp.in_viewport(c["type"], c["vertices"], None, viewports)})
+    json.dump({"rows": rows, "boxes": boxes, "crops": crops, "gps": gps}, sys.stdout)
     return 0
 
 
@@ -256,6 +267,18 @@ async def api() -> int:
         check("d1412-api-undo-a", (r.status_code, await qty(line_b)), (200, (60.0, False)))
         check("d1412-api-undo-a-sheet-kept", (await client.get(f"{base}/drawing/sheet/{s1}/calibration", headers=h)).json()["label"], '1" = 30\'')
         check("d1412-api-scale-a-again", await scale(s1, 10 / 72, '1" = 10\'', vp_a), 200)
+
+        # D-1417 (D-1413): Crop as New Page wholly inside Detail A takes A's 1" = 10'; one across its edge the sheet's.
+        async def crop(box: list[float]) -> tuple[float, str | None]:
+            r = await client.post(f"{base}/drawing/sheet/{s1}/crop", headers=h, json={"box": box})
+            if r.status_code != 201:
+                raise RuntimeError(f"crop: {r.status_code} {r.text[:120]}")
+            made = str(r.json()["sheet_uuid"])
+            cal = (await client.get(f"{base}/drawing/sheet/{made}/calibration", headers=h)).json() or {}
+            return round(float(cal.get("feet_per_norm") or 0), 12), cal.get("label")
+
+        check("d1417-api-crop-in-a", await crop([0.6, 0.2, 0.85, 0.5]), (round(10 / 72, 12), '1" = 10\''))
+        check("d1417-api-crop-across", await crop([0.4, 0.2, 0.7, 0.4]), (round(30 / 72, 12), '1" = 30\''))
         # The sheet scale taken away: outside every scaled box nothing, and stale; in A still 20 LF, and stale on the
         # item only when one of its shapes has no scale.
         r = await client.put(f"{base}/drawing/sheet/{s1}/calibration/restore", headers=h, json={"calibration": None})

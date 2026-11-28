@@ -33,7 +33,7 @@ import { WATER_CASES, checkWater, runWater } from "./lib/water-cases.mjs";
 import { DEWATER_CASES, checkDewater, runDewater } from "./lib/dewater-cases.mjs";
 import { WEATHER_CASES, checkWeather, runWeather } from "./lib/weather-cases.mjs";
 import { LEGEND_CASES, checkLegend, runLegend } from "./lib/legend-cases.mjs";
-import { VIEWPORT_BOX_CASES, VIEWPORT_CASES, checkViewports, runViewports } from "./lib/viewport-cases.mjs";
+import { VIEWPORT_BOX_CASES, VIEWPORT_CASES, VIEWPORT_CROP_CASES, VIEWPORT_GPS_CASES, checkViewports, runViewports } from "./lib/viewport-cases.mjs";
 
 const HERE = "/drive/scripts";
 // This run's own folder (D-891), made by quantity-table.sh.
@@ -47,7 +47,7 @@ if (process.env.GEN === "1") {
   await writeFile(`${QT}/subitems.json`, JSON.stringify(SUBITEM_CASES.filter((c) => !c.parse && !c.offers)));
   await writeFile(`${QT}/fxsystem.json`, JSON.stringify(FORMULA_SYSTEM_CASES));
   // D-1412: the viewport rows for the api's engine (drives/qt-viewports-d1412.py pure).
-  await writeFile(`${QT}/viewports.json`, JSON.stringify({ cases: VIEWPORT_CASES, boxes: VIEWPORT_BOX_CASES }));
+  await writeFile(`${QT}/viewports.json`, JSON.stringify({ cases: VIEWPORT_CASES, boxes: VIEWPORT_BOX_CASES, crops: VIEWPORT_CROP_CASES, gps: VIEWPORT_GPS_CASES }));
   // D-642: each row carries its base row's shapes.
   await writeFile(`${QT}/scaleundo.json`, JSON.stringify(SCALE_UNDO_CASES.map((c) => ({ ...CASES.find((r) => r.id === c.base), ...c }))));
   console.log(`GEN ${CASES.length} cases, ${REGISTER_CASES.length} registration rows`);
@@ -3557,3 +3557,4 @@ console.log(`dewatering wired (D-1331): ${DEWATER_CASES.length} rows, all right`
 console.log(`weather and pay items (D-1331): ${WEATHER_CASES.length} rows, all right`);
 console.log(`legend rows (D-1405): ${LEGEND_CASES.length} sheets, every kind drawn has its row, all right`);
 console.log(`viewport rows (D-1412): ${VIEWPORT_CASES.length} shapes and items and ${VIEWPORT_BOX_CASES.length} boxes, both engines equal and right`);
+console.log(`viewport rows (D-1417): ${VIEWPORT_CROP_CASES.length} crop scales and ${VIEWPORT_GPS_CASES.length} GPS Export left-out shapes, both engines equal and right`);

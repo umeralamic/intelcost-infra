@@ -59,11 +59,38 @@ export const VIEWPORT_BOX_CASES = [
   { id: "vp-box-same", name: "Detail H", box: [0.6, 0.5, 0.8, 0.8], refused: "Detail H would be the same box as Detail B: move or resize it." },
 ].map((c) => ({ viewports: ALL, ...c }));
 
+// Run B (D-1417): Crop as New Page's scale (D-1413) and GPS Export's shapes left out (D-1410 b), on both engines.
+// A crop wholly inside a viewport takes the scale that viewport measures by (its own, else the box around it, else the
+// sheet's); any other crop the sheet's. `source` is the viewport whose own scale it is (null: the sheet's).
+const E = { uuid: "vp-e", name: "Detail E", box: [0.52, 0.12, 0.7, 0.3], fpp: null };
+export const VIEWPORT_CROP_CASES = [
+  { id: "vp-crop-nested", note: "wholly inside Detail B (in Detail A): B's 1\" = 5'", box: [0.62, 0.52, 0.78, 0.78], expect: { fpp: 5 / 72, source: "vp-n" } },
+  { id: "vp-crop-detail", note: "wholly inside Detail A, outside B: A's 1\" = 10'", box: [0.52, 0.12, 0.88, 0.45], expect: { fpp: 10 / 72, source: "vp-d" } },
+  { id: "vp-crop-unscaled", note: "wholly inside Section C, not scaled: the sheet's 1\" = 30' it uses", box: [0.1, 0.65, 0.25, 0.85], expect: { fpp: 30 / 72, source: null } },
+  { id: "vp-crop-unscaled-nested", note: "inside Detail E (unscaled, in Detail A): A's 1\" = 10' it uses", viewports: [D, N, U, E], box: [0.55, 0.15, 0.65, 0.25], expect: { fpp: 10 / 72, source: "vp-d" } },
+  { id: "vp-crop-across", note: "across Detail A's edge: the sheet's 1\" = 30'", box: [0.4, 0.2, 0.6, 0.4], expect: { fpp: 30 / 72, source: null } },
+  { id: "vp-crop-whole", note: "the whole page: the sheet's", box: [0, 0, 1, 1], expect: { fpp: 30 / 72, source: null } },
+  { id: "vp-crop-no-scale", note: "outside every box, no sheet scale: unscaled", sheetFpp: null, box: [0.1, 0.1, 0.3, 0.3], expect: { fpp: null, source: null } },
+  { id: "vp-crop-none", note: "no viewport on the sheet: the sheet's, as before", viewports: [], box: [0.6, 0.2, 0.8, 0.4], expect: { fpp: 30 / 72, source: null } },
+].map((c) => ({ page: PAGE, sheetFpp: SHEET, viewports: ALL, ...c }));
+
+// GPS Export leaves out a shape placed in a viewport (all of it inside a box, crossing a nested one or not).
+export const VIEWPORT_GPS_CASES = [
+  { id: "vp-gps-line-in", note: "a utility line inside Detail A: left out", type: "lf", vertices: [[0.55, 0.2], [0.85, 0.2]], expect: true },
+  { id: "vp-gps-line-out", note: "a line outside every box: exported", type: "lf", vertices: [[0.1, 0.1], [0.3, 0.1]], expect: false },
+  { id: "vp-gps-line-across", note: "a line across Detail A's edge: placed nowhere, exported at the sheet scale", type: "lf", vertices: [[0.4, 0.3], [0.6, 0.3]], expect: false },
+  { id: "vp-gps-line-reach", note: "in Detail A reaching into Detail B: placed in A, left out", type: "lf", vertices: [[0.55, 0.6], [0.7, 0.6]], expect: true },
+  { id: "vp-gps-point-nested", note: "a structure in Detail B: left out", type: "count", vertices: [[0.7, 0.6]], expect: true },
+  { id: "vp-gps-point-out", note: "a bore outside every box: exported", type: "count", vertices: [[0.2, 0.2]], expect: false },
+  { id: "vp-gps-trench-unscaled", note: "a trench outline inside Section C (unscaled): left out all the same", type: "sf", vertices: [[0.1, 0.65], [0.2, 0.65], [0.2, 0.7], [0.1, 0.7]], expect: true },
+  { id: "vp-gps-none", note: "no viewport on the sheet: exported", viewports: [], type: "lf", vertices: [[0.55, 0.2], [0.85, 0.2]], expect: false },
+].map((c) => ({ viewports: ALL, ...c }));
+
 const close = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
 
 export async function runViewports(page) {
   return page.evaluate(
-    async ([cases, boxes]) => {
+    async ([cases, boxes, crops, gps]) => {
       const v = await import("/src/lib/takeoff/viewports.ts");
       const vps = (list) => list.map((p) => ({ uuid: p.uuid, name: p.name, box: p.box, feetPerPt: p.fpp }));
       const rows = cases.map((c) => {
@@ -74,9 +101,12 @@ export async function runViewports(page) {
         return { places, quantity: m.quantity, unscaled: m.unscaled, apart: m.apart };
       });
       const refusals = boxes.map((b) => v.overlapRefusal(b.name, b.box, vps(b.viewports)) ?? false);
-      return { rows, refusals };
+      // D-1417: the crop's scale and GPS Export's left-out test.
+      const cropped = crops.map((c) => v.cropScale(c.box, { page: { widthPt: c.page[0], heightPt: c.page[1] }, feetPerPt: c.sheetFpp, viewports: vps(c.viewports) }));
+      const left = gps.map((c) => v.inViewport(c.type, c.vertices, null, vps(c.viewports)));
+      return { rows, refusals, cropped, left };
     },
-    [VIEWPORT_CASES, VIEWPORT_BOX_CASES],
+    [VIEWPORT_CASES, VIEWPORT_BOX_CASES, VIEWPORT_CROP_CASES, VIEWPORT_GPS_CASES],
   );
 }
 
@@ -101,6 +131,22 @@ export function checkViewports(web, api, wrong) {
   for (const [i, c] of VIEWPORT_BOX_CASES.entries()) {
     for (const [name, got] of [["browser", web?.refusals?.[i]], ["api", apiBoxes.get(c.id)]]) {
       if (got !== c.refused) wrong.push(`${c.id} (${name}): ${JSON.stringify(got)}, expected ${JSON.stringify(c.refused)}`);
+    }
+  }
+  // D-1417: the crop's scale on both engines, and the api's source viewport.
+  const apiCrops = new Map((api?.crops ?? []).map((r) => [r.id, r]));
+  for (const [i, c] of VIEWPORT_CROP_CASES.entries()) {
+    const a = apiCrops.get(c.id);
+    for (const [name, got] of [["browser", web?.cropped?.[i]], ["api", a?.fpp]]) {
+      const ok = c.expect.fpp === null ? got === null : close(got, c.expect.fpp);
+      if (!ok) wrong.push(`${c.id} (${name}): ${got}, expected ${c.expect.fpp} (${c.note})`);
+    }
+    if (!a || a.source !== c.expect.source) wrong.push(`${c.id} (api source): ${a?.source}, expected ${c.expect.source}`);
+  }
+  const apiGps = new Map((api?.gps ?? []).map((r) => [r.id, r.left]));
+  for (const [i, c] of VIEWPORT_GPS_CASES.entries()) {
+    for (const [name, got] of [["browser", web?.left?.[i]], ["api", apiGps.get(c.id)]]) {
+      if (got !== c.expect) wrong.push(`${c.id} (${name}): ${got}, expected ${c.expect} (${c.note})`);
     }
   }
 }
