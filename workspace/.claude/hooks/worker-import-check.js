@@ -3,10 +3,13 @@
 // (JSON) on stdin, builds the file's new content, and asks the bench worker container (`docker exec -i`, the content
 // on stdin, nothing written in the container or on disk) to (1) compile it, (2) resolve every app import it makes
 // (the module exists and defines the name), and (3) check every other app module still finds what it imports from
-// this one. Read from the source (ast), never executed: a real import of the workers' modules takes about 18 s in
-// the worker, past the hook's 10 s limit (measured 2026-11-28 18:07 UTC), so the check reads what an import would
-// fail on: a syntax error (as 2026-11-28 02:22 UTC), a missing module, a name removed or misspelt. Prompted by 2026-11-28 02:22:07-02:25:44 UTC, when a broken string took every
-// worker and beat down.
+// this one, read from the source (ast, fast), then (4, D-1426, the founder's D-1419 Q1) run the real import:
+// `app.worker.celery_app`, every module in its Celery include list and the edited module, with an import hook serving
+// the new content in place of the file on disk (python -B: no bytecode written). That catches what only running the
+// module shows (a bad name at module level, a call that fails at import). About 18 s in the worker; the hook's limit
+// is 25 s (D-1425 b). Every check over 10 s is logged (UTC time, file, seconds, result) to .private/
+// worker-import-check.log at the workspace root, outside git. Prompted by 2026-11-28 02:22:07-02:25:44 UTC, when a
+// broken string took every worker and beat down.
 //
 // Exit 0: the workers still import (or the edit cannot apply, so the tool itself refuses it). Exit 1: refused, the
 // reason on stdout (the error's last line). A check that cannot run (no Docker, no container, over the time limit)
@@ -16,7 +19,11 @@ const fs = require("fs");
 const { spawnSync } = require("child_process");
 
 const CONTAINER = process.env.INTELCOST_IMPORT_CHECK_CONTAINER || "intelcost-bench-worker-1";
-const LIMIT_MS = Number(process.env.INTELCOST_IMPORT_CHECK_MS || 8000);
+// The hook's own limit is 25 s (D-1425 b); 3 s are left for the gate around this check (D-1426).
+const LIMIT_MS = Number(process.env.INTELCOST_IMPORT_CHECK_MS || 22000);
+// Every check over 10 s, and every timeout, one line (D-1426): outside every repo and the mirror.
+const SLOW_MS = 10000;
+const SLOW_LOG = process.env.INTELCOST_IMPORT_CHECK_LOG || `${__dirname}/../../.private/worker-import-check.log`;
 
 // Runs in the container: python -c CHECK, the JSON {module, path, source} on stdin.
 const CHECK = String.raw`
@@ -139,6 +146,43 @@ for rel_other in d["importers"]:
                 for a in node.names:
                     if a.name != "*" and a.name not in mine and not file_of(f"{mod}.{a.name}"):
                         fail(f"ImportError: cannot import name '{a.name}' from '{mod}' ({os.path.relpath(full, ROOT)}, line {node.lineno})")
+# 3. The real import (D-1426): the workers' modules, run, with this one file's new content in place of the one on disk.
+import importlib, importlib.abc, importlib.util, traceback
+sys.dont_write_bytecode = True
+class NewContent(importlib.abc.SourceLoader):
+    def get_filename(self, fullname):
+        return path
+    def get_data(self, p):
+        if p == path:
+            return src.encode("utf-8")
+        with open(p, "rb") as fh:
+            return fh.read()
+class Finder(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, target_path=None, target=None):
+        if name != mod:
+            return None
+        pkg = [os.path.dirname(path)] if path.endswith("__init__.py") else None
+        return importlib.util.spec_from_file_location(name, path, loader=NewContent(), submodule_search_locations=pkg)
+sys.meta_path.insert(0, Finder())
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+os.chdir(ROOT)
+def where_from(e):
+    if isinstance(e, SyntaxError) and e.filename:
+        return f"{os.path.relpath(e.filename, ROOT)}, line {e.lineno}"
+    frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.startswith(ROOT + "/app/")]
+    if not frames:
+        return rel
+    f = frames[-1]
+    return f"{os.path.relpath(f.filename, ROOT)}, line {f.lineno}"
+try:
+    worker = importlib.import_module("app.worker.celery_app")
+    for name in list(worker.celery_app.conf.include or []):
+        importlib.import_module(name)
+    importlib.import_module(mod)
+except BaseException as e:
+    msg = str(e).strip().splitlines()[0][:200] if str(e).strip() else ""
+    fail(f"{type(e).__name__}: {msg} (on import, {where_from(e)})")
 print("ok")
 `;
 
@@ -170,15 +214,33 @@ process.stdin.on("end", () => {
   if (source === null) process.exit(0); // the edit does not apply: the tool refuses it by itself
   const relPath = rel[1];
   const module = relPath.replace(/\.py$/, "").replace(/\/__init__$/, "").split("/").join(".");
+  const started = Date.now();
   const sent = gather(file, relPath, module, source);
-  const r = spawnSync("docker", ["exec", "-i", CONTAINER, "python", "-c", CHECK], {
+  const r = spawnSync("docker", ["exec", "-i", CONTAINER, "python", "-B", "-c", CHECK], {
     input: JSON.stringify({ module, path: `/srv/${relPath}`, source, ...sent }),
     encoding: "utf8",
     timeout: LIMIT_MS,
     windowsHide: true,
   });
-  if (r.error) fail(`the check could not run in ${CONTAINER} (${r.error.code || r.error.message})`);
-  if (r.status === 0) process.exit(0);
+  const ms = Date.now() - started;
+  const timedOut = r.error && r.error.code === "ETIMEDOUT";
+  const slow = (result) => {
+    if (ms <= SLOW_MS && !timedOut) return;
+    try {
+      fs.appendFileSync(SLOW_LOG, `${new Date().toISOString().replace(/\.\d+Z$/, "Z")}\tintelcost-app-fastapi/${relPath}\t${(ms / 1000).toFixed(1)} s\t${result}\n`);
+    } catch {
+      // the log is a record, not a gate: a failed write never decides the save
+    }
+  };
+  if (r.error) {
+    slow(timedOut ? "timeout" : "error");
+    fail(`the check could not run in ${CONTAINER} (${timedOut ? `over ${LIMIT_MS / 1000} s` : r.error.code || r.error.message})`);
+  }
+  if (r.status === 0) {
+    slow("ok");
+    process.exit(0);
+  }
+  slow("refused");
   const out = `${r.stdout || ""}`.trim().split(/\r?\n/).pop() || "";
   if (r.status === 1 && out) fail(out);
   const err = `${r.stderr || ""}`.trim().split(/\r?\n/).pop() || `exit ${r.status}`;

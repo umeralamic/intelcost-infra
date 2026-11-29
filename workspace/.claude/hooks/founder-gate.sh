@@ -45,8 +45,9 @@
 #
 # D-1415 (the founder's D-1411 "Add"): after a valid quiet, an editor save (Write, Edit, MultiEdit) of a .py file under
 # intelcost-app-fastapi/app/ runs worker-import-check.js beside this file: the new content compiled and every app import
-# to and from it resolved, read from the source in the bench worker container (a read-only exec, nothing written,
-# about 1.2-2.5 s; a real import of the workers' modules takes about 18 s, past the hook's 10 s); a failure refuses the
+# to and from it resolved, read from the source, then (D-1426) the real import of the workers' modules with the new
+# content in place, in the bench worker container (a read-only exec, nothing written, about 18 s; this hook's limit
+# is 25 s, D-1425 b; checks over 10 s are logged to .private/worker-import-check.log); a failure refuses the
 # save and leaves the stamp unspent. A shell write into such a file is refused (its content cannot be read first).
 #
 # Reads the tool call as JSON on stdin and blocks (exit 2, reason on stderr), as the rule 7 and D-592 hooks do.
