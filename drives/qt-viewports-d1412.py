@@ -15,7 +15,9 @@ A), one across A's edge, an area with a deduct in A, a count in A. Rows: a new u
 (before = after for each touched item); A at 1" = 10' and B at 1" = 5' each recompute only their shapes; a partial
 overlap is refused 422; the sheet lists its viewports; the crossing line is flagged and counted on its sheet row; A
 resized so its line crosses (60 -> 180 LF); B deleted, its line back to A's scale; the sheet scale taken away (outside
-0 and stale); A's scale undone alone; a second sheet with no viewport measures as before. The guard is imported first.
+0 and stale); A's scale undone alone; a second sheet with no viewport measures as before. D-1427: the pure mode also
+reads the sub-item rows (each parent shape at its own scale, the formula on top) and the api mode stores a sub-item on
+the line in Detail A (LINEAR_FT * 2 = 120). The guard is imported first.
 """
 
 import guard  # noqa: F401  (first: the protected projects refused before any read or write, D-667)
@@ -63,7 +65,36 @@ def pure() -> int:
     for c in body.get("gps", []):
         viewports = tuple(vp.Viewport(v["uuid"], tuple(v["box"]), v["fpp"], v["name"]) for v in c["viewports"])
         gps.append({"id": c["id"], "left": vp.in_viewport(c["type"], c["vertices"], None, viewports)})
-    json.dump({"rows": rows, "boxes": boxes, "crops": crops, "gps": gps}, sys.stdout)
+    # D-1427 (D-1420): the stored sub-item's engine, each parent shape placed as the api stores it, then the formula.
+    from types import SimpleNamespace
+
+    from app.features.takeoff import formula
+    from app.features.takeoff.models import TakeoffItemType
+    from app.features.takeoff.sub_items import parent_primitives
+
+    subs = []
+    for c in body.get("subs", []):
+        viewports = tuple(vp.Viewport(v["uuid"], tuple(v["box"]), v["fpp"], v["name"]) for v in c["viewports"])
+        frame = vp.Frame((float(c["page"][0]), float(c["page"][1])), c["sheetFpp"], viewports)
+        kind = TakeoffItemType(c["type"])
+        geometries = []
+        for s in c["shapes"]:
+            placed_in, flag = vp.place(c["type"], s["vertices"], s.get("meta"), viewports)
+            geometries.append(
+                SimpleNamespace(
+                    sheet_id=1, geom_type=kind, vertices_json=s["vertices"], shape_meta=s.get("meta"),
+                    role=s.get("role", "add"), viewport_uuid=placed_in, viewport_flag=flag,
+                )
+            )
+        prims = parent_primitives(kind, geometries, {1: frame})  # type: ignore[arg-type]
+        result = formula.evaluate(c["formula"], formula.FormulaEnv(parent=0.0, **prims))  # type: ignore[arg-type]
+        subs.append(
+            {
+                "id": c["id"], "linear": prims.get("linear_ft"), "area": prims.get("area_sf"),
+                "perimeter": prims.get("perimeter"), "value": result.value if result.ok else None, "error": result.error,
+            }
+        )
+    json.dump({"rows": rows, "boxes": boxes, "crops": crops, "gps": gps, "subs": subs}, sys.stdout)
     return 0
 
 
@@ -233,6 +264,11 @@ async def api() -> int:
         # Detail A at 1" = 10': only its shapes recomputed. 6 in = 60, 2 in = 20 LF; 800 - 50 = 750 SF; across stays 120.
         check("d1412-api-scale-a", await scale(s1, 10 / 72, '1" = 10\'', vp_a), 200)
         check("d1412-api-after-a", [await qty(i) for i in (line_out, line_a, line_b, line_x, area, count)], [(120.0, False), (60.0, False), (20.0, False), (120.0, False), (750.0, False), (3.0, False)])
+        # D-1427 (D-1420): a sub-item on the line inside Detail A, stored by the api: LINEAR_FT * 2 = 6 in at 1" = 10' x 2 =
+        # 120 LF, the hand answer the browser's preview gives in vp-sub-line-detail (the sheet scale would give 360).
+        r = await client.put(f"{base}/takeoff/item/{line_a}/sub-items", headers=h, json={"sub_items": [{"name": "Twice", "formula_text": "LINEAR_FT * 2", "unit": "LF"}]})
+        stored = r.json() if r.status_code == 200 else []
+        check("d1427-api-sub-stored", (r.status_code, [round(float(s["formula_qty"]), 6) if s.get("formula_qty") is not None else s.get("formula_error") for s in stored]), (200, [120.0]))
         # Detail B nested in A at 1" = 5': the inner wins, 2 in = 10 LF.
         r = await client.post(f"{base}/drawing/sheet/{s1}/viewport", headers=h, json={"name": "Detail B", "box": [0.6, 0.5, 0.8, 0.8]})
         check("d1412-api-nested", r.status_code, 201)

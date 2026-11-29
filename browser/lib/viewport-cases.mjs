@@ -86,12 +86,25 @@ export const VIEWPORT_GPS_CASES = [
   { id: "vp-gps-none", note: "no viewport on the sheet: exported", viewports: [], type: "lf", vertices: [[0.55, 0.2], [0.85, 0.2]], expect: false },
 ].map((c) => ({ viewports: ALL, ...c }));
 
+// D-1427 (the founder's D-1420): a sub-item's formula on a parent drawn in viewports reads each shape at its own scale,
+// on both engines: the app's preview (lib/takeoff/subItems/env.ts, each shape placed by placeShape) and the api's
+// (app/features/takeoff/sub_items.py parent_primitives + formula.evaluate, the stored answer). The api's real routes
+// store the first row's sub-item in drives/qt-viewports-d1412.py (d1427-api-sub-stored), the same hand answer.
+export const VIEWPORT_SUB_CASES = [
+  { id: "vp-sub-line-detail", note: "a line inside Detail A (1\" = 10') on the 1\" = 30' sheet: 6 in = 60 LF, LINEAR_FT * 2 = 120 (the sheet scale would give 360)", type: "lf", shapes: [IN_D], formula: "LINEAR_FT * 2", expect: { linear: 60, value: 120 } },
+  { id: "vp-sub-area-detail", note: "Detail A: 4 x 2 in = 40 x 20 ft = 800 SF less 10 x 5 = 50: AREA 750, PERIMETER 2 x (40 + 20) = 120; AREA_SF + PERIMETER = 870", type: "sf", shapes: [{ vertices: rect(0.55, 0.15, 0.75, 0.35) }, { vertices: rect(0.6, 0.2, 0.65, 0.25), role: "subtract" }], formula: "AREA_SF + PERIMETER", expect: { area: 750, perimeter: 120, value: 870 } },
+  { id: "vp-sub-mixed", note: "outside 4 in at 1\" = 30' = 120, in Detail A 6 in at 1\" = 10' = 60, in Detail B 2 in at 1\" = 5' = 10, across A's edge 4 in at the sheet's = 120: LINEAR_FT 310", type: "lf", shapes: [OUTSIDE, IN_D, IN_N, ACROSS_D], formula: "LINEAR_FT", expect: { linear: 310, value: 310 } },
+  { id: "vp-sub-no-sheet-scale", note: "no sheet scale: the outside line adds nothing, the one in Detail A 60 LF; LINEAR_FT = 60", sheetFpp: null, type: "lf", shapes: [OUTSIDE, IN_D], formula: "LINEAR_FT", expect: { linear: 60, value: 60 } },
+].map((c) => ({ page: PAGE, sheetFpp: SHEET, viewports: ALL, ...c }));
+
 const close = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
 
 export async function runViewports(page) {
   return page.evaluate(
-    async ([cases, boxes, crops, gps]) => {
+    async ([cases, boxes, crops, gps, subs]) => {
       const v = await import("/src/lib/takeoff/viewports.ts");
+      const env = await import("/src/lib/takeoff/subItems/env.ts");
+      const formula = await import("/src/lib/takeoff/subItems/formula.ts");
       const vps = (list) => list.map((p) => ({ uuid: p.uuid, name: p.name, box: p.box, feetPerPt: p.fpp }));
       const rows = cases.map((c) => {
         const frame = { page: { widthPt: c.page[0], heightPt: c.page[1] }, feetPerPt: c.sheetFpp, viewports: vps(c.viewports) };
@@ -104,9 +117,17 @@ export async function runViewports(page) {
       // D-1417: the crop's scale and GPS Export's left-out test.
       const cropped = crops.map((c) => v.cropScale(c.box, { page: { widthPt: c.page[0], heightPt: c.page[1] }, feetPerPt: c.sheetFpp, viewports: vps(c.viewports) }));
       const left = gps.map((c) => v.inViewport(c.type, c.vertices, null, vps(c.viewports)));
-      return { rows, refusals, cropped, left };
+      // D-1427: the sub-item preview's environment, each shape at its own scale.
+      const previews = subs.map((c) => {
+        const frame = { feetPerPt: c.sheetFpp, page: { widthPt: c.page[0], heightPt: c.page[1] }, viewports: vps(c.viewports) };
+        const shapes = c.shapes.map((s) => ({ sheet: "s", geomType: c.type, vertices: s.vertices.map(([x, y]) => ({ x, y })), meta: s.meta ?? null, role: s.role ?? "add" }));
+        const e = env.buildFormulaEnv({ parentType: c.type, parentQuantity: 0, shapes, scaleOf: () => frame, dims: new Map(), siblings: new Map() });
+        const r = formula.evaluateFormula(c.formula, e);
+        return { linear: e.linearFT ?? null, area: e.areaSF ?? null, perimeter: e.perimeter ?? null, value: r.ok ? r.value : null, error: r.ok ? null : r.error };
+      });
+      return { rows, refusals, cropped, left, previews };
     },
-    [VIEWPORT_CASES, VIEWPORT_BOX_CASES, VIEWPORT_CROP_CASES, VIEWPORT_GPS_CASES],
+    [VIEWPORT_CASES, VIEWPORT_BOX_CASES, VIEWPORT_CROP_CASES, VIEWPORT_GPS_CASES, VIEWPORT_SUB_CASES],
   );
 }
 
@@ -148,5 +169,21 @@ export function checkViewports(web, api, wrong) {
     for (const [name, got] of [["browser", web?.left?.[i]], ["api", apiGps.get(c.id)]]) {
       if (got !== c.expect) wrong.push(`${c.id} (${name}): ${got}, expected ${c.expect} (${c.note})`);
     }
+  }
+  // D-1427: the sub-item preview (browser) and the stored answer's engine (api), each against the hand answer.
+  const apiSubs = new Map((api?.subs ?? []).map((r) => [r.id, r]));
+  for (const [i, c] of VIEWPORT_SUB_CASES.entries()) {
+    const engines = [["browser", web?.previews?.[i]], ["api", apiSubs.get(c.id)]];
+    for (const [name, got] of engines) {
+      if (!got) {
+        wrong.push(`${c.id}: no answer from the ${name} engine`);
+        continue;
+      }
+      for (const key of Object.keys(c.expect)) {
+        if (!close(got[key], c.expect[key])) wrong.push(`${c.id} (${name}): ${key} ${got[key]}${got.error ? ` (${got.error})` : ""}, expected ${c.expect[key]} (${c.note})`);
+      }
+    }
+    const [w, a] = engines.map(([, got]) => got?.value);
+    if (typeof w === "number" && typeof a === "number" && !(Math.abs(w - a) <= 1e-9 * Math.max(1, Math.abs(a)))) wrong.push(`${c.id}: preview ${w}, stored engine ${a}`);
   }
 }
