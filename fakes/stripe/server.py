@@ -8,6 +8,7 @@ It serves the three calls the api makes, shaped like Stripe's, on Stripe's paths
     POST /v1/billing_portal/sessions    a portal session, `bps_...`, its `url` this fake's portal:
                                         change seats, cancel at period end, switch plan, each
                                         sent as customer.subscription.updated
+    GET  /v1/account                    our own account (the api's /health probe, D-1434)
     GET  /v1/subscriptions/<id>         the subscription, period dates on its items only (the
                                         newer API's shape, so the api's Q14 path is the one used)
     DELETE /v1/subscriptions/<id>       cancel now (D-1407: a deleted workspace stops billing at
@@ -300,6 +301,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             sub = subscriptions.get(m[1]) if m[1] not in hidden else None
             self._send(200, sub) if sub else self._missing("subscription")
+        elif path == "/v1/account":
+            # Our own account, as the api's /health probe reads it (stripe.check(), D-1434): the key answers.
+            if not self._authorized():
+                return
+            self._send(200, {"id": "acct_bench_fake", "object": "account", "country": "US", "charges_enabled": True})
         elif m := re.fullmatch(r"/_fake/sessions/([\w]+)", path):
             session = sessions.get(m[1])
             self._send(200, session) if session else self._missing("session")

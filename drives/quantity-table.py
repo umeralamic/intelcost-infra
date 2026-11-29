@@ -2143,61 +2143,24 @@ def answers() -> int:
     return 1 if wrong else 0
 
 
-# D-1286 (B7): every rental and owned text form of release 1, read by migration d1286b7c4f30's parse (folded into
-# d1287c6e2a91 at the close-out, D-851: `d1286_parse_rent`, `d1286_parse_owned`), against the date worked by hand from
-# the spec's rules and the sources' editions (step2/B7-PARSE-LIST.md).
-D1286_RENT = (
-    ("2025", "W25", "2025-03-01"),  # a year: its source's edition, W25 "2025 (Mar 2025)"
-    ("2025", "NTXC", "2025-01-01"),  # a year-only edition: Jan 1
-    ("2025", "NTXC;DEPC", "2025-01-01"),  # the oldest source dated in the year
-    ("2025", "W25;B25;N25", "2025-01-22"),  # N25 "eff. Jan 22 2025" is the oldest
-    ("2025-2026", "C25", "2025-06-01"),  # a range's end year with no source in it: the newest source (C25 Jun 2025)
-    ("2025-2026", "W25;C25;A26", "2026-10-01"),  # the end year's newest source: A26 read Oct 2026
-    ("2025-2026", "W25;B25;DOZR-TH", "2026-03-01"),  # DOZR-TH Mar 2026
-    ("3/2023-3/2024", "COSTARS", "2024-03-14"),  # a range's end month, its source's day (3/14/2024)
-    ("Jun 2025", "C25", "2025-06-01"),  # a month: the 1st
-    ("2026-10", "", "2026-10-01"),  # a YYYY-MM month, no source
-    ("Jan 2025", "N25", "2025-01-22"),  # a month a source dates to the day
-    ("2024-2030", "WA22823", "2024-08-01"),  # a contract running past 2026-11-16: its start
-    ("mixed: 3/2023-3/2024, Mar 2026, Sep 2026", "COSTARS;DOZR-BM;SCAFEX", "2024-03-14"),  # mixed: the oldest part
-    ("read Oct 2026", "CPO", "2026-10-01"),
-    ("mixed: 3/2023-3/2024, Dec 2022, Mar 2026, Sep 2026", "COSTARS;BIGR-SC;DOZR-SC;SCAFEX", "2022-12-01"),
-    ("mixed: 3/2023-3/2024, Mar 2026", "COSTARS;DOZR-BM", "2024-03-14"),
-    ("Mar 2025", "B25", "2025-03-01"),
-    ("Spring 2025", "R25", "2025-03-01"),  # a season: its first month
-    ("mixed: 3/2023-3/2024, Sep 2026", "COSTARS;SCAFEX", "2024-03-14"),
-    ("Oct 1 2026", "PRICER-OT", "2026-10-01"),  # a day
-    ("May 1 2026", "MNDLI", "2026-05-01"),
-    ("Jul 2026", "RENTD", "2026-07-01"),
-    ("Dec 2025-Sep 2026", "MNDLI;DTR", "2026-09-23"),  # a range's end month, DTR "Sep 23 2026"
-    ("mixed: Mar 2026, Sep 2026", "SCAFEX;DOZR-SC", "2026-03-01"),
-    ("mixed: 3/2023-3/2024, Dec 2022, Mar 2026", "COSTARS;BIGR-BM;DOZR-BM", "2022-12-01"),
-    ("Sep 2026", "SCAFEX", "2026-09-26"),
-    ("Jun 4 2026", "CFCS", "2026-06-04"),
-    ("Apr 27 2026", "BIGR-CR", "2026-04-27"),
-    ("Mar 27 2025", "BNB-CONT", "2025-03-27"),
-    ("Jun 30 2026", "PRICER-FN", "2026-06-30"),
-    ("", "", None),  # blank: no rental rate, NULL
-    ("circa the 2020s", "", None),  # not read: NULL (none on release 1)
-)
-D1286_OWNED = (
-    ("FEMA 2025", "2025-07-01"),
-    ("FEMA 2025 (interpolated)", "2025-07-01"),
-    ("FEMA 2025 - $ per MILE", "2025-07-01"),
-    ("2025", "2025-07-01"),  # FEMA's 2025 schedule
-    ("2022", "2022-12-01"),  # EP 1110-1-8, rates 01 Dec 2022
-    ("", None),
-    ("1998", None),
-)
+# D-1286 (B7): the text-parse rows are retired (D-1434). They called `d1286_parse_rent` and `d1286_parse_owned` in the
+# folded migration d1287c6e2a91, which the staging rebaseline deletes (api 8d0fd35); the parser ran once, inside that
+# migration, and no live code calls it. Retired: 32 rental and 7 owned text forms. Kept: the bench's stored dates
+# (below) and the live fuel rows (B6). No table of values is added (CLAUDE.md hard rule 15).
+D1286_RETIRED = 39
+"""The parser rows retired by D-1434: 32 rental text forms, 7 owned."""
+
+D1286_STORED_DIGEST = "15038395da2c2c4a7afff3af6cbacd7c"
+"""md5 of every class's `equip_key|rent_as_of|owned_as_of` in key order, read on the bench at 18:40 UTC 2026-11-29
+right after a one-off run of the deleted parser (from git, d5c2101) agreed with all 642 stored rows (D-1434)."""
 
 
 def d1286() -> int:
-    """D-1286 (step 2 of the 2026-11-15 night run): B7's parse of every text form and the bench's stored dates equal to
-    it; B6's catch-up (over 8 days) and amber (over 10) at their edges, the series by state, the off-road deduction and
-    the release-snapshot fallback, each worked by hand. Pure functions only; reads eqlib, writes nothing."""
-    import importlib.util
+    """D-1286 (step 2 of the 2026-11-15 night run): the bench's stored rate dates as the parse left them; B6's catch-up
+    (over 8 days) and amber (over 10) at their edges, the series by state, the off-road deduction and the
+    release-snapshot fallback, each worked by hand. The text-parse rows are retired (D-1434). Pure functions only;
+    reads eqlib, writes nothing."""
     from datetime import date
-    from pathlib import Path
 
     from sqlalchemy import text as sql
 
@@ -2206,36 +2169,34 @@ def d1286() -> int:
 
     wrong: list[str] = []
     n = 0
-    path = next(Path("/srv/alembic/versions").glob("d1287c6e2a91_*.py"))
-    spec = importlib.util.spec_from_file_location("d1287_folded_migration", path)
-    assert spec and spec.loader
-    mig = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mig)
-    parse_rent, parse_owned = mig.d1286_parse_rent, mig.d1286_parse_owned
-    for txt, ids, want in D1286_RENT:
-        n += 1
-        got, rule = parse_rent(txt, ids)
-        if (got.isoformat() if got else None) != want:
-            wrong.append(f"FAIL  b7-parse-rent {txt!r} on {ids!r}: {got} ({rule}), expected {want}")
-    for txt, want in D1286_OWNED:
-        n += 1
-        got, rule = parse_owned(txt)
-        if (got.isoformat() if got else None) != want:
-            wrong.append(f"FAIL  b7-parse-owned {txt!r}: {got} ({rule}), expected {want}")
-    # The bench's stored dates are the parse of its text, every class (read only).
+    # The bench's stored dates, unchanged since the parse wrote them (read only): every class, its digest; a date
+    # only where the text is not blank; an owned date only FEMA's 2025 schedule or EP 1110-1-8's 2022 pamphlet.
     with sync_engine.connect() as conn:
         rows = conn.execute(
-            sql("SELECT equip_key, rent_date, rent_source_ids, owned_rate_year, rent_as_of, owned_as_of FROM eqlib.eq_class")
+            sql(
+                "SELECT equip_key, rent_date, rent_as_of, owned_rate_year, owned_as_of FROM eqlib.eq_class"
+                " ORDER BY equip_key"
+            )
         ).all()
-    off = [
-        r.equip_key
-        for r in rows
-        if parse_rent(r.rent_date, r.rent_source_ids)[0] != r.rent_as_of
-        or parse_owned(r.owned_rate_year)[0] != r.owned_as_of
-    ]
+        digest = conn.execute(
+            sql(
+                "SELECT md5(string_agg(equip_key || '|' || coalesce(rent_as_of::text, '-') || '|'"
+                " || coalesce(owned_as_of::text, '-'), ',' ORDER BY equip_key)) FROM eqlib.eq_class"
+            )
+        ).scalar()
     n += 1
-    if len(rows) != 642 or off:
-        wrong.append(f"FAIL  b7-stored-equals-parse: {len(rows)} classes, {len(off)} differ ({off[:5]})")
+    if len(rows) != 642 or digest != D1286_STORED_DIGEST:
+        wrong.append(f"FAIL  b7-stored-dates: {len(rows)} classes, digest {digest}, expected 642 and {D1286_STORED_DIGEST}")
+    n += 1
+    blank = [r.equip_key for r in rows if (r.rent_as_of is None) != (not (r.rent_date or "").strip())]
+    blank += [r.equip_key for r in rows if (r.owned_as_of is None) != (not (r.owned_rate_year or "").strip())]
+    if blank:
+        wrong.append(f"FAIL  b7-stored-blank-is-null: {len(blank)} classes differ ({blank[:5]})")
+    n += 1
+    owned_dates = {r.owned_as_of for r in rows if r.owned_as_of is not None}
+    late = [r.equip_key for r in rows if r.rent_as_of is not None and r.rent_as_of > date(2026, 11, 16)]
+    if not owned_dates <= {date(2025, 7, 1), date(2022, 12, 1)} or late:
+        wrong.append(f"FAIL  b7-stored-owned-and-no-future: owned {sorted(owned_dates)}, rental after 2026-11-16 {late[:5]}")
 
     # B6: the catch-up past 8 days and the amber flag past 10, at their edges (today 2026-11-16, EIA's Mondays).
     today = date(2026, 11, 16)
@@ -2310,7 +2271,7 @@ def d1286() -> int:
         wrong.append(f"FAIL  b6-status: {st}")
     for w in wrong:
         print(w)
-    print(f"rate dates and diesel (D-1286): {n} rows, {'all right' if not wrong else f'{len(wrong)} wrong'}")
+    print(f"rate dates and diesel (D-1286): {n} rows, {'all right' if not wrong else f'{len(wrong)} wrong'}; {D1286_RETIRED} parser rows retired (D-1434), {n} kept")
     return 1 if wrong else 0
 
 
