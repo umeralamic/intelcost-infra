@@ -39501,3 +39501,263 @@ Founder answers logged during the close-out and applied to the workspace files a
 viewports moved to ✅ Live on the founder's confirmation; spec to docs/archive/; the only Live move), D-1422 (a, b),
 D-1423 (a, b), D-1424 (a, b) queued. Dewatering (D-1331), deletion changes and the idle-tab fix stay 🔨 Working. No
 settings.json or hook change. Pushes and the end fingerprint in CLOSEOUT-LOG.md.
+
+## D-1425
+### D-1425 — Next run (2026-12-08), to start automatically after tonight's push (2026-11-28, logged by the main session)
+Founder's brief, verbatim:
+"NEXT RUN: start it automatically as soon as tonight's close-out has pushed and released all locks. Unattended, NO time limit, from the next-run list the close-out writes (morning-report-2026-12-07/NEXT-RUN.md), in this order:
+1. Hook time limit 25 s (D-1419): the worker import check runs the real import; any check over 10 s is logged. Proof: a broken save only the real import catches is refused; one slow check appears in the log.
+2. Sub-item preview uses each shape's own scale, matching the stored quantities. QT row: a sub-item on a shape inside a 1" = 10' viewport on a 1" = 30' sheet, preview equals stored.
+3. Remove "Check a printed length"; the Dimension tool is the way to check a scale.
+4. Viewport tag (D-1423): clicking the scale on the tag opens the scale list with the current one ticked; "Calibrate this viewport…" at the bottom; same before/after and Undo as the Scale menu; dragging by the name still moves the box; keyboard reachable.
+5. Site conditions (D-1424 a+b): its own dialog with weather station, work start, contract weather table, lost-days preview and the project groundwater depth, plus a "Bores and soil layers…" link. Opened from the Setup line ("Site conditions: <station> · groundwater <n ft | not entered>"), the estimate's Weather row and every weather/groundwater Needs attention entry. Equipment Settings keeps one line, "Site conditions… (<station>)". The groundwater field stays in the Bores panel too: one stored value, same label, edits in either show in the other at once. No price changes: QT unchanged to the cent.
+Standing rules as always (hard rules 12–14, heartbeats; commits and pushes through the gate helpers; no client or book names; no keys; no Live moves without my OK; founder projects read-only; throwaways purged). No new toolbar buttons: new options go into existing dialogs or right-click actions. Fingerprint: check at start against tonight's closing digest; if different, run the read-only check; my own edits → adopt; anything else → stop and report. Max 2 builders; checkpoint after every item; if usage runs low, stop at an item boundary and close out.
+Close-out when done: merge origin/staging if anything came in, fold migrations, prove, gates, FULL quantity table 0 FAIL, name scans, mirror, purge, fingerprint, ONE push per repo. Short report in morning-report-2026-12-08, real bids first, with NOTE_FOR_ABDULLAH.md (migration ids, what testers will notice). Status to me at the push."
+Readings:
+- D-numbers: item 1 D-1426, item 2 D-1427, item 3 D-1428, item 4 D-1429, item 5 D-1430.
+- Item 1's settings change (.claude/settings.json hook timeout to 25 s) is made by the main session (the founder's
+  authorization, D-1419), not a builder; the builder changes the hook code, the slow-check log and the proof.
+- "No new toolbar buttons" (standing from now on): new options go into existing dialogs or right-click actions. Item 5's
+  Site conditions dialog is opened from existing entries (Setup line, Weather row, Needs attention), no toolbar button.
+- Starts only when the 12-07 close-out has pushed and every lock is free.
+
+## D-1425 (part b)
+### D-1425 (part b) — Run start (2026-11-28 ~23:50 UTC; main session)
+- The 12-07 close-out pushed (app b5e0652..4d9016e, api bb95bb8..d5c2101, infra c771613..2dec3ca, market up to date);
+  every repo even with origin and clean, every lock free; REPORT_2026-12-07.md saved, names scan 0 hits.
+- Closing digest ec029b8fe12f5aec (the founder's own P08 viewport test 23:09-23:13 UTC, adopted by the close-out) is
+  this run's baseline.
+- Item 1's settings change made by the main session: .claude/settings.json, the founder-gate hook's timeout 10 -> 25 s
+  (the two Bash hooks stay at 10 s). The mirror copy follows in item 1's infra commit.
+
+## D-1426 — The worker import check runs the real import; checks over 10 s logged (D-1419 Q1), readings before building (builder A, run 2026-12-08)
+**Status:** Accepted (2026-11-28, logged before any change, builder A; the founder's D-1419 Q1).
+- The check keeps its fast source reads (compiles; app imports to and from the file resolve, D-1415 b) and then, in the
+  same python process in the bench worker container (`docker exec -i`, `python -B`, nothing written), runs the real
+  import: an import hook serves the file's new content in place of the one on disk, then `app.worker.celery_app`, every
+  module in its Celery `include` list, and the edited module itself are imported. Any exception raised while they run
+  (a bad name at module level, a failing call at import, a circular import) refuses the save with the error's type,
+  message and the app file and line it came from. The quiet stamp stays unspent on a refusal, as before.
+- Time limit in the check 22 s (the hook's own limit is 25 s since D-1425 b; the 3 s left covers the gate itself). Over
+  it, or the container missing: refused, as before.
+- Every check over 10 s (and every timeout) is logged, one line each: UTC time, the file (repo-relative), the duration
+  in seconds and the result (ok / refused / timeout), to `E:\Intelcost\.private\worker-import-check.log` (outside every
+  repo and the mirror).
+- The live hooks and `intelcost-infra/workspace/.claude/` (hooks and settings.json) stay equal; the gates hash changes,
+  so older pass stamps are void (D-1400, D-1402). Proof: a deliberate save that compiles and whose imports resolve but
+  fails when the module runs is refused (nothing lands); a slow check shows in the log.
+
+## D-1429 — A viewport tag's scale is a button (D-1423 a, b), readings before building (builder B, run 2026-12-08)
+**Status:** Accepted as readings of the founder's D-1423 (a, b) (2026-11-28, logged before any change, builder B).
+- **The tag splits in two.** The name stays the drag handle (with the Select tool a press on it selects the box and
+  drags it, as today). The scale words (its label, or the amber "Not scaled: ..." words) become a button: a press on it
+  never starts a move. It is focusable and opens with Enter or Space (a native button). A viewer or guest sees plain words.
+- **The list:** the app's menu (the right-click menu's surface, so arrows, Escape and an outside click behave as every
+  menu) at the button, with the Scale menu's lists (Architectural, Engineering, Metric) in one scrolling run, the
+  viewport's current scale ticked; then "Add Custom Scale…" (the Scale menu's Custom Scale dialog) and, last,
+  "Calibrate this viewport…". The Scale menu has no stored list of a workspace's custom scales, so neither does the tag.
+- **Picking** runs the Scale menu's own path for that box (`pickScale` with the box as its target): a box's first scale
+  asks nothing; a box that already has one asks the sheet's change-scale guard. One Ctrl+Z step (D-642, per viewport).
+- **Before and after:** a viewport's scale change, from the tag or from the Scale menu (one path, so they cannot
+  differ), shows the viewport changes dialog (D-1410 a) when any quantity on the sheet moved: each item
+  "Pipe A: 240.0 LF → 80.0 LF", from the sheet's items read just before and again just after the save, with OK and
+  Undo (the same one step). Nothing moved: no dialog (the scale toast says it was set). The sheet scale keeps its guard
+  and toast as today.
+- **"Calibrate this viewport…"** sets the Scale menu's target to the box and starts Calibrate: the two points and the
+  distance set that box's scale whatever box the first point lands in; the same guard, before/after and undo.
+- Tokens only. No new toolbar button. App only; no api change, no migration.
+
+## D-1427 — Sub-item preview at each shape's own scale (D-1420), readings before building (builder A, run 2026-12-08)
+**Status:** Accepted (2026-11-28, logged before any change, builder A; the founder's D-1420).
+- `lib/takeoff/subItems/env.ts` (pure, hard rule 2): each parent shape is placed by the api's rule (`placeShape` of
+  `lib/takeoff/viewports.ts`: the innermost viewport holding all of it; a crossing shape at the sheet scale) and read at
+  `scaleAt` of that place (its viewport's scale, else the box around it, else the sheet's), as the api's
+  `sub_items.parent_primitives` reads the stored place. An area's deducts are clipped among the shapes of their own
+  viewport (the api's `(sheet, group)`), at the group's scale. A sheet's frame now carries its viewports; a sheet with
+  no sheet scale but a scaled viewport is kept (its shapes in that viewport count, the others add nothing, as the api).
+- Fed by `lib/estimate/componentEnv.ts` `sheetScales` (each sheet's viewports from the sheet list) and, for the open
+  sheet, the live viewport list in the takeoff page. Estimating's deduct explanation reads the same per-shape scale.
+- QT rows (browser/lib/viewport-cases.mjs, drives/qt-viewports-d1412.py), hand-worked, on the D-1412 sheet (20 x 10 in,
+  1" = 30', Detail A 1" = 10'): primitives and a sub-item formula through env.ts and the api's `parent_primitives` +
+  `formula.evaluate`, both equal to the hand answer; and through the real routes, a sub-item on a line inside Detail A
+  stored by the api equal to the same hand answer (so the preview equals the stored figure). No migration, no api code.
+
+## D-1430 — Site conditions (D-1424 a, b), readings before building (builder B, run 2026-12-08)
+**Status:** Accepted as readings of the founder's D-1424 (a, b) (2026-11-28, logged before any change, builder B).
+- **The dialog** "Site conditions" (Estimating tab, `features/estimate/SiteConditionsDialog.tsx`) holds two parts:
+  - **Weather:** the whole Weather section that was in Equipment Settings (`WeatherSettings`, D-1331, D-1347, D-1354,
+    D-1362), moved as it is: station, work start, work week, weather days applied, the contract weather table and the
+    lost-days preview, the same controls, the same saves and query. Equipment Settings no longer shows it; it keeps one
+    line, "Site conditions… (<station>)" ("no station" when none), which closes it and opens Site conditions.
+  - **Groundwater:** "Groundwater depth (ft below grade, from geotech)", one field shared with the Bores panel's
+    (`geotech/GroundwaterDepthField.tsx`, used by both), reading and writing `earthwork_assumptions.groundwater_depth_ft`
+    through the one geotech query (`geotechKey`): a save in either place puts the answer in that query, so the other
+    shows it at once; other tabs through `earthwork.geotech.changed` as today. One undo step per edit, on the history of
+    the place it was made (Estimating's Ctrl+Z in the dialog, the sheet's in the Bores panel). The bores' override note
+    is the same in both. Below it, "Bores and soil layers…" when the project has any bore or soil layer: it goes to the
+    Sitework tab and opens the Bores panel.
+- **Opened from:** the Setup line (renamed "Site conditions: <station> · groundwater <n ft | not entered>"; with a bore
+  water reading, "groundwater from bores"), the estimate's "Weather days, rented machines" rows, and every weather or
+  groundwater Needs attention entry (the weather flags, the "not applied" line's words beside its Apply, and
+  "Groundwater not entered: dewatering not priced." which becomes a button). The station is the weather's own words
+  (name, miles, far, contract table) as the old Setup line had them, without "Weather:".
+- **Hints** that said "Equipment Settings › Weather" now say "Site conditions".
+- **No price change:** the controls, saves and pricing reads are the same ones; only where they sit changes. The
+  Estimating tab now reads the geotech for every project (it read it only with utility runs) so the Setup line can name
+  the depth; the flag's rule is unchanged. Full QT equal to the cent with the 12-07 close-out on the cost and earthwork
+  lines. No new toolbar button. App only; no api change, no migration.
+
+## D-1428 — "Check a printed length" removed everywhere (D-1422 a, b), readings before building (builder A, run 2026-12-08)
+**Status:** Accepted (2026-11-28, logged before any change, builder A; the founder's D-1422 a and b).
+- Removed: the Scale menu entry (`ScaleControls.tsx`, its `onCheck` prop), the site-join panel's "Check a printed
+  length on <sheet>" (`useSiteJoin.tsx`, its `onCheckScale` arg), the toast, `startScaleCheck`, the calibrate-click
+  branch and the dialog's state and render in `ProjectTakeoff.tsx`, `ScaleCheckDialog.tsx`, the session's own checks
+  map (only the dialog filled it), `drawingApi.setPrintedCheck`, and in the api the `PUT /sheet/{uuid}/printed-check`
+  route and its `PrintedCheck` schema (nothing else calls them).
+- Kept (stored data left alone): the sheet's `printed_check` column and its read on the sheet list, and the joins'
+  scale flags that read a stored check (`printedCheck` in `lib/takeoff/earthwork/stitch.ts`, "Recalibrate … from the
+  printed length"); a sheet with no stored check reads the joins alone, as before.
+- Words that sent the estimator to the removed check now name the Dimension tool: the site-join pick help ("Check
+  scale first: measure a printed dimension with the Dimension tool"), "Neither sheet stands out: check a printed
+  dimension on each with the Dimension tool", and GPS Export's two notes ("Check the sheet's calibration against a
+  printed dimension with the Dimension tool").
+- App first, then the api route (so no open app calls a removed route). Smoke: the Scale menu and the join panel
+  without the entry; Dimension measures; a site join still saves. The archived fixture c42 (fx-suite, paused) names
+  the removed button; left as is (D-1057), noted for whoever restores the suite.
+
+## D-1431
+### D-1431 — Builder B's three additions kept; shared-menu check at the close-out (2026-11-29, logged by the main session)
+Founder, verbatim: "Keep all three additions. Since the menu change touches a shared component, the close-out's checks
+include the fixtures that open other menus (Workspaces, Scale, rate pickers) to confirm nothing else shifted."
+- Kept: the before/after dialog on Scale-menu viewport changes; long menus opening scrolled to the ticked row (shared
+  components/ui/context-menu.tsx); "groundwater from bores" on the Setup line when a bore has a water reading.
+- "Fixtures" is read as a Playwright MCP smoke at the close-out (hard rule 8: no fixture or test scripts; the fixture
+  suite stays paused, D-1057): on a throwaway, open every menu built on the shared component — the Workspaces list, the
+  Scale menu, the viewport tag's list, the rate pickers and any other user found by grep of context-menu.tsx imports —
+  and confirm each opens where it did, lists the same entries, scrolls to its ticked row only if it has one, and picks
+  correctly. Screenshots of each kept in the report folder; any shift is fixed before the push.
+
+## D-1426 (part b) — The real import covers the workers' modules only; limit 21 s (builder A, 2026-11-29 02:55 UTC)
+At 02:53 UTC a save of `app/features/drawing/routes.py` took the check to 22.7 s (it also imported the edited module,
+which the workers never import), so the check timed out and the hook, with its own work, ran past its 25 s limit; a
+hook over its limit lets the call through (the content was a valid removal, so nothing broke). Now the check imports
+`app.worker.celery_app` and its Celery includes only (the founder's words: "the real import of the worker modules"),
+16 to 21 s, and its own limit is 21 s, leaving 4 s for the gate. A slower check is refused (fail closed) and logged as
+"timeout". Logged: 21.1 s and 20.2 s on the next two saves (02:55, 02:56 UTC), both under the hook's limit. Close to
+it: a founder question in the report (a higher hook limit, or keep 25 s).
+
+## D-1432
+### D-1432 — Hook limit 40 s; old c42 script updated on restore; a stall watchdog (2026-11-29, logged by the main session; next run)
+Founder, verbatim: "Q1: hook limit 40 s; keep logging checks over 10 s. Q2: yes, update the old test-suite script when the
+suite is restored.
+New standing rule (next run): a stall watchdog. If a run or close-out makes no progress for 30 minutes (no new output, no
+commit, no heartbeat from the builder), it resumes from its last checkpoint and sends me a notification saying what
+stalled and when. If resuming fails twice, notify me and stop safely. Prove it with a deliberate stall."
+Readings:
+- Q1 (next run, not during the 12-08 close-out, so its mirror stays equal): the main session sets the founder-gate hook's
+  timeout in .claude/settings.json to 40 s (the founder's authorization); the builder raises the worker import check's
+  own limit below it (about 36 s, so the check always ends before the hook does and fails closed) and keeps logging every
+  check over 10 s. Mirror equal; gates hash changes. Proof: a slow check logged and a refused broken save.
+- Q2: when the fixture suite is restored on the test laptop (D-1057), archived fixture c42 is updated to the Dimension
+  tool instead of the removed "Check a printed length". Listed in NEXT-RUN under "when the suite is restored".
+- Watchdog (standing from the next run): each builder and closer writes a progress line (UTC time and step) to its
+  report folder's progress log at least every 10 minutes, besides the heartbeat. The main session runs a watchdog
+  that, every 5 minutes, reads each live agent's progress log, its heartbeat and the repos' commit times; no change in
+  any of them for 30 minutes = a stall. On a stall it resumes that agent from its last checkpoint (its SECTION.md or
+  CLOSEOUT-LOG.md) and sends the founder a push notification: what stalled, since when, resumed. A second failed resume
+  of the same agent: notify the founder and stop safely (release the agent's locks only if it is confirmed dead, leave
+  trees clean or report what is uncommitted, no push). Proof: a deliberate stall of a throwaway agent (it stops writing
+  progress for 30+ minutes) detected, resumed and notified; a second forced failure stops safely with a notification.
+  Prompted by 2026-11-29 03:5x-13:40 UTC: the 12-08 closer stopped on an API network error and sat idle for ~10 h.
+
+## D-1433
+### D-1433 — Staging merge: Option 1 with Abdullah's corrections; the rule "code in the repo, data in the bucket" (2026-11-29, logged by the main session)
+Pasted by the founder, from Abdullah (tech lead), verbatim:
+"DECISION: OPTION 1, MERGE AND PROVE, WITH THESE CORRECTIONS
+1. There IS now a text conflict. After f9d7833, staging got two more commits: 764aeef (/health checks the data bucket and Stripe) and a9a2034 (a stripe.py comment). Both touch app/features/billing/stripe.py, where you added cancel_subscription just above retrieve_subscription and staging added check() in the same spot. Keep both functions. Update the module docstring's list of calls to include "cancel a subscription" (seven calls). Re-fetch before you start; do not work from your earlier read.
+2. The baseline was already proved equal to the old history (F20-S5: a fresh database built each way matched every table, row and sequence on Postgres 18 and 16). Still run your own scratch comparison against the bench, as you proposed. It is the right check for your 13 migrations on top.
+3. Add one check: on an empty scratch database, run alembic upgrade head, then PYTHONPATH=. poetry run python scripts/seed.py. Report whether the seed loads or refuses, with its output. Your migrations d1331c8a4e57 and d1347c2e9f04 load weather rows, which may make the seed refuse the database as partly seeded. A refusal is information, not a reason to change anything. Drop the scratch database afterwards.
+4. After the merge, set S3_DATA_BUCKET=intelcost-data in your .env. Sales tax, diesel excise and the classification templates are now read from the bucket at runtime (D-895, app/core/reference.py). With no bucket and no cache those reads raise. Your shared AWS user can read the bucket.
+5. Pushing umer-dev to origin is fine once every check passes. Nothing goes onto the staging branch until Abdullah has the seed result and the two of you have agreed the data plan below.
+THE RULE: CODE IN THE REPO, DATA IN THE BUCKET (D-892, D-895, D-896)
+The repository holds code. Every dataset lives in the private S3 bucket intelcost-data (us-east-2). No exceptions without Abdullah's yes.
+What counts as data: rows of values that are not logic. Prices, rates, catalogs, tax tables, wage and BLS figures, weather normals, station and zip tables, classification templates, crew mappings, exports and snapshots of any of these, and seed files. In any format: CSV, JSON, XLSX, TXT, SQL, gz. Size does not matter.
+Not data: config files (pyproject.toml, package.json, lockfiles), and the small engineering constants that the pure takeoff modules compute with (the pipe catalog in takeoff-core stays, hard rule 2). Anything else that looks like a table of values: ask.
+Where it goes, by prefix: seed/ (the reference dump), materials/, equipment/, estimate/, classification/, wagecalc/, wagecalc/source/ (source workbooks nothing reads at runtime). A new area gets a new prefix (for example weather/). Name it in your report.
+How code reads it:
+a) The running api reads a file: through app/core/reference.py (read_text, read_bytes), which caches on disk and checks the ETag. Never open() a path in the repo for data. A new runtime key outside seed/, estimate/, classification/ and equipment/diesel_excise.csv also needs a line in every box's read-only policy, or the boxes get 403. Tell Abdullah before that code ships.
+b) Data that lives in Postgres tables: a fresh database gets it from seed/reference.sql.gz, loaded by scripts/seed.py after alembic upgrade head. When the reference tables change, that dump is re-cut at the new head and uploaded. A database that already exists gets new data from an operator command (in the style of app.features.weather.normals_file) that reads its input from the bucket through app/core/storage.py. Never from a migration.
+c) Migrations carry schema only, or rewrite existing customer rows. No bulk_insert of reference rows, no reading files, no data exports pinned to an alembic head.
+Who uploads: only the IAM user local-access-account (Umer's) can write the bucket. A bucket policy refuses every other key (D-896). You prepare the file and the exact upload command. Umer runs it. Never overwrite or delete an object in the bucket without Umer's explicit yes for that key. Never create IAM users or keys.
+What already breaks the rule, and what to do:
+- On origin/umer-dev: migrations d1331c8a4e57 and d1347c2e9f04 load weather CSVs, d1354f7b3c20 inserts estimate_rule_arrival rows, and the repo holds app/features/weather/seed/*.csv (4 files) and app/wagecalc/seed/bls_refdata.json.gz. They are on origin, so do not edit or delete them. List them in your report with, for each, whether its rows are reference data (the same for every customer) or customer rows.
+- On staging: about 100 older data files (equipment, materials, data/wagecalc, templates, sales tax) still sit in the repo. They leave the repo under F20-S7, on a plan agreed with Abdullah. Do not move them in this close-out.
+- Tonight's unpushed commits: before pushing, check them for new data files and for migrations that load data. If you find any, stop and report the list. Do not rework them on your own.
+From now on, any task that needs a dataset: put the data in the bucket (through Umer), read it as in a) or b), and keep the migration schema-only. If a task seems to need data in the repo or in a migration, stop and ask.
+REPORT BACK TO UMER AND ABDULLAH
+- The merge result: one alembic head, and the scratch schema compared with the bench.
+- The seed check's output.
+- The list of rule breaks above, each marked reference or customer rows.
+- Anything you stopped on."
+Readings (main session):
+- The 12-08 close-out resumes as a merge-and-prove close-out (one agent), in this order: re-fetch; merge origin/staging
+  into a scratch worktree of the api; resolve stripe.py (both functions, docstring "seven calls"); prove there (one alembic
+  head; a scratch database built from the merged history compared schema-only with the bench database; the seed check on
+  an empty scratch database, output reported, scratch databases dropped); then set S3_DATA_BUCKET=intelcost-data in the
+  env file the bench api and workers read and bring them up on it (founder gate; one window reported), merge for real,
+  check tonight's unpushed commits for data files or data-loading migrations (stop and list if any), then the rest of
+  the close-out (gates, full QT, the D-1431 menu smoke, names scan, mirror, purge, fingerprint) and push umer-dev only.
+  Nothing onto staging.
+- The scratch databases live on the bench Postgres under fx_ names and are never the bench database: every command that
+  writes names its scratch database explicitly; the seed runs with DATABASE_URL pointing at the scratch database only.
+- The rule is standing for every repo task from now on (CLAUDE.md hard rule 15). Hard rule 14 (bulk files, not APIs)
+  still governs how data is fetched; this rule governs where it lives.
+
+## D-1434
+### D-1434 — After the staging merge: retire the deleted-parser QT rows; bench Stripe fake answers /v1/account (2026-11-29, logged by the main session)
+Founder, verbatim: "1: (c refined): retire only the QT rows that test the deleted d1287 parser; keep the rows testing live
+fuel code (8/10-day catch-up warnings, diesel by state, off-road deduction) and the stored rental dates. Note it in
+DECISIONS.
+2: Yes: add /v1/account to the bench's fake billing service so /health reads OK; prove /health is all OK.
+Then finish: full QT (compare with last night to the cent), name scans, mirror, purge of fx.menus.20261129172905
+INCLUDING its blank page in the upload bucket, one push per repo to umer-dev. Report to me and Abdullah."
+- Why: the QT's D-1286 block (drives/quantity-table.py d1286) loaded d1286_parse_rent and d1286_parse_owned from the
+  folded migration d1287c6e2a91, which Abdullah's staging rebaseline (f9d7833, merged as api 8d0fd35) deletes. The parser
+  ran once, inside that migration (2026-11-15), and no live code uses it; so its rows test code that no longer exists.
+- Retired: only the rows that call the deleted parser (D1286_RENT / D1286_OWNED text-parse cases and the import of the
+  migration file). Kept: the stored rental dates on the bench checked against their expected values, and the rows on
+  live fuel code (the 8-day catch-up and 10-day amber edges, diesel series by state, the off-road deduction, the
+  release-snapshot fallback). No table of values is added to any repo (hard rule 15). The QT reports how many rows were
+  retired and kept.
+- The bench Stripe fake (intelcost-infra, bench only) answers GET /v1/account so staging's /health check() reads ok;
+  proof: /health all ok.
+
+## D-1425 (part c) — Close-out of the 12-08 night run (2026-11-29, closers 1 and 2; times in morning-report-2026-12-08/CLOSEOUT-LOG.md)
+- Closer 1 (03:48-13:43 UTC, with a network stop 03:55-13:40): fingerprint ec029b8fe12f5aec; the app gate on 9e7ba58;
+  FEATURES, MANAGER, SINCE_ARCHIVE for D-1426..D-1430 (🔨 Working; nothing to Live). Stopped at step 2 on api
+  origin/staging f9d7833 (an alembic rebaseline: not a trivial merge). Main session: D-1432, D-1433.
+- Closer 2 (16:46-19:30 UTC): the merge and prove of D-1433 (part b below), then the D-1434 changes, the full QT
+  (18:46:45-19:14:56, exit 0, 0 FAIL, stamp qt-a283474e6d6c; the main table line byte-equal to 12-07's: no price moved),
+  the D-1431 shared-menu smoke on throwaway fx.menus.20261129172905 (Scale menu, viewport tag list unticked and
+  ticked, Open, Account/Workspaces, Estimating row menu, Add filter: no shift; rate cells are inline editors, not
+  menus), the purge of that throwaway with its 5 upload-bucket objects (0 left), names scan, mirror, fingerprint, and
+  one push per repo to umer-dev through gate-push.sh. Nothing to staging.
+- Windows: api and workers down 17:02:59-17:04:55 (recreated on S3_DATA_BUCKET); api reloads 17:05:55-17:07:09 and
+  ~17:11:05-17:12:10; app reload 17:14:18; stripe-fake restart 18:45:51-18:45:58; gate heavy locks 17:07-17:31; QT app
+  locks 17:37:39-17:51:31 (failed run) and 18:46:45-19:14:56.
+
+## D-1433 (part b) — Merge result (closer 2, 2026-11-29 16:46-17:27 UTC)
+- api origin/staging (f9d7833, 764aeef, a9a2034) merged as api 8d0fd35: one conflict, app/features/billing/stripe.py,
+  both cancel_subscription and check() kept, docstring "Seven calls and one check" with "cancel a subscription". App
+  origin/staging 187b307 (PK Pricing), a clean merge, as app 7f2a2fa. Proved first in a scratch worktree.
+- Alembic: 14 version files, one straight chain from the baseline d1319c4e8a21 (down None) through our 13 revisions,
+  one head d1416c8a2f61.
+- Scratch database fx_merge (bench Postgres) built from empty on the merged code vs the bench, schema-only dumps
+  normalised: equal except 35 CHECK constraints' IN-list spelling (same values; Postgres re-reading schema.sql).
+- Seed on an empty scratch database fx_seed: "Seeded 57 tables from s3://intelcost-data/seed/reference.sql.gz." exit 0,
+  no refusal (the dump holds none of the tables our migrations fill). Both scratch databases dropped.
+- Rule breaks already on origin/umer-dev, all reference rows, none customer rows, left as they are: migrations
+  d1331c8a4e57, d1347c2e9f04, d1354f7b3c20 and d1362c5f8a14; app/features/weather/seed/*.csv (4);
+  app/wagecalc/seed/bls_refdata.json.gz. Tonight's commits: no data file, no migration.
+- S3_DATA_BUCKET=intelcost-data set in the api's .env; api, the four workers and beat recreated on it. /health after
+  D-1434: every part ok.

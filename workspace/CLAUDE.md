@@ -169,6 +169,21 @@ No comparison against the legacy app before building a screen (D-1307): legacy i
    failed calls count; record each source's actual reset behaviour. Downloads blocked to scripts are fetched by the MCP
    browser or placed by me in test-data-local/.
 
+15. **Code in the repo, data in the bucket (D-1433; Abdullah's D-892, D-895, D-896).** Every dataset (prices, rates,
+   catalogs, tax tables, wage and BLS figures, weather normals, station and zip tables, classification templates, crew
+   mappings, exports, snapshots, seed files; any format, any size) lives in the private bucket `intelcost-data`
+   (us-east-2), by prefix (`seed/`, `materials/`, `equipment/`, `estimate/`, `classification/`, `wagecalc/`,
+   `wagecalc/source/`; a new area gets a new prefix, named in the report). Not data: config files and the small
+   engineering constants the pure takeoff modules compute with. The running api reads files only through
+   `app/core/reference.py` (never `open()` a repo path for data; a new runtime key outside `seed/`, `estimate/`,
+   `classification/`, `equipment/diesel_excise.csv` needs a read-policy line: tell Abdullah first). Table data reaches a
+   fresh database from `seed/reference.sql.gz` via `scripts/seed.py`, an existing one from an operator command reading the
+   bucket through `app/core/storage.py`. **Migrations carry schema only** (or rewrite existing customer rows): no reference
+   rows, no file reads. Only Umer's IAM user writes the bucket: prepare the file and the exact upload command, Umer runs
+   it; never overwrite or delete an object without Umer's yes for that key; never create IAM users or keys. Older data
+   already in the repos stays until its agreed plan (F20-S7). **A task that seems to need data in the repo or in a
+   migration stops and asks.**
+
 ## Git
 
 **`umer-dev` is the only branch we push or pull.** In every repo in the workspace, with one
