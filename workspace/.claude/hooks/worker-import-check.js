@@ -4,7 +4,7 @@
 // on stdin, nothing written in the container or on disk) to (1) compile it, (2) resolve every app import it makes
 // (the module exists and defines the name), and (3) check every other app module still finds what it imports from
 // this one, read from the source (ast, fast), then (4, D-1426, the founder's D-1419 Q1) run the real import:
-// `app.worker.celery_app`, every module in its Celery include list and the edited module, with an import hook serving
+// `app.worker.celery_app` and every module in its Celery include list (D-1426 b: not the edited module unless they import it), with an import hook serving
 // the new content in place of the file on disk (python -B: no bytecode written). That catches what only running the
 // module shows (a bad name at module level, a call that fails at import). About 18 s in the worker; the hook's limit
 // is 25 s (D-1425 b). Every check over 10 s is logged (UTC time, file, seconds, result) to .private/
@@ -19,8 +19,9 @@ const fs = require("fs");
 const { spawnSync } = require("child_process");
 
 const CONTAINER = process.env.INTELCOST_IMPORT_CHECK_CONTAINER || "intelcost-bench-worker-1";
-// The hook's own limit is 25 s (D-1425 b); 3 s are left for the gate around this check (D-1426).
-const LIMIT_MS = Number(process.env.INTELCOST_IMPORT_CHECK_MS || 22000);
+// The hook's own limit is 25 s (D-1425 b); 4 s are left for the gate around this check (D-1426 b: at 22 s a check of
+// 22.7 s plus the gate passed the hook's limit, and a hook over its limit lets the call through).
+const LIMIT_MS = Number(process.env.INTELCOST_IMPORT_CHECK_MS || 21000);
 // Every check over 10 s, and every timeout, one line (D-1426): outside every repo and the mirror.
 const SLOW_MS = 10000;
 const SLOW_LOG = process.env.INTELCOST_IMPORT_CHECK_LOG || `${__dirname}/../../.private/worker-import-check.log`;
@@ -177,9 +178,10 @@ def where_from(e):
     return f"{os.path.relpath(f.filename, ROOT)}, line {f.lineno}"
 try:
     worker = importlib.import_module("app.worker.celery_app")
+    # The workers' modules only (D-1426 b): a module they do not import cannot stop them, and importing it too took
+    # app/features/drawing/routes.py to 22.7 s, past the limit (02:53 UTC).
     for name in list(worker.celery_app.conf.include or []):
         importlib.import_module(name)
-    importlib.import_module(mod)
 except BaseException as e:
     msg = str(e).strip().splitlines()[0][:200] if str(e).strip() else ""
     fail(f"{type(e).__name__}: {msg} (on import, {where_from(e)})")
