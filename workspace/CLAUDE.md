@@ -169,20 +169,25 @@ No comparison against the legacy app before building a screen (D-1307): legacy i
    failed calls count; record each source's actual reset behaviour. Downloads blocked to scripts are fetched by the MCP
    browser or placed by me in test-data-local/.
 
-15. **Code in the repo, data in the bucket (D-1433; Abdullah's D-892, D-895, D-896).** Every dataset (prices, rates,
-   catalogs, tax tables, wage and BLS figures, weather normals, station and zip tables, classification templates, crew
-   mappings, exports, snapshots, seed files; any format, any size) lives in the private bucket `intelcost-data`
-   (us-east-2), by prefix (`seed/`, `materials/`, `equipment/`, `estimate/`, `classification/`, `wagecalc/`,
-   `wagecalc/source/`; a new area gets a new prefix, named in the report). Not data: config files and the small
-   engineering constants the pure takeoff modules compute with. The running api reads files only through
-   `app/core/reference.py` (never `open()` a repo path for data; a new runtime key outside `seed/`, `estimate/`,
-   `classification/`, `equipment/diesel_excise.csv` needs a read-policy line: tell Abdullah first). Table data reaches a
-   fresh database from `seed/reference.sql.gz` via `scripts/seed.py`, an existing one from an operator command reading the
-   bucket through `app/core/storage.py`. **Migrations carry schema only** (or rewrite existing customer rows): no reference
-   rows, no file reads. Only Umer's IAM user writes the bucket: prepare the file and the exact upload command, Umer runs
-   it; never overwrite or delete an object without Umer's yes for that key; never create IAM users or keys. Older data
-   already in the repos stays until its agreed plan (F20-S7). **A task that seems to need data in the repo or in a
-   migration stops and asks.**
+15. **Code in the repo, data in the bucket, nothing reference in the database (D-1436, F49; was D-1433; Abdullah's
+   D-892, D-895, D-896).** Every dataset (prices, rates, catalogs, tax tables, wage and BLS figures, weather normals,
+   station and zip tables, classification templates, crew mappings, exports, snapshots; any format, any size) lives in
+   the private bucket `intelcost-data` (us-east-2), never in a repo and never as reference rows in Postgres. Postgres
+   holds customer data only (and the admin-edited configuration D-1436 b 3 keeps: AI prices, billing plans, feature
+   flags). Not data: config files, docs and the small engineering constants the pure takeoff modules compute with.
+   - **Chunked:** a dataset is published as small immutable gzipped CSV chunks by `app/core/publish.py`
+     (`<area>/<release>/<name>.csv.gz`, a manifest, and `<area>/current.json`), chunked by year where it has years, else
+     by state, ZIP prefix, map tile or category; at most 100 KB gzipped a chunk. The api and workers read them only
+     through `app/core/reference.py` (`rows(area, name)`; disk and memory cache, never Postgres). Never `open()` a repo
+     path for data. A publish reaches a box on its next restart.
+   - **Writes:** the api's keys write the bucket, only through `app/core/storage.py` (`put_data_new`, which never
+     overwrites, and `put_data_pointer`). A chunk or manifest is never overwritten or deleted; publishing an area's
+     `current.json` is the founder's yes for that one overwrite (D-1436 b 2). Deleting any key needs the founder's yes for
+     that key. Never create IAM users or keys.
+   - **Migrations carry schema only** (or rewrite existing customer rows): no reference rows, no file reads. Until F49's
+     fold (run 5), the existing seed path (`seed/reference.sql.gz`, `scripts/seed.py`) and the repo's existing data files
+     stay for the areas not yet moved; nothing new is added to them. **A task that seems to need data in the repo, in a
+     migration or in a table stops and asks.**
 
 ## Git
 

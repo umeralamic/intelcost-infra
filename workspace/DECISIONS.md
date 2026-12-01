@@ -39761,3 +39761,73 @@ INCLUDING its blank page in the upload bucket, one push per repo to umer-dev. Re
   app/wagecalc/seed/bls_refdata.json.gz. Tonight's commits: no data file, no migration.
 - S3_DATA_BUCKET=intelcost-data set in the api's .env; api, the four workers and beat recreated on it. /health after
   D-1434: every part ok.
+
+## D-1435
+### D-1435 — Dimension labels 30% bigger when zoomed out; minimum 4 px (2026-11-29, logged by the main session; done now)
+Founder, verbatim: "Do the dimension label change NOW: option 1 (reach 12 px at ~131% zoom instead of 170%; 30% bigger
+below that), minimum raised from 2 px to 4 px; zoomed-in size and per-dimension style sizes unchanged. I accept one reload
+of my open tab for this save (no need to wait for quiet). Gates through gate-commit.sh; screenshots at 25%, 50%, 100% and
+170% before/after on a dense sheet (throwaway copy). Commit locally; push with the next run unless I say otherwise."
+- lib/takeoff/engine/dimension.ts: DIMENSION_TEXT_FULL_ZOOM 1.7 -> 1.7 / 1.3 (about 1.31), so under "Fixed size" the
+  label is 30% bigger at every zoom below about 131% and its set size above. The floor rises from 2 px to 4 px, but never
+  above the dimension's own set size (a style smaller than 4 px keeps its size). "Scale with zoom" and the line and
+  heads are unchanged; print (no sheet zoom) unchanged.
+- The founder accepts one reload of the open tab for this save. The founder-gate hook still needs a quiet stamp: its
+  refusal is not worked around; if the founder is active, the save waits for quiet and the founder is told.
+- Proof: gates via gate-commit.sh; before/after screenshots at 25%, 50%, 100% and 170% on a throwaway copy of a dense
+  sheet; committed locally, pushed with the next run.
+
+## D-1436
+### D-1436 — Data out of the repo AND out of the database; chunked files in S3 (2026-12-01, logged by the main session; supersedes parts of D-1433)
+Founder, verbatim: "You can upload data directly to intelcost-data bucket using the IAM account. First remove data files
+from code as I set it as a hard rule. We are strictly following the rule that repo will only have the code files and all
+the data files will be on S3 Buckets. Secondly no data should also be in database. do not use seed file to insert data
+onto database. Third, apply chunking by year or any other suitable chunking where ever whichever one is possible. Keep the
+file size short so we will not have to download a lot of data."
+Founder's answers the same day:
+- **Database:** reference tables are dropped; the api reads small chunked files from `s3://intelcost-data` at runtime
+  through `app/core/reference.py`, with a memory/disk cache only, never cached back into Postgres. Customer data stays in
+  Postgres. `scripts/seed.py` and `seed/reference.sql.gz` stop being the path for reference rows.
+- **Migrations:** folded into a new schema-only baseline at the current head; existing databases are stamped.
+- **Uploads:** through the api's boto3 credentials (an operator command in the api), not by hand. Hard rule 15's "only
+  Umer's IAM user writes the bucket" changes accordingly once this is built; never overwrite or delete a key without the
+  founder's yes still stands.
+- **Chunking:** by year where the data has years, otherwise by state, ZIP prefix, class group or quarter, so a request
+  downloads only its slice.
+- Staging: origin/staging checked 2026-12-01; nothing new since D-1434's merge (api a9a2034, app 187b307 already in).
+- **Not built yet.** The inventory of what the bucket lacks is in the 2026-12-01 report to the founder; the plan (per-area
+  order, chunk keys, the baseline fold) is specced before any code (docs/tasks/data_to_bucket_tasks.md).
+
+### D-1436 (part b) — The founder's answers to F49's Q1–Q6 (2026-12-01, logged by the main session)
+1. **Source:** the staging database is aligned with the revisions (no edits of its own), so the bench is the export
+   source for every area.
+2. **Writes:** the api's `.env` keys write the bucket, and publishing an area's `current.json` through
+   `app/core/publish.py` counts as the founder's yes for that one overwrite. Chunks are still never overwritten or deleted.
+3. **Configuration stays:** `ai_price`, `ai_pack`, `ai_regime`, `ai_model_choice`, `billing_plan`, `billing_tier_rule`,
+   `billing_country_tier`, `feature_flag` stay in Postgres.
+4. **Staging's stamp at the fold:** Abdullah runs it; we hand him the exact command.
+5. **`scripts/earthwork_starter_convert.py`:** reads the chunks through the one shared reader (`app/core/reference.py`
+   and the equipment area's loader), never its own copy or path.
+6. **Refresh:** a publish reaches each box on its next restart (the pointer is read at process start).
+
+### D-1436 (part c) — F49 run 0 built: the chunk reader, the publisher, rule 15 (2026-12-01, main session)
+- **api:** `app/core/storage.py` `put_data_new` (a conditional create, `If-None-Match: *`, never over an existing key;
+  refuses a `current.json`) and `put_data_pointer` (only `<area>/current.json`); `app/core/reference.py` the chunk reader
+  (`current_release` read once per process, `manifest` self-checked by its release id, `rows(area, name)` with the chunk's
+  sha256 checked against the manifest, disk cache under the key, in-memory LRU of about 64 MB; `\N` is null);
+  `app/core/publish.py` (`build`, `publish`, `--from-dir`, `--dry-run`; release id = the manifest's sha256[:12]; chunks
+  created, read back and compared row for row, then the manifest, then the pointer; a chunk over 100,000 bytes gzipped
+  refuses). The single-file `read_text` path is unchanged.
+- **Proof (bench api container, 17:4x UTC):** `_probe` published as release `5e86fd5540e6` (2 chunks, 165 bytes; 3
+  objects written, pointer none -> 5e86fd5540e6); the same publish again wrote nothing, pointer unchanged; a fresh
+  process with an empty cache read back commas, a doubled quote, a newline in a field, Unicode, null and an empty string
+  exactly; a corrupted cached chunk was refetched; an unknown chunk raised `ReferenceDataError`; a 197,168-byte chunk
+  refused. Keys left in the bucket: `_probe/current.json`, `_probe/5e86fd5540e6/{manifest.json,a.csv.gz,nested/tx.csv.gz}`
+  and `_probe/d1436-write-check.txt` (deleting them needs the founder's yes).
+- **Gates:** api ruff check, ruff format, mypy, one head: all 0 (stamp api-2082dc1d40c5). **QT:** the first run exited 1
+  on the browser part only (`page.goto /login` over 30 s: the app's dev server cold after Docker came up; every api
+  section passed); the rerun passed, 0 FAIL, Benchmark A right, stamp qt-a283474e6d6c.
+- **Windows (api reloads on each save; the founder was quiet before each):** 17:23:02-17:23:53, 17:26:05-17:26:55,
+  17:28:07-17:28:53, 17:31:06-17:31:49 UTC. No migration, no app change, no service restarted.
+- **CLAUDE.md hard rule 15** rewritten for D-1436 (chunks, the api's writes, no reference rows in Postgres; the old seed
+  path stays only until F49's fold).

@@ -1,0 +1,201 @@
+# F49 — Data out of the repo and the database: chunked files in the bucket (D-1436)
+
+**Status:** specced 2026-12-01; the founder's answers the same day (section 10). **Run 0 built 2026-12-01**
+(D-1436 part c): `storage.put_data_new` / `put_data_pointer`, the chunk reader in `reference.py`, `app/core/publish.py`;
+proved by publishing `_probe` (release `5e86fd5540e6`). Run 1 (weather) next. **Repos:** api, infra (the app is unchanged: it already reads reference
+data only through the api). **Decision:** D-1436 (the founder, 2026-12-01). **Supersedes:** D-1433's "table data
+reaches a fresh database from `seed/reference.sql.gz`" and hard rule 15's "only Umer's IAM user writes the bucket" once
+step 0 is proved.
+
+## 1. The rule this builds
+
+1. The repos hold code only. Every dataset lives in `s3://intelcost-data` (us-east-2).
+2. Postgres holds customer data only (accounts, workspaces, projects, takeoffs, estimates, a workspace's own copies of
+   library rows). No reference table, no seed rows, no cache of bucket data in Postgres.
+3. The api and the workers read reference data at runtime from small chunk files in the bucket, through
+   `app/core/reference.py`, cached in memory and on disk.
+4. Each file is chunked so a request downloads only its slice: by **year** where the data has years, otherwise by
+   **state**, **3-digit ZIP prefix**, **map tile**, **category** or **release**. Target: a chunk at most about 100 KB
+   gzipped. A table under 50 KB in total stays one file (splitting it would cost more requests than it saves).
+5. The api writes the bucket through boto3 (`app/core/storage.py`), only from an operator command or a platform-admin
+   action, never from a customer request. Chunks are immutable: a write never overwrites or deletes an existing chunk.
+   The only key that changes is an area's `current.json` pointer (section 3).
+
+## 2. What the bucket lacks today (checked 2026-12-01)
+
+The bucket holds 9 objects (1.6 MB). Eight runtime files match the repo byte for byte: the 5 classification templates,
+`equipment/diesel_excise.csv`, `estimate/{state,city}_sales_tax.csv`. The ninth is `seed/reference.sql.gz`, cut
+2026-11-23 at baseline `d1319c4e8a21` with 57 tables.
+
+Bench (`intelcost`, head `d1416c8a2f61`) compared to that dump, row by row:
+
+| Kind | Tables | What differs |
+|---|---|---|
+| **Not in the dump at all** | `wx.station` (9,248), `wx.normals` (110,976), `wx.zip_centroid` (33,791), `wx.normals_load`; `refdata.ref_oews` (9,544), `ref_oews_area` (528), `ref_oews_area_county` (3,222), `ref_county_cbsa` (1,915), `ref_eci` (110), `ref_bls_load` | weather (D-1331, D-1347, D-1396) and BLS (D-1382, D-1386, D-1392) came after the cut |
+| **Values changed** | `eqlib.eq_fuel_weekly` (newer weeks), `eq_rental_tax_state` (9 states read since), `eq_class` (4 rows), `eq_change`, `eqlib.release`; `matlib.mat_default` (2 notes reworded), `matlib.release`, `release_audit` (12 → 21) | operator loads and corrections after 11-23 |
+| **Timestamps only** (probably) | `public.ai_*`, `billing_plan`, `feature_flag`, `disposable_email_domain` | the dump was cut from a fresh database, so the load times differ. To be confirmed column by column in step 0 |
+| Equal | the other 42 tables | |
+
+**The export source is the bench database, not the 11-23 dump.** Staging (Abdullah) may hold its own edits: question
+Q1.
+
+## 3. The bucket layout
+
+```
+<area>/current.json                          the one mutable key per area: {"release": "<id>", "published_at", "by"}
+<area>/<release>/manifest.json               immutable: every chunk's key, sha256, bytes, rows, columns, source, as_of
+<area>/<release>/<chunk>.csv.gz              immutable: gzip level 9, mtime 0, no file name (deterministic, D-1399)
+```
+
+- **CSV, gzipped.** CSV keeps every value's exact text, so a Decimal is never rounded on the way. The header row names
+  the columns. Null is `\N` (as in Postgres COPY); an empty field is an empty string; a value that is literally `\N`
+  refuses the publish. (Built in run 0.)
+- **A release id** is the first 12 hex digits of the manifest's sha256 (the manifest holds no date or id of its own),
+  so the same data always gets the same id, a manifest proves itself, and a re-publish of unchanged data writes nothing.
+  The publish time, the publisher (`--by`) and the previous release live in `current.json`. (Built in run 0.)
+- **Reading:** a process reads `<area>/current.json` once when it starts. A change reaches a box on its next restart,
+  as D-1433 already does for runtime files, so prices never move mid-session. A chunk is fetched by key, checked
+  against the manifest's sha256 (a mismatch is an error, never used), cached on disk under its sha and memoised in
+  process (LRU, 64 MB cap). Immutable chunks need no ETag check.
+- **Pinning:** a project or workspace that is pinned to a release (equipment and materials already are) keeps reading
+  that release's chunks, which never change.
+- **Unreachable bucket:** read from the disk cache. With no cached copy, the read raises `ReferenceDataError`, which
+  the route turns into a named Needs-attention or error message. A price is never quietly left out (D-1433's rule,
+  kept).
+
+## 4. The chunk plan, by area
+
+Row and chunk counts are measured on the bench (2026-12-01). The gzipped sizes are estimates; each run's
+`publish --dry-run` measures them, and a chunk over 100 KB gz is split before publishing.
+
+| Area (prefix) | Table(s) today | Chunk key | Chunks | Typical / largest chunk |
+|---|---|---|---|---|
+| **weather/** | `wx.station` + `wx.normals` | a 2°×2° lat/lon tile: `tiles/<lat>_<lon>.csv.gz`, each station with its 12 months (a station row repeated per month) | 317 non-empty (measured) | 29 stations avg, 102 max; about 10 KB / about 60 KB gz |
+| | `wx.zip_centroid` | 3-digit ZIP prefix: `zip/<zip3>.csv.gz` | 917 | under 1 KB |
+| | (none) | `tiles/index.json`: the bounds of each non-empty tile | 1 | about 10 KB |
+| **wagecalc/** | `ref_zip`, `ref_zip_county`, `ref_amf_zip`, `ref_zip_wd_county` | ZIP prefix: `zip/<zip3>.csv.gz` (one file per prefix, the 4 tables joined on zip) | 917 | 2–6 KB |
+| | `ref_county`, `ref_amf_county`, `ref_county_cbsa`, `ref_oews_area_county` | state: `county/<state>.csv.gz` | 56 | under 20 KB |
+| | `ref_oews` | **survey year**, then area: `oews/<year>/<area_code>.csv.gz` | 580 for 2025 | under 2 KB |
+| | `ref_eci` | year: `eci/<year>.csv.gz` | 1 per year | under 1 KB |
+| | the 17 small tables (craft, craft_rate, craft_soc, crew, crew_member, crew_scope_map, classification_crosswalk, state, state_suta, state_min_wage, wc_rate, payroll_tax, futa, edition, default_setting, oews_area, bls_load) | one file each | 17 | each under 50 KB |
+| **equipment/** | `eq_class` (642 rows; 1.4 MB in the table, about 80 KB gz in all) | category: `class/<category>.csv.gz` | 18 | about 5 KB / 98 rows max |
+| | `eq_production` | category | up to 18 | under 20 KB |
+| | `eq_fuel_weekly` | **week, in a year folder**: `fuel/<year>/<week_of>.csv.gz`; a new week is a new chunk, never an overwrite | 1 per week | under 2 KB |
+| | the 18 other `eqlib` tables (ew_*, eq_reference, eq_source, eq_setting, regions, rental tax, soil, transport, change, release) | one file each per release | 18 | each under 50 KB |
+| **materials/** | `mat_item` (1,057), `mat_default` (1,171) | one file each per release (74 families, one of 519 rows: chunking by family would make 70 tiny files and one large one). Split by family only if a file passes 100 KB gz | 2 | measured in run 4 |
+| | `mat_region_default`, `release`, `release_audit` | one file each | 3 | small |
+| **platform/** | `disposable_email_domain` (19,8xx) | first character of the domain: `email-blocklist/<char>.csv.gz` (sign-up reads one) | 36 (measured) | under 10 KB |
+
+**Nearest weather station:** the point's tile plus its 8 neighbours (at most 9 chunks; usually 1 to 4 exist), with the
+nearest station inside the tiles' 2° reach proved by distance; a point with no station within its 9 tiles widens to
+the next ring. Same answer as today's SQL nearest (proved in step 1 for all 33,791 ZIP centroids).
+
+**Not data (stays in Postgres, question Q3):** `ai_price`, `ai_pack`, `ai_regime`, `ai_model_choice`, `billing_plan`,
+`billing_tier_rule`, `billing_country_tier`, `feature_flag`. These are configuration that the platform admin edits in
+the app, not datasets. Recommendation: they stay.
+
+## 5. Writers that move to the bucket
+
+| Writer today | Becomes |
+|---|---|
+| `weather/normals_file.py` (NOAA archive → `wx.normals`) | `weather/build.py`: the archive (the one placed in `test-data-local/weather/noaa/`) → tiles and zip chunks → a new weather release |
+| `weather/service.py:fetch_ads` (the ADS fallback writes `wx.normals`) | removed: all 9,248 stations are complete in the archive. A station that ever has no months gets a named Needs-attention message and no fallback call |
+| `wagecalc/bls_load.py`, `platform/bls.py` (Refresh) | write a new `oews/<year>/` set and a new wagecalc release |
+| `worker/tasks/fuel.py` (EIA weekly) | writes `equipment/fuel/<year>/<week>.csv.gz` and publishes the equipment release that adds it (the publish step is Q2) |
+| `materials/releases.py` (corrections) | a correction becomes a new materials release (the old one is kept; pinned projects are unchanged) |
+| migrations `d1331`, `d1347`, `d1354` (`estimate_rule_arrival`), the baseline's data | gone in the fold (section 7) |
+
+The publisher: `python -m app.core.publish <area> --from <db|dir> [--dry-run]`, run in the api container. It builds the
+chunks, writes them under a new release id, verifies every chunk by reading it back (sha256 and a row-for-row Decimal
+compare against its source, as D-1396 did), and only then writes `<area>/current.json`. `--dry-run` writes nothing and
+prints the release id, the chunk count, the bytes, and the new and unchanged chunks.
+
+## 6. Readers to rewrite (api only)
+
+| Schema | Files that query it | References |
+|---|---|---|
+| `wx` | `weather/service.py`, `weather/normals_file.py` | 22 |
+| `refdata` | `wagecalc/data.py`, `wagecalc/market.py`, `wagecalc/bls_load.py`, `platform/bls.py`, `wage_calculator/models.py` | 39 |
+| `eqlib` | `equipment/{models,national,production,service}.py`, `worker/tasks/fuel.py` | 29 |
+| `matlib` | `materials/{models,service,releases}.py` | 13 |
+
+No customer table has a foreign key into these four schemas (checked on the bench), so dropping them breaks no
+constraint. A customer row keeps its reference key (`equip_key`, `mat_key`, station id, zip) as plain text, and the
+reader checks it against the chunk it reads.
+
+Each area adds a small typed loader (`app/features/<area>/data.py`) that returns plain dataclasses from chunks, and the
+SQL that joined reference tables is rewritten as Python over those rows. `wagecalc/data.py` already has a CSV path
+(`_csv_rows`): its `database` source becomes `bucket`, and its `csv` source (local tools) reads the same chunks from the
+disk cache.
+
+## 7. Migrations: the schema-only baseline fold (the founder's choice)
+
+The last step, after every area reads from the bucket:
+
+1. One revision drops `wx`, `refdata`, `eqlib`, `matlib` and `public.disposable_email_domain`, after the publisher has
+   proved each area's live release equal to the tables.
+2. A new baseline is cut at that head, **schema only**: no `INSERT`, no file read, no `Path(...)`. The old chain
+   (`d1319` … the drop) leaves `alembic/versions/`.
+3. Every existing database at the drop's head is stamped to the new baseline: `alembic stamp <new>`. That covers the
+   bench, `intelcost_fx` and staging; staging is Abdullah's (Q4).
+4. `scripts/seed.py` and `seed/reference.sql.gz` are retired. A fresh database is `alembic upgrade head` alone. The
+   bucket key is kept, never deleted, until the founder says so.
+
+**Until the fold,** a fresh database still runs the old chain, which reads the weather CSVs. So the repo's data files
+leave in the **same commit as the fold**, not before. Each area's run proves its bucket path, and the last run removes
+the files and folds.
+
+## 8. Repo files that leave (in the fold's commit)
+
+- api `app/features/weather/seed/` (4), `app/features/equipment/seed/**` (about 60), `app/features/materials/seed/` (4),
+  `app/wagecalc/seed/bls_refdata.json.gz`, `data/wagecalc/` (19), `alembic/data/disposable_email_blocklist.conf`,
+  `app/features/classification/templates/` (5; already in the bucket, the repo copy is unused),
+  `app/features/equipment/diesel_excise.csv`, `app/features/estimate/{state,city}_sales_tax.csv` (already in the
+  bucket), `docs/wage-calculator/seed/` (4) and `docs/wage-calculator/crew-mapping/*.xlsx` (source material, to
+  `wagecalc/source/`).
+- `scripts/earthwork_starter_convert.py` reads `eq_class.csv` from the repo: it moves to reading the chunks or is
+  retired (Q5).
+- `alembic/baseline/schema.sql` is schema and stays (it is replaced by the new baseline).
+- Git history still holds the files. History is not rewritten (D-1397 8).
+- A new check in `gate-commit.sh api` refuses a commit that adds a data file under the api repo (csv, tsv, json.gz,
+  xlsx, a `.sql` with `INSERT`, a `.conf` over 10 KB). The exceptions are config files, named in the script.
+
+## 9. Runs, one area each
+
+| Run | What | Proof |
+|---|---|---|
+| **0** | `reference.py` chunk reader (manifest, sha check, LRU, disk cache), `app/core/publish.py`, the bucket write check (Q2), hard rule 15 rewritten in CLAUDE.md | publish a test area `_probe/` to the bucket with the founder's yes for that key, read it back, then leave it (never delete without a yes) |
+| **1** | **weather** (the pilot): the publisher from the bench tables, the reader, nearest by tiles, the ADS fallback removed | all 33,791 ZIP centroids: the nearest station and its 12 months equal today's SQL answer; the weather rows of the quantity table unchanged; one MCP smoke (a Houston ZIP's lost days) |
+| **2** | **wagecalc + BLS** | every county and ZIP rate the calculator returns is equal before and after, for a sample of 500 ZIPs across all states; the QT wage rows unchanged |
+| **3** | **equipment** (the fuel weekly writer included) | the QT's equipment and earthwork rows unchanged (headline 780,813.14); the fuel task writes one week |
+| **4** | **materials** | the QT's material rows unchanged |
+| **5** | **platform blocklist**, then **the fold**: drop, new baseline, stamp, repo files out, seed retired, the data-file check in gate-commit | fresh-database proof (`alembic upgrade head` on an empty scratch database, no seed, the api starts, the QT full run 0 FAIL against it) |
+
+Each run follows the bench rules (hard rule 12): migration before code, founder-active before each save, locks, gates
+through `gate-commit.sh`, reported windows.
+
+## 10. Questions for the founder: answered 2026-12-01 (D-1436 part b)
+
+- **A1.** The staging database is aligned with the revisions, so the **bench is the export source** for every area.
+- **A2.** The api's `.env` keys write the bucket (proved 2026-12-01: a PUT of the new key
+  `_probe/d1436-write-check.txt` with `If-None-Match: *` answered 200; the key is left in place). **Publishing `current.json` counts as the founder's yes** for that
+  overwrite. Chunks are never overwritten or deleted.
+- **A3.** The AI, billing and feature-flag tables **stay in Postgres**.
+- **A4.** **Abdullah stamps staging** at the fold; run 5 hands him the exact command.
+- **A5.** `scripts/earthwork_starter_convert.py` **reads the chunks through the one shared reader** (the equipment
+  loader over `reference.py`), not a path of its own.
+- **A6.** A publish reaches a box on its **next restart**.
+
+The questions as asked:
+
+- **Q1. The export source.** The bench is newer than the 11-23 dump (section 2). Is the bench the truth for every area,
+  or does staging hold edits of its own (Abdullah) that need merging first?
+- **Q2. Write rights and the pointer.** Do the keys in the api's `.env` have `PutObject` on `intelcost-data`? (So far
+  the boxes' keys are read-only on named prefixes.) And does publishing a new `current.json` (the one overwrite)
+  count as the founder's yes per D-1433, or does every publish need your yes?
+- **Q3. Configuration tables.** Do the AI price, billing plan and feature flag tables stay in Postgres as
+  configuration (recommended), or move too?
+- **Q4. Staging's database.** The fold stamps staging. Does Abdullah run that, or should we hand him the command?
+- **Q5. `scripts/earthwork_starter_convert.py`:** move it to the chunks, or retire it?
+- **Q6. Cache refresh:** pointers are read at process start, so a publish reaches a box on its next restart (as
+  today). Is that right, or should a box re-check every N minutes?
