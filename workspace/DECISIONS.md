@@ -39831,3 +39831,42 @@ Founder's answers the same day:
   17:28:07-17:28:53, 17:31:06-17:31:49 UTC. No migration, no app change, no service restarted.
 - **CLAUDE.md hard rule 15** rewritten for D-1436 (chunks, the api's writes, no reference rows in Postgres; the old seed
   path stays only until F49's fold).
+
+## D-1437
+### D-1437 — "Rectangle" is "Box"; the draw mode picked in the new-measurement dialog; Point to Point each time (2026-12-01, main session)
+
+The founder's ask, for the Linear and Area tools:
+
+1. **"Rectangle" reads "Box"** wherever the estimator sees the mode: the Linear and Area mode menus, the action group's
+   mode label, Subtract from section's submenu, the Takeoff Settings default-mode lists, and the Dock and Highlight
+   hints ("drag a box"). The stored id stays `rectangle` (`shape_meta.kind`, invariant 2): words only, no data change.
+2. **The new-measurement dialog carries the modes.** "Name this Linear / Area Measurement" (create mode, the Linear and
+   Area tools; not Segment or Count, which have one mode) shows the tool's modes as small glyph buttons at the left of
+   the Cancel / Create row, each with a hover tip (the mode's name and its hint). The pick sets the tool's mode, the same
+   state the toolbar caret and the action group's caret set; it is drawn with after Create.
+3. **Point to Point each time.** Opening that dialog from the tool button, and New section / Resume on a Linear or Area
+   item, start at the tool's default mode (Takeoff Settings, shipped Point to Point) rather than the last one used. The
+   estimator switches from the dialog, or while drawing from the action group's caret, as before. A mode picked from the
+   toolbar's caret is kept: it opens the dialog on that mode. Segment and the earthwork tools are unchanged.
+
+### D-1437 (part b) — Built and proved (2026-12-02, main session)
+
+- **Files (one save, 02:12:26 UTC, the founder quiet):** `lib/takeoff/engine/draw.ts` (labels), `features/takeoff/tools.ts`
+  (Dock and Highlight hints), `features/takeoff/settings/TakeoffSettingsDialog.tsx` (default-mode lists),
+  `features/takeoff/items/MeasurementDialog.tsx` (the `drawModes` row), `pages/ProjectTakeoff.tsx` (`modePicked`,
+  `defaultDrawMode` in `armTool` and `resumeItem`, the caret handlers, the dialog's prop).
+- **Gates:** lint, typecheck, build 0 (stamp app-df376ed0e1e8). **QT:** first run exited 1 on the browser `page.goto /login`
+  timeout only (the dev server cold after the save); rerun after a warm request: 0 FAIL, Benchmark A right, qt-a283474e6d6c.
+- **Bench outage, not caused by this work:** at about 03:30 UTC the api and every worker exited on `Input/output error` from
+  the watched source mount, and Docker restarted at about 03:40 (the browser closed with it). Brought back at 03:41:38 to
+  03:43:38 UTC: minio, postgres, redis, mailhog, stripe-fake, api, app, worker, worker-pages, worker-previews, worker-ocr;
+  beat left stopped (the founder's call). api 200 at 03:43.
+- **Smoke (Playwright MCP, guarded, 0 refusals):** throwaway fx.equip.20261202034351 (workspace "fx smoke D-1437"), a
+  one-page 792 x 612 pt PDF made for it, sheet scale 1/4" = 1'-0" from the Scale menu. Linear: the dialog showed four
+  glyphs (Point to Point marked, Box, Ellipse / Circle, Arc) with name-and-hint tips; Box picked, Create, the action group
+  read "Shape mode — Box", two clicks drew a closed box, LF 1 = 31.23 LF. Linear again: Point to Point marked. Area: three
+  glyphs, Point to Point marked. Count and Segment: no glyphs. The toolbar caret read "Box" and opened the dialog on Box.
+  Resume on LF 1 after that: "Shape mode — Point to Point". Passed. Both throwaways (the first lost with the closed browser)
+  purged with their workspaces; screenshots and the PDF deleted.
+- **Windows:** the app dev server reloaded at 02:12:26 UTC (no api change, no migration). The bench was down from about
+  03:30 to 03:43 UTC (the Docker outage above).
