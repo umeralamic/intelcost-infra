@@ -39884,3 +39884,30 @@ The founder: the Box glyph should be a square, not a rectangle, and Arc's glyph 
   it is now a half-circle across the grid (`M3 17 A9 9 0 0 1 21 17`), the three dots on it. Checked by rendering all
   seven glyphs from the dev server in the MCP browser: Linear (polyline, square, circle, arc), Area (pentagon, square,
   circle). Screenshot deleted.
+
+### D-1439 — The migrations folded into one schema-only revision now; F49 runs 1–5 run now (2026-12-02, main session)
+The founder: merge `alembic/versions/` into a single file, and the repo's `.csv`, `.gz` and `.gz.sha256` files have to
+go (code in the repo, data in the bucket). Asked which scope, the founder chose **fold now and run F49's runs 1–5 now**,
+and a **schema-only** fold (no weather CSV read) even before weather reads from the bucket.
+- **Supersedes, for this fold only,** "a pushed revision is never rewritten" (CLAUDE.md Git, D-851) and F49 §7's order
+  (the fold last). The 14 pushed revisions `d1319c4e8a21` .. `d1416c8a2f61` leave `alembic/versions/`; git history
+  keeps them.
+- **One file, the head's id:** `d1416c8a2f61_baseline.py`, `down_revision` None, running `alembic/baseline/schema.sql`
+  through the driver as D-892's baseline did. Every database already at `d1416c8a2f61` needs no stamp: the bench
+  (`intelcost`), `intelcost_fx` (both read 2026-12-02) and staging (deployed 11-29, after d1416 landed; Abdullah to
+  confirm `select version_num from alembic_version` reads `d1416c8a2f61`). A database at an older revision is brought to
+  d1416 from git history first.
+- **schema.sql** is `pg_dump --schema-only --no-owner --no-privileges` of an empty database the old chain built
+  (`fold_chain_d1439`), minus `alembic_version`, pg_dump 18's `\restrict` / `\unrestrict` lines and its `search_path` and
+  `transaction_timeout` settings (the 11-23 recipe). No `INSERT`, no `COPY`, no `setval`.
+- **Proof:** the chain's schema equals the bench's and `intelcost_fx`'s (only `IN` checks printed in the other form);
+  the folded file on a second empty database (`fold_new_d1439`) reaches head `d1416c8a2f61` and its schema equals the
+  chain's but 6 checks printed in the other, equivalent form; every table holds 0 rows (only `alembic_version`).
+- **Schema only now:** a fresh database starts with empty `wx` tables (the old d1331/d1347 loaded 9,248 stations,
+  their normals and 33,791 ZIP centroids from CSV). Lost-day pricing on a fresh database names the missing data until
+  F49 run 1 reads weather from the bucket. No existing database changes.
+- **No window:** `alembic/` is not under the api's reload watch, and the api runs alembic only at container start,
+  where `at_head` reads `d1416c8a2f61` = head.
+- **Then:** F49 runs 1–5 in order (weather, wagecalc + BLS, equipment, materials, blocklist and the repo's data files
+  out with the gate-commit data check). Run 5's own fold (dropping `wx`, `refdata`, `eqlib`, `matlib`) folds once more
+  onto its head the same way.
