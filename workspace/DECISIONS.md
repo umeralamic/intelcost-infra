@@ -39870,3 +39870,17 @@ The founder's ask, for the Linear and Area tools:
   purged with their workspaces; screenshots and the PDF deleted.
 - **Windows:** the app dev server reloaded at 02:12:26 UTC (no api change, no migration). The bench was down from about
   03:30 to 03:43 UTC (the Docker outage above).
+
+## D-1438
+### D-1438 — Box draws as a square, Arc as an arc (2026-12-02, main session)
+The founder: the Box glyph should be a square, not a rectangle, and Arc's glyph (a dashed circle) should be an arc.
+- **Box:** lucide `Square`. **Arc:** an arc drawn on lucide's 24 grid and stroke, its three clicks (start, through,
+  end) marked as dots, `currentColor` only (hard rule 4). **Area Point to Point:** moves from `Square` to lucide
+  `Pentagon` (a polygon, the shape it draws) so it no longer matches Box. Linear Point to Point and Ellipse unchanged.
+- One file, `features/takeoff/components/ModeGlyphs.tsx`; the glyphs show in the toolbar carets, the action group and
+  the new-measurement dialog (D-1437) alike.
+- **Window:** the app dev server reloaded at about 05:58:50 UTC (no api change, no migration).
+- **Follow-up (06:12:40 UTC reload):** the first arc (chord 16, radius 9) drew small with its middle dot off the curve;
+  it is now a half-circle across the grid (`M3 17 A9 9 0 0 1 21 17`), the three dots on it. Checked by rendering all
+  seven glyphs from the dev server in the MCP browser: Linear (polyline, square, circle, arc), Area (pentagon, square,
+  circle). Screenshot deleted.
