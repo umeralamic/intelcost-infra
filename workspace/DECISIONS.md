@@ -39911,3 +39911,37 @@ and a **schema-only** fold (no weather CSV read) even before weather reads from 
 - **Then:** F49 runs 1–5 in order (weather, wagecalc + BLS, equipment, materials, blocklist and the repo's data files
   out with the gate-commit data check). Run 5's own fold (dropping `wx`, `refdata`, `eqlib`, `matlib`) folds once more
   onto its head the same way.
+
+### D-1440 — The fold revises d1319c4e8a21; bucket uploads go through Abdullah; push after each F49 run (2026-12-02, main session)
+The founder, on D-1439's fold:
+1. **The fold revises `d1319c4e8a21`.** Staging is most likely at `d1319c4e8a21` (Abdullah's baseline), and a
+   baseline from empty (D-1439, api 5aa3f8a) leaves such a database with no path to head. The pushed `d1319c4e8a21`
+   baseline and its `schema.sql` stay exactly as pushed; the 13 revisions above it become **one schema-only delta**
+   `d1416c8a2f61` (`down_revision` `d1319c4e8a21`). Proof: a scratch database built from that baseline with its
+   reference data (`seed/reference.sql.gz`), stamped `d1319c4e8a21`, reaches `d1416c8a2f61` on `upgrade head` with the
+   bench's schema; an empty database reaches the same schema.
+   - **Left out as data:** d1324's seven rental-tax citations, d1331's weather CSV loads and station sources, d1347's
+     tmax CSV. The `pricing_rule_arrival` rows d1353/d1360 wrote are left to the api, which records every known key at
+     its first start (`rule_notes.record_arrivals`, source "api start"). Kept: d1360's dismissal carry-over and d1415's
+     `failed_prefixes` → `file_refs` (customer-row rewrites; both find no rows from `d1319c4e8a21`, since their tables
+     are made in the same delta).
+2. **Uploads go through Abdullah (supersedes D-1436 part b A2 for F49's runs).** No run writes the bucket. Each run's
+   files go to `E:\Intelcost\upload-queue\<run>\` (outside git, never in a repo) with a manifest (bucket key, bytes,
+   sha256) and the exact upload commands. New keys only; never an overwrite or a delete; where a file would be replaced
+   (an area's `current.json`), a new dated key instead. When a run's files are ready the founder is told and work that
+   needs no bucket continues (the next run's preparation); the run resumes after the founder confirms the upload, and
+   the bucket is checked against the manifest before it is used.
+3. **Push `umer-dev` after each run passes its proof** (equal answers before/after, the quantity table unchanged to the
+   cent, a browser smoke). Nothing onto staging. When all five runs are done, a report to the founder and Abdullah: every
+   bucket key and what reads it.
+- **Built and proved (api 91302e8, on top of 5aa3f8a):** the committed from-empty fold (5aa3f8a) on a `d1319c4e8a21` stand-in
+  failed as expected ("Can't locate revision identified by 'd1319c4e8a21'"). The restructure restores
+  `d1319c4e8a21_baseline.py` and `alembic/baseline/schema.sql` byte for byte as on origin and adds
+  `d1416c8a2f61_d1324_to_d1416_in_one_revision.py`. Proof on scratch databases (dropped after): (a) the stand-in, built
+  from the `d1319c4e8a21` baseline alone and loaded with `seed/reference.sql.gz` (57 tables) as staging was, upgrades
+  to `d1416c8a2f61`; (b) an empty database upgrades to `d1416c8a2f61`, `alembic check` clean; (c) down to `d1319c4e8a21`
+  and up again. The schemas of (a) and (b) equal the bench's (0 lines differ once `IN` checks are printed one way).
+  The bench, `intelcost_fx` and the bench api read head `d1416c8a2f61`; the api answered 200 throughout.
+- **Staging's revision:** `origin/staging` (Abdullah, 2026-11-29) carries only `d1319c4e8a21_baseline.py`, so staging's
+  database is at `d1319c4e8a21`; its next deploy of umer-dev runs this one delta. `origin/staging` holds no commit
+  umer-dev lacks (the api CLAUDE.md's merge-before-push step is a no-op today).

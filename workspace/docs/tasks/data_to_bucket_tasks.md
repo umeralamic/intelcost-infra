@@ -2,10 +2,13 @@
 
 **Status:** specced 2026-12-01; the founder's answers the same day (section 10). **Run 0 built 2026-12-01**
 (D-1436 part c): `storage.put_data_new` / `put_data_pointer`, the chunk reader in `reference.py`, `app/core/publish.py`;
-proved by publishing `_probe` (release `5e86fd5540e6`). **Migrations folded early 2026-12-02 (D-1439, api 5aa3f8a):** the
-14 revisions are one schema-only baseline `d1416c8a2f61` (no stamp needed at that head; no weather CSV read, so a fresh
-database's `wx` tables start empty until run 1). Section 7's run-5 fold still drops the four schemas and folds once more.
-The founder asked for runs 1–5 now. Run 1 (weather) next. **Repos:** api, infra (the app is unchanged: it already reads reference
+proved by publishing `_probe` (release `5e86fd5540e6`). **Migrations folded early 2026-12-02 (D-1439, D-1440; api 5aa3f8a,
+91302e8):** the pushed baseline `d1319c4e8a21` stays; the 13 revisions above it are one schema-only delta `d1416c8a2f61`
+(staging, at `d1319c4e8a21`, upgrades on it; no weather CSV read, so a fresh database's `wx` tables start empty until
+run 1). Section 7's run-5 fold still drops the four schemas. **Uploads go through Abdullah (D-1440):** each run's files
+in `E:\Intelcost\upload-queue\<run>\` with a manifest and the upload commands; new keys only, a dated key where a file
+would be replaced (`current.json`); the run resumes after the founder confirms, the bucket checked against the manifest.
+Push after each run's proof. The founder asked for runs 1–5 now. Run 1 (weather) next. **Repos:** api, infra (the app is unchanged: it already reads reference
 data only through the api). **Decision:** D-1436 (the founder, 2026-12-01). **Supersedes:** D-1433's "table data
 reaches a fresh database from `seed/reference.sql.gz`" and hard rule 15's "only Umer's IAM user writes the bucket" once
 step 0 is proved.
