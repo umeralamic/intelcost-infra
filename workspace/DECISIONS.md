@@ -39993,3 +39993,26 @@ The founder, on D-1440's schema-only fold:
    and gives the restore steps from the d1416 dump: migrate a database to `d1416c8a2f61` (downgrade from run 5's head,
    which recreates the empty schemas, or build fresh to it), load the dated d1416 dump through `seed.py`, and check the
    row counts the report lists.
+
+### D-1443 — Run 5's drop: what stays, what every customer key resolves to (2026-12-02, main session)
+The founder accepted the pre-run-5 audit (2026-12-02): no table in `wx`, `refdata`, `eqlib`, `matlib` holds a workspace-,
+project- or user-scoped row (57 tables, checked by column and by value), and no foreign key crosses into them; the
+customer copies and overrides (`eq_custom_*`, `eq_company_activity`, `eq_override`, `eq_my_equipment`,
+`mat_custom_item`, `mat_price`, the crew and craft overrides, `project_weather`) are in `public` and stay. Decided:
+1. **`matlib.release_audit` moves, it is not dropped:** all 21 rows go to `public.library_release_audit` (the same
+   columns, `release_id` a plain integer naming the materials release, and `library` = 'materials'), in run 5's
+   revision before the drop. **Account deletion** replaces the person's email in its `actor` with "Former member", as
+   `erase._rewrite_audit` does for `audit_log` (`app/features/deletion/erase.py`), in the same transaction.
+2. **Release ids are carried exactly:** the equipment export (run 3) keeps `eqlib.release.id` 1–48 as they are
+   (`eq_company_activity.national_release`, `eq_override.release_at_set` and `eq_release_seen.release_id` store them as
+   plain integers); every later equipment release takes a higher id. The materials release keeps its title "Q4 2026"
+   (`takeoff_cost_component.price_release`) and its id unchanged (run 4).
+3. **Keys that do not resolve against the tables today are traced before the drop** (runs 3–4): `eq_company_activity.
+   national_key` `A7C`, `A8C`; `eq_override` settings `equipment_pool`, `fuel_price_diesel`, `fuel_price_gasoline`;
+   `takeoff_cost_component.eq_activity_key` `assumption`; the 21 structure-part `mat_key`s (`area_drain:4x6:riser`, …).
+   Each run names how each resolves now and shows it unchanged after.
+4. **JSON columns are searched before the drop is written** (run 3) for stored equipment, materials, wage or weather
+   keys; any found joins the resolve table and the proof.
+5. **Proof (run 5):** throwaway copies of the founder's workspaces, settings matched; on a scratch clone of the bench,
+   before and after the drop with the bucket readers: every custom row and override present and every line priced the
+   same to the cent, the QT to the cent; the copies' ids, inputs and build recorded (D-1321).
