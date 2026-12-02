@@ -39945,3 +39945,51 @@ The founder, on D-1439's fold:
 - **Staging's revision:** `origin/staging` (Abdullah, 2026-11-29) carries only `d1319c4e8a21_baseline.py`, so staging's
   database is at `d1319c4e8a21`; its next deploy of umer-dev runs this one delta. `origin/staging` holds no commit
   umer-dev lacks (the api CLAUDE.md's merge-before-push step is a no-op today).
+
+### D-1441 — F49 under D-1440: releases pinned in code, chunks staged for upload; weather's layout (2026-12-02, main session)
+D-1440 forbids any overwrite, so an area's `current.json` (D-1436 §3, the one replaced key) cannot move. Instead:
+1. **The live release of each F49 area is pinned in the api's code:** `app/core/releases.py`, `RELEASES = {area:
+   release}`. `reference.current_release` reads it first; an area not named there (the run-0 `_probe`) still reads its
+   pointer. Moving an area to a new release is a reviewed, gated commit; no key in the bucket is ever replaced, and no
+   box needs list rights. A pinned project keeps naming its own release as before.
+2. **`app/core/publish.py` stages, it never writes the bucket:** `python -m app.core.publish <area> --to-dir <dir>`
+   (and each area's own builder) writes every object under `<dir>/objects/<key>`, `<dir>/MANIFEST.tsv` (key, bytes,
+   sha256) and `<dir>/UPLOAD.md` (the `aws s3api put-object --if-none-match "*"` loop, bash and PowerShell, so S3
+   itself refuses an overwrite). `python -m app.core.publish verify <dir>` checks every key in the bucket against
+   `MANIFEST.tsv` (bytes and sha256) before a run uses it. The run-0 bucket writer (`publish()`, the pointer move) is
+   removed; `storage.put_data_new` / `put_data_pointer` stay for nothing else and are removed in run 5.
+3. **Weather's layout (run 1), replacing the spec's station tiles:** `weather/<release>/stations/<ST>` (the station list
+   by state, 51 chunks; the whole list is read once per process and the nearest is the same great-circle formula over
+   all 9,248 stations as today's SQL, so it is equal by construction, not by a tile-reach argument);
+   `normals/<n|s><lat>_<e|w><lon>` (a station's 12 months, by the 2°×2° tile its station sits in; a pricing read fetches
+   one or two); `zip/<zip3>` (ZIP centroids, 896). Exported from the bench (`wx.*`, all 9,248 stations with 12 months:
+   9,205 from the NCEI by-station archive, 34 seeded, 9 from ADS, each verified equal to the archive by D-1396).
+4. **The ADS fallback and the tmax refill are removed** (every station has its months); a station with none reads
+   `not_fetched` and names it. `normals_file.py` (the archive loader into `wx.*`) leaves with the switch: the next
+   weather release is built from the archive by `weather/build.py`.
+
+### D-1442 — The fold's left-out reference rows come back through F49; the seed dump re-cut at d1416 as a new dated key (2026-12-02, main session)
+The founder, on D-1440's schema-only fold:
+1. **Every reference row a folded revision loaded is restored through the agreed path (bucket + reader):**
+   d1331's weather (9,248 stations with their months, 33,791 ZIP centroids, the stations' sources) and d1347's
+   `tmax_le32` in **run 1** (`weather/87517dbb4972/`); d1324's seven rental-tax citations in **run 3** (equipment,
+   `eq_rental_tax_state` exported from the bench with `citation`). No other folded revision loaded reference rows
+   (d1382 and d1396 made empty tables; d1353/d1360's `pricing_rule_arrival` rows are environment state the api writes at
+   its first start). Until run 3, a database built on the fold (staging) shows the citation tip's `rule_cited` fallback.
+2. **Seed re-cut "at d1416, before the drop": two new dated keys, never an overwrite, both through Abdullah's upload
+   (D-1440):**
+   - **Before run 5's drop,** `seed/reference-<YYYYMMDD>-d1416c8a2f61.sql.gz`: a `pg_dump --data-only` of every reference
+     table on the bench at `d1416c8a2f61` (`wx`, `refdata`, `eqlib`, `matlib`, and the Postgres-kept configuration:
+     AI prices, billing plans and tiers, feature flags, the disposable-domain list), citations and weather included.
+     **It is the restore point:** never deleted without the founder's yes.
+   - **After run 5's drop** (a new head), `seed/config-<YYYYMMDD>-<head>.sql.gz`: only what stays in Postgres.
+   - `scripts/seed.py` picks the key by the database's head (`d1416c8a2f61`: the full dump; run 5's head: the config
+     dump) and refuses any other head. `seed/reference.sql.gz` (11-23, at `d1319c4e8a21`) stays in the bucket untouched.
+3. **Proof:** (a) a fresh scratch database migrated to `d1416c8a2f61`, then the new full dump through `seed.py`,
+   equals the bench's reference rows table for table and row for row (citations and weather included); (b) after run 5,
+   a fresh database at the new head with the config dump and the bucket readers gives the bench's answers (the QT to the
+   cent), each area's chunks having been proved equal to the bench tables before the drop.
+4. **The F49 report to the founder and Abdullah** says that run 5 drops four schemas (`wx`, `refdata`, `eqlib`, `matlib`)
+   and gives the restore steps from the d1416 dump: migrate a database to `d1416c8a2f61` (downgrade from run 5's head,
+   which recreates the empty schemas, or build fresh to it), load the dated d1416 dump through `seed.py`, and check the
+   row counts the report lists.

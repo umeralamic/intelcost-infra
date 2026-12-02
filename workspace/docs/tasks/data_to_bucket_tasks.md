@@ -136,6 +136,11 @@ disk cache.
 
 ## 7. Migrations: the schema-only baseline fold (the founder's choice)
 
+**Superseded in part by D-1440 and D-1442 (2026-12-02):** the fold is already done (`d1319c4e8a21` baseline + the
+schema-only delta `d1416c8a2f61`). Run 5 cuts no new baseline and stamps nothing: the drop is one revision on top of
+`d1416c8a2f61`, so staging and the bench upgrade on it. Before the drop, the full seed dump at `d1416c8a2f61` goes to a
+new dated key as the restore point; after it, a config-only dated dump. Items 2 to 4 below are kept as history.
+
 The last step, after every area reads from the bucket:
 
 1. One revision drops `wx`, `refdata`, `eqlib`, `matlib` and `public.disposable_email_domain`, after the publisher has
@@ -173,9 +178,9 @@ the files and folds.
 | **0** | `reference.py` chunk reader (manifest, sha check, LRU, disk cache), `app/core/publish.py`, the bucket write check (Q2), hard rule 15 rewritten in CLAUDE.md | publish a test area `_probe/` to the bucket with the founder's yes for that key, read it back, then leave it (never delete without a yes) |
 | **1** | **weather** (the pilot): the publisher from the bench tables, the reader, nearest by tiles, the ADS fallback removed | all 33,791 ZIP centroids: the nearest station and its 12 months equal today's SQL answer; the weather rows of the quantity table unchanged; one MCP smoke (a Houston ZIP's lost days) |
 | **2** | **wagecalc + BLS** | every county and ZIP rate the calculator returns is equal before and after, for a sample of 500 ZIPs across all states; the QT wage rows unchanged |
-| **3** | **equipment** (the fuel weekly writer included) | the QT's equipment and earthwork rows unchanged (headline 780,813.14); the fuel task writes one week |
+| **3** | **equipment** (the fuel weekly writer included); restores d1324's seven rental-tax citations left out of the fold (D-1442) | the QT's equipment and earthwork rows unchanged (headline 780,813.14); the fuel task writes one week; the seven citations read from the chunks equal the bench's |
 | **4** | **materials** | the QT's material rows unchanged |
-| **5** | **platform blocklist**, then **the fold**: drop, new baseline, stamp, repo files out, seed retired, the data-file check in gate-commit | fresh-database proof (`alembic upgrade head` on an empty scratch database, no seed, the api starts, the QT full run 0 FAIL against it) |
+| **5** | **platform blocklist**; **before the drop**, the full seed dump at `d1416c8a2f61` as the new dated key `seed/reference-<YYYYMMDD>-d1416c8a2f61.sql.gz` (the restore point, never deleted without the founder's yes; D-1442); then **the drop** of `wx`, `refdata`, `eqlib`, `matlib` (a new head revising `d1416c8a2f61`, no stamp), the config-only dump `seed/config-<YYYYMMDD>-<head>.sql.gz`, `seed.py` choosing the key by head, repo files out, the data-file check in gate-commit. Both keys through Abdullah's upload | (a) a fresh database migrated to `d1416c8a2f61` plus the full dump equals the bench's reference rows exactly, citations and weather included; (b) a fresh database at the new head plus the config dump and the bucket readers: the api starts, the QT full run 0 FAIL and to the cent. The F49 report tells Abdullah that the drop removes four schemas and gives the restore steps from the d1416 dump |
 
 Each run follows the bench rules (hard rule 12): migration before code, founder-active before each save, locks, gates
 through `gate-commit.sh`, reported windows.
