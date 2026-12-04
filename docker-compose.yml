@@ -139,6 +139,9 @@ services:
       LOOP_WATCH_MS: ${LOOP_WATCH_MS:-0}
       DATABASE_URL: postgresql+asyncpg://intelcost:intelcost@postgres:5432/intelcost
       REDIS_URL: redis://redis:6379/0
+      # The reference disk cache on a volume (D-1461): a recreate keeps it, so a box with the bucket out of reach still
+      # prices from what it read last. Without it the cache was the container's own and a recreate emptied it.
+      REFERENCE_CACHE_DIR: /var/cache/intelcost/reference
       JWT_SECRET: bench-only-secret-not-for-anything-real
       # Short-lived tokens on demand, so re-auth on refresh can be driven in minutes rather
       # than half an hour (F8-S3). browser/f8-s3.sh sets it and puts it back.
@@ -219,6 +222,8 @@ services:
       # The guard's protected list: the one file outside git that INTELCOST_GUARD_LIST names on the
       # host (drives/guard_list.py), read only. Without the variable, the workspace's .private copy.
       - ${INTELCOST_GUARD_LIST:-../.private/guard-list.json}:/run/intelcost/guard-list.json:ro
+      # The reference disk cache (D-1461), kept across a recreate.
+      - reference-cache-api:/var/cache/intelcost/reference
     ports:
       - "8000:8000"
     depends_on:
@@ -249,6 +254,8 @@ services:
       # EIA_API_KEY comes through the env_file above (D-940): an entry here would blank it.
       DATABASE_URL: postgresql+asyncpg://intelcost:intelcost@postgres:5432/intelcost
       REDIS_URL: redis://redis:6379/0
+      # The reference disk cache on a volume (D-1461), shared by every worker (the writes are atomic per writer).
+      REFERENCE_CACHE_DIR: /var/cache/intelcost/reference
       JWT_SECRET: bench-only-secret-not-for-anything-real
       APP_URL: http://localhost:5173
       # Polling, for the reason DEV_WATCH_POLL exists on the app: a bind mount from a
@@ -269,6 +276,8 @@ services:
       # A drawing's source between its prepare slices, and a prepared page until the read
       # pool below reads it (D-324): shared, so neither is fetched back from storage.
       - worker-work:/tmp/intelcost-work
+      # The reference disk cache (D-1461), kept across a recreate.
+      - reference-cache-worker:/var/cache/intelcost/reference
     depends_on:
       api:
         condition: service_started
@@ -445,6 +454,43 @@ services:
     depends_on: !override
       api-b:
         condition: service_started
+
+  # A migration proved on a scratch clone of the bench database before the bench sees it (D-1460):
+  #   CLONE_DB=intelcost_run5 CLONE_API_TREE=../.scratch/run5-api CLONE_DRIVES=../.scratch/run5-drives \
+  #     docker compose --profile clone up -d --no-deps api-clone
+  # The api on its own worktree (a save there never reaches the bench's tree or its reloads), on the clone database,
+  # Redis database 2 (no worker reads it), the bench's bucket. No watcher and no migration at start: the run migrates
+  # the clone by hand. `QT_API=api-clone QT_DB=<clone> ./quantity-table.sh` runs the QT's api side against it.
+  api-clone:
+    extends: api
+    profiles: ["clone"]
+    # The bench api's own image (the code is mounted): never a build of its own.
+    build: !reset null
+    image: intelcost-bench-api
+    pull_policy: never
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--proxy-headers"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://intelcost:intelcost@postgres:5432/${CLONE_DB:-intelcost_clone}
+      REDIS_URL: redis://redis:6379/2
+      # Its own Stripe fake, whose webhooks come back here (D-1460).
+      STRIPE_API_BASE: http://stripe-fake-clone:12111
+    ports: !override
+      - "8040:8000"
+    volumes: !override
+      - ${CLONE_API_TREE:-../.scratch/clone-api}/main.py:/srv/main.py
+      - ${CLONE_API_TREE:-../.scratch/clone-api}/app:/srv/app
+      - ${CLONE_API_TREE:-../.scratch/clone-api}/alembic:/srv/alembic
+      - ${CLONE_API_TREE:-../.scratch/clone-api}/pyproject.toml:/srv/pyproject.toml:ro
+      - ${CLONE_API_TREE:-../.scratch/clone-api}/scripts:/srv/scripts
+      - ../test-data-local:/test-data-local:ro
+      - ${CLONE_DRIVES:-../.scratch/clone-drives}:/srv/drives:ro
+      - ${INTELCOST_GUARD_LIST:-../.private/guard-list.json}:/run/intelcost/guard-list.json:ro
+      - reference-cache-clone:/var/cache/intelcost/reference
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   # The archived fixture suite's own stack (the "fx" profile, D-611). The suite at tag
   # fixtures-archive-2026-09-28 loads drawings, and the bench's storage is the real bucket
@@ -682,6 +728,44 @@ services:
     ports: !override
       - "12112:12111"
 
+  # The clone api's one worker (D-1460): every queue the bench splits across four workers, one job at a time (the
+  # clone counts toward the laptop's memory), on the clone database and Redis database 2, the worktree's code, its own
+  # scratch folder (never the bench's worker-work volume). Stopped with the other clone services when the run ends.
+  worker-clone:
+    extends:
+      service: worker
+    profiles: ["clone"]
+    build: !reset null
+    image: intelcost-bench-worker
+    pull_policy: never
+    environment:
+      DATABASE_URL: postgresql+asyncpg://intelcost:intelcost@postgres:5432/${CLONE_DB:-intelcost_clone}
+      REDIS_URL: redis://redis:6379/2
+      STRIPE_API_BASE: http://stripe-fake-clone:12111
+    command: >
+      celery -A app.worker.celery_app.celery_app worker --loglevel=info --concurrency=1
+      -Q celery,prepare,reads,previews,ocr -n clone@%h
+    volumes: !override
+      - ${CLONE_API_TREE:-../.scratch/clone-api}/app:/srv/app
+      - ../test-data-local:/test-data-local:ro
+      - reference-cache-clone:/var/cache/intelcost/reference
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # The clone api's own Stripe fake (D-1460): a run against a scratch clone pays at this one, and its webhooks reach
+  # `api-clone`, never the bench api (one clone run's webhook was stored on the bench before it existed).
+  stripe-fake-clone:
+    extends: stripe-fake
+    profiles: ["clone"]
+    environment:
+      STRIPE_FAKE_WEBHOOK_URL: http://api-clone:8000/api/stripe/webhook
+      STRIPE_FAKE_PUBLIC_URL: http://localhost:12113
+    ports: !override
+      - "12113:12111"
+
   # A stand-in for MaxMind Insights, so the signup gate's geo branches can be driven
   # without a paid key (F2-S5). Off by default, on the "fakes" profile.
   #
@@ -747,5 +831,9 @@ services:
 volumes:
   api-pyc:
   worker-work:
+  # The reference disk caches (D-1461): the api's, the workers', a clone run's.
+  reference-cache-api:
+  reference-cache-worker:
+  reference-cache-clone:
   marketing-node-modules:
   marketing-next:

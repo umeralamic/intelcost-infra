@@ -30,6 +30,7 @@ With `pool`, one equipment pool per job (D-1115) through `equipment/pool.py` and
 """
 
 import guard  # noqa: F401  (first: the protected projects refused before any read or write, D-667)
+import qt_ref  # noqa: E402  (F49 run 5: the libraries' tables from the bucket, D-1458)
 
 import json
 import math
@@ -1774,10 +1775,11 @@ def orders() -> int:
     from app.database import sync_engine as rows_engine
 
     with rows_engine.connect() as conn:
-        prod = [float(v) for (v,) in conn.execute(sql_text("SELECT prod_per_day FROM eqlib.ew_default WHERE activity_key = 'A18' ORDER BY qty_from")).all()]
-        short = sorted(k for (k,) in conn.execute(sql_text("SELECT equip_key FROM eqlib.ew_tier_machine WHERE activity_key = 'A18' AND tier_no = 0")).all())
+        qt_ref.load(conn, "eqlib_ew_default", "eqlib_ew_tier_machine")
+        prod = [float(v) for (v,) in conn.execute(sql_text("SELECT prod_per_day FROM eqlib_ew_default WHERE activity_key = 'A18' ORDER BY qty_from")).all()]
+        short = sorted(k for (k,) in conn.execute(sql_text("SELECT equip_key FROM eqlib_ew_tier_machine WHERE activity_key = 'A18' AND tier_no = 0")).all())
         # D-1112 (release 44): the basis graded as its sources are; VDOT from a wiki copy and ADOT's storm rule at C.
-        basis = {b for (b,) in conn.execute(sql_text("SELECT DISTINCT basis FROM eqlib.ew_default WHERE activity_key IN ('A18', 'A19')")).all()}
+        basis = {b for (b,) in conn.execute(sql_text("SELECT DISTINCT basis FROM eqlib_ew_default WHERE activity_key IN ('A18', 'A19')")).all()}
     if prod != [180.0, 280.0, 340.0, 380.0, 400.0, 420.0] or short != ["BH-STD-14FT", "CP-PLATE-REV", "TRK-PU-8808"]:
         wrong.append(f"FAIL  release-43-a18: {prod} {short}, expected 180-420 LF a day and a backhoe loader's short-run kit")
     if basis != {"D-1112: WSDOT B; VDOT wiki copy C; ADOT storm C, run length"}:
@@ -1795,7 +1797,8 @@ def orders() -> int:
     from app.database import sync_engine
 
     with sync_engine.connect() as conn:
-        got_fees = dict(conn.execute(sql("SELECT mat_key, unit_price FROM matlib.mat_region_default WHERE cbsa = '26420'")).all())
+        qt_ref.load(conn, "matlib_mat_region_default")
+        got_fees = dict(conn.execute(sql("SELECT mat_key, unit_price FROM matlib_mat_region_default WHERE cbsa = '26420'")).all())
     if {k: float(v) for k, v in got_fees.items() if k.startswith("disposal:")} != {"disposal:clean_soil": 0.0, "disposal:rubble": 0.0, "disposal:mixed_cd": 34.17}:
         wrong.append(f"FAIL  houston-dump-fees: {got_fees}")
     # D-1159: the Houston area's import soils at the pit: common fill $6.25/TON, select fill $11.50/CY, fill sand $16.66/TON (national x 0.98737, D-1160).
@@ -1833,12 +1836,13 @@ def orders() -> int:
     # day; its kit and crew (TxDOT 464-2's standard resource). MH per LF at 250-499 LF, 5 people (3 + 2 operators) x 10 h
     # / (118.65 x the step): 48 in 134.049 LF 0.3730, 60 in 118.65 LF 0.4214, 72 in 107.39 LF 0.4656.
     with rows_engine.connect() as conn:
-        a96 = [float(v) for (v,) in conn.execute(sql_text("SELECT prod_per_day FROM eqlib.ew_default WHERE activity_key = 'A96' ORDER BY qty_from")).all()]
-        kit = [k for (k,) in conn.execute(sql_text("SELECT equip_key FROM eqlib.ew_tier_machine WHERE activity_key = 'A96' ORDER BY seq")).all()]
-        crew = [(r, float(n)) for r, n in conn.execute(sql_text("SELECT role, count FROM eqlib.ew_tier_crew WHERE activity_key = 'A96' ORDER BY seq")).all()]
-        mapped = conn.execute(sql_text("SELECT activity_key FROM eqlib.ew_line_map WHERE earthwork_role = 'utility_pipe_storm_large'")).scalar()
+        qt_ref.load(conn, "eqlib_ew_activity", "eqlib_ew_default", "eqlib_ew_line_map", "eqlib_ew_tier_crew", "eqlib_ew_tier_machine")
+        a96 = [float(v) for (v,) in conn.execute(sql_text("SELECT prod_per_day FROM eqlib_ew_default WHERE activity_key = 'A96' ORDER BY qty_from")).all()]
+        kit = [k for (k,) in conn.execute(sql_text("SELECT equip_key FROM eqlib_ew_tier_machine WHERE activity_key = 'A96' ORDER BY seq")).all()]
+        crew = [(r, float(n)) for r, n in conn.execute(sql_text("SELECT role, count FROM eqlib_ew_tier_crew WHERE activity_key = 'A96' ORDER BY seq")).all()]
+        mapped = conn.execute(sql_text("SELECT activity_key FROM eqlib_ew_line_map WHERE earthwork_role = 'utility_pipe_storm_large'")).scalar()
         # The crew note says the day length is read, not stated (TxDOT 0-4416-1 gives no hours): grade C.
-        note = conn.execute(sql_text("SELECT notes FROM eqlib.ew_activity WHERE activity_key = 'A96'")).scalar() or ""
+        note = conn.execute(sql_text("SELECT notes FROM eqlib_ew_activity WHERE activity_key = 'A96'")).scalar() or ""
     if "day length grade C" not in note or "(60 / D)^0.547" not in note:
         wrong.append(f"FAIL  release-46-a96-note: {note[:120]}")
     if a96 != [48.86, 90.73, 118.65, 146.57, 177.97, 198.91] or kit != ["EX-CRAWL-50T", "WL-COMPACT-2Y", "CP-PLATE-REV", "TRK-PU-8808"] or crew != [("Foreman", 1.0), ("Pipelayer", 1.0), ("Laborer", 1.0)] or mapped != "A96":
@@ -1881,12 +1885,13 @@ def prices() -> int:
 
     wrong: list[str] = []
     with sync_engine.connect() as conn:
+        qt_ref.load(conn, "matlib_mat_default", "matlib_release")
         lib = {
             k: (float(p), u, g)
             for k, p, u, g in conn.execute(
                 sql(
-                    "SELECT d.mat_key, d.unit_price, d.sell_unit, d.grade FROM matlib.mat_default d"
-                    " JOIN matlib.release r ON r.id = d.release_id WHERE r.title = 'Q4 2026'"
+                    "SELECT d.mat_key, d.unit_price, d.sell_unit, d.grade FROM matlib_mat_default d"
+                    " JOIN matlib_release r ON r.id = d.release_id WHERE r.title = 'Q4 2026'"
                 )
             ).all()
         }
@@ -2172,16 +2177,17 @@ def d1286() -> int:
     # The bench's stored dates, unchanged since the parse wrote them (read only): every class, its digest; a date
     # only where the text is not blank; an owned date only FEMA's 2025 schedule or EP 1110-1-8's 2022 pamphlet.
     with sync_engine.connect() as conn:
+        qt_ref.load(conn, "eqlib_eq_class")
         rows = conn.execute(
             sql(
-                "SELECT equip_key, rent_date, rent_as_of, owned_rate_year, owned_as_of FROM eqlib.eq_class"
+                "SELECT equip_key, rent_date, rent_as_of, owned_rate_year, owned_as_of FROM eqlib_eq_class"
                 " ORDER BY equip_key"
             )
         ).all()
         digest = conn.execute(
             sql(
                 "SELECT md5(string_agg(equip_key || '|' || coalesce(rent_as_of::text, '-') || '|'"
-                " || coalesce(owned_as_of::text, '-'), ',' ORDER BY equip_key)) FROM eqlib.eq_class"
+                " || coalesce(owned_as_of::text, '-'), ',' ORDER BY equip_key)) FROM eqlib_eq_class"
             )
         ).scalar()
     n += 1
@@ -2260,7 +2266,8 @@ def d1286() -> int:
     # The bench's own snapshot row reads the same (read only).
     n += 1
     with sync_engine.connect() as conn:
-        row = conn.execute(sql("SELECT value, note FROM eqlib.eq_setting WHERE key = 'fuel_price_diesel_suggested'")).one()
+        qt_ref.load(conn, "eqlib_eq_setting")
+        row = conn.execute(sql("SELECT value, note FROM eqlib_eq_setting WHERE key = 'fuel_price_diesel_suggested'")).one()
     bench = fuel.snapshot_diesel({"fuel_price_diesel_suggested": {"value": row.value, "note": row.note}})
     if not bench or bench["price"] != 6.276 or bench["week_of"] != "2026-10-19":
         wrong.append(f"FAIL  b6-bench-snapshot: {bench}")
@@ -2340,7 +2347,8 @@ async def d1287() -> int:
             wrong.append(f"FAIL  {rid}: {got!r}, expected {want!r}")
 
     async with SessionFactory() as session:
-        rows = (await session.execute(sql("SELECT * FROM eqlib.eq_rental_tax_state ORDER BY state"))).mappings().all()
+        await qt_ref.load_async(session, "eqlib_eq_class", "eqlib_eq_rental_tax_state", "eqlib_eq_setting")
+        rows = (await session.execute(sql("SELECT * FROM eqlib_eq_rental_tax_state ORDER BY state"))).mappings().all()
         by = {r["state"]: r for r in rows}
         # D-1312: OH, NY, LA and OK added; GA, IL and PA read and loaded at B.
         check("eq-tax-table-states", sorted(by), ["AZ", "GA", "IL", "LA", "NY", "OH", "OK", "PA", "TX"])
@@ -2385,12 +2393,12 @@ async def d1287() -> int:
                 sql(
                     "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY rent_week / rent_day),"
                     " percentile_cont(0.5) WITHIN GROUP (ORDER BY rent_4wk / rent_week), count(*)"
-                    " FROM eqlib.eq_class WHERE rent_day > 0 AND rent_week > 0 AND rent_4wk > 0 AND retired_in IS NULL"
+                    " FROM eqlib_eq_class WHERE rent_day > 0 AND rent_week > 0 AND rent_4wk > 0 AND retired_in IS NULL"
                 )
             )
         ).one()
         check("eq-ratio-medians", (round(float(ratio[0]), 2), round(float(ratio[1]), 2), ratio[2]), (2.9, 2.73, 276))
-        stored = dict((await session.execute(sql("SELECT key, value FROM eqlib.eq_setting WHERE key IN ('rent_week_per_day', 'rent_4wk_per_week')"))).all())
+        stored = dict((await session.execute(sql("SELECT key, value FROM eqlib_eq_setting WHERE key IN ('rent_week_per_day', 'rent_4wk_per_week')"))).all())
         check("eq-ratio-stored", (float(stored["rent_week_per_day"]), float(stored["rent_4wk_per_week"])), (2.9, 2.73))
     # The extras' figures in code (a company's stored rows untouched): waiver 12 %, fee 1.3 % capped $75, delivery by
     # ownership since the founder's D-1289 correction (3; was 2 by class, 1 the dealer); cleaning and refill off.
@@ -2483,13 +2491,14 @@ async def d1289() -> int:
             wrong.append(f"FAIL  {rid}: {got!r}, expected {want!r}")
 
     async with SessionFactory() as session:
-        tx = (await session.execute(sql("SELECT * FROM eqlib.eq_rental_tax_state WHERE state = 'TX'"))).mappings().one()
+        await qt_ref.load_async(session, "eqlib_eq_class", "eqlib_eq_rental_tax_state", "eqlib_eq_transport_class", "matlib_mat_default", "matlib_mat_item", "matlib_release")
+        tx = (await session.execute(sql("SELECT * FROM eqlib_eq_rental_tax_state WHERE state = 'TX'"))).mappings().one()
         check("d1289-tx-fee-grade", (", B (D-1289);" in tx["note"], ", C;" in tx["note"], tx["rule_cited"].startswith("34 TAC §3.294 (b), "), tx["lessor_fees_taxable"], tx["grade"]), (True, False, True, True, "A"))
         css = (
             await session.execute(
                 sql(
-                    "SELECT d.unit_price, d.grade, d.sell_unit, d.source_internal, i.name FROM matlib.mat_default d"
-                    " JOIN matlib.mat_item i ON i.mat_key = d.mat_key JOIN matlib.release r ON r.id = d.release_id"
+                    "SELECT d.unit_price, d.grade, d.sell_unit, d.source_internal, i.name FROM matlib_mat_default d"
+                    " JOIN matlib_mat_item i ON i.mat_key = d.mat_key JOIN matlib_release r ON r.id = d.release_id"
                     " WHERE r.title = 'Q4 2026' AND d.mat_key = 'stone:cement_stabilized_sand'"
                 )
             )
@@ -2501,8 +2510,8 @@ async def d1289() -> int:
             for k, p, g, s in (
                 await session.execute(
                     sql(
-                        "SELECT d.mat_key, d.unit_price, d.grade, d.source_internal FROM matlib.mat_default d"
-                        " JOIN matlib.release r ON r.id = d.release_id WHERE r.title = 'Q4 2026' AND d.mat_key = ANY(:k)"
+                        "SELECT d.mat_key, d.unit_price, d.grade, d.source_internal FROM matlib_mat_default d"
+                        " JOIN matlib_release r ON r.id = d.release_id WHERE r.title = 'Q4 2026' AND d.mat_key = ANY(:k)"
                     ),
                     {"k": [k for k, _, _ in D1289_PIPES]},
                 )
@@ -2510,12 +2519,12 @@ async def d1289() -> int:
         )
         for key, price, grade in D1289_PIPES:
             check(f"d1289-{key}", got.get(key), (price, grade, True))
-        audit = (await session.execute(sql("SELECT detail FROM matlib.release_audit WHERE actor = 'migration d1289e5b3c40 (D-1289)'"))).scalars().all()
+        audit = (await session.execute(sql("SELECT detail FROM library_release_audit WHERE library = 'materials' AND actor = 'migration d1289e5b3c40 (D-1289)'"))).scalars().all()
         check("d1289-audit", [(len(d["moves"]), d["css_name"], d["texas_fee_grade"]) for d in audit], [(19, True, True)])
-        delivery = dict((await session.execute(sql("SELECT transport_class, delivered_by FROM eqlib.eq_transport_class"))).all())
+        delivery = dict((await session.execute(sql("SELECT transport_class, delivered_by FROM eqlib_eq_transport_class"))).all())
         check("d1289-delivery-by-class", delivery, D1289_DELIVERY)
         # Q26: each class's FEMA edition, from its owned rate's text.
-        years = dict((await session.execute(sql("SELECT equip_key, owned_rate_year FROM eqlib.eq_class"))).all())
+        years = dict((await session.execute(sql("SELECT equip_key, owned_rate_year FROM eqlib_eq_class"))).all())
         editions = {k: national.fema_edition(y) for k, y in years.items()}
         check("d1289-fema-classes", (sum(1 for e in editions.values() if e == 2025), sum(1 for e in editions.values() if e is None)),(179, len(years) - 179))
         check("d1289-fema-text-forms", (national.fema_edition("FEMA 2025"), national.fema_edition("FEMA 2025 (interpolated)"), national.fema_edition("FEMA 2025 - $ per MILE"), national.fema_edition("2022"), national.fema_edition(None)), (2025, 2025, 2025, None, None))
@@ -2567,20 +2576,21 @@ async def d1296() -> int:
             wrong.append(f"FAIL  {rid}: {got!r}, expected {want!r}")
 
     async with SessionFactory() as session:
+        await qt_ref.load_async(session, "matlib_mat_default", "matlib_mat_item", "matlib_release")
         row = (
             await session.execute(
                 sql(
-                    "SELECT d.unit_price, d.grade, d.sell_unit, d.source_internal, i.name FROM matlib.mat_default d"
-                    " JOIN matlib.mat_item i ON i.mat_key = d.mat_key JOIN matlib.release r ON r.id = d.release_id"
+                    "SELECT d.unit_price, d.grade, d.sell_unit, d.source_internal, i.name FROM matlib_mat_default d"
+                    " JOIN matlib_mat_item i ON i.mat_key = d.mat_key JOIN matlib_release r ON r.id = d.release_id"
                     " WHERE r.title = 'Q4 2026' AND d.mat_key = 'test:fire_nfpa24'"
                 )
             )
         ).one()
         check("d1296-fire-test-row", (row[0], row[1], row[2], row[4]), (Decimal("1350.0000"), "D", "EA", "Fire line hydrostatic test (NFPA 24, 200 psi for 2 h) and flush, a system"))
         check("d1296-fire-test-basis", (row[3].startswith("D-1296 (Q6 c): IntelCost's figure"), "taken as $1,350 a system" in row[3]), (True, True))
-        audit = (await session.execute(sql("SELECT detail FROM matlib.release_audit WHERE actor = 'migration d1296a7c4e21 (D-1296)'"))).scalars().all()
+        audit = (await session.execute(sql("SELECT detail FROM library_release_audit WHERE library = 'materials' AND actor = 'migration d1296a7c4e21 (D-1296)'"))).scalars().all()
         check("d1296-audit", [d["added"] for d in audit], [["test:fire_nfpa24"]])
-        unpriced = (await session.execute(sql("SELECT count(*) FROM matlib.mat_default WHERE mat_key LIKE 'piv:%' OR mat_key LIKE 'fdc:%' OR mat_key LIKE 'spool:%' OR mat_key LIKE 'backflow:%' OR mat_key LIKE 'struct:backflow:8%' OR mat_key LIKE 'struct:backflow:1%'"))).scalar()
+        unpriced = (await session.execute(sql("SELECT count(*) FROM matlib_mat_default WHERE mat_key LIKE 'piv:%' OR mat_key LIKE 'fdc:%' OR mat_key LIKE 'spool:%' OR mat_key LIKE 'backflow:%' OR mat_key LIKE 'struct:backflow:8%' OR mat_key LIKE 'struct:backflow:1%'"))).scalar()
         check("d1296-quote-needed-unpriced", unpriced, 0)
     # The counted fittings' crew-hours by nominal, and the nominal read from each key.
     check("d1296-crew-hours", [production.fitting_crew_hours(x) for x in (4, 6, 8, 10, 12, 16, 18, 24, 36)], [0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0])

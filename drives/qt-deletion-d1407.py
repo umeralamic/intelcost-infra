@@ -25,6 +25,7 @@ import guard  # noqa: F401  (first: the protected projects refused before any re
 
 import asyncio
 import logging
+import os
 import random
 import re
 import secrets
@@ -34,7 +35,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 FOUNDER = {e.lower() for e in guard.FOUNDER_EMAILS}
-FAKE = "http://stripe-fake:12111"
+FAKE = os.environ.get("STRIPE_API_BASE") or "http://stripe-fake:12111"
+"""The Stripe fake this api pays at: the bench's, or a clone api's own (D-1460), whose webhooks come back to it."""
 
 
 async def run() -> int:

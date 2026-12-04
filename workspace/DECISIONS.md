@@ -40353,3 +40353,119 @@ The founder: "before the drop, cut a fresh full dump at the current head as a ne
 and prove it restores. Then the drop with the full proof on throwaway copies of my workspaces (every custom item,
 override and line priced the same to the cent, including the 186 unread components and the 21 structure-part keys).
 Then F50 (hybrid zoom) as its own run."
+
+**As built so far (2026-12-04):** the restore point is `seed/reference-20261204T1450-d1454c3e8a51.sql.gz` (proved: an
+empty database at `d1454c3e8a51`, `seed.py --file`, 63/63 tables equal to the bench, 180,103 rows; the user references
+left NULL as in the d1416 dump). The QT's schema reads move to `drives/qt_ref.py` (the bucket's live releases as session
+temporary tables `eqlib_<table>`, `matlib_<table>`), its four shell reads proved identical to the SQL (the 1,966,523
+byte `eqlib.json` byte for byte).
+
+### D-1459 — The bad dump key deleted; the worker gap; the copies of the founder's projects (the founder, 2026-12-04)
+
+1. **Delete `s3://intelcost-data/seed/reference-20261204-d1454c3e8a51.sql.gz`** (the founder's yes for that one key; it
+   cannot be restored): `seed.py` cannot load it. Logged in the upload log.
+2. **D-1457's worker gap accepted:** after the first real weekly fuel run with an EIA key, confirm from the worker's
+   log that it switched, and report it (a standing follow-up on the F49 row).
+3. **Approved:** the founder's projects go into the guard list's `copy_sources` for run 5 only, through the permission
+   prompt (ids and labels before and after); each is copied into a throwaway workspace with the founder's workspace
+   overrides and settings; every component, cost and line compared to the cent before and after the drop; then the
+   copies purged and the ids removed.
+4. **Then** the drop, the close-out, one push per repo (run 5 with D-1455 to D-1457), and a report to the founder and
+   Abdullah: what staging must run, in order (migrations to head, the config dump, `seed.py` by head), and which
+   restore point to use.
+
+**As done (2026-12-04):** `copy_sources` was P08 and Real bid A; Real bid B added (P01 is the test copy, readable
+already). Each project's own workspace, from the bench: P08, Real bid A and Real bid B in W01; P01 in W02. All six
+equipment overrides are project rows (the copier carries them with pricing); the workspace settings pricing reads that
+the copier leaves behind: the workspace row (company type, suggest-mine-only), the burden profile (W01), the company
+machines (W01, 28) and the company activities with their production and tiers (W01: 106, 246, 215). W01 and W02 have
+no material price overrides and no custom items.
+
+### D-1460 — Run 5's drop proved on a scratch clone of the bench first (the founder, 2026-12-04)
+
+The founder changed D-1458's step 5: **the drop is proved on a scratch clone of the bench database before the bench
+sees it.** The throwaway copies and both snapshots on the clone, compared to the cent, and the full QT against the
+clone. Only if everything matches does the same migration run on the bench, which is then re-checked: the founder
+fingerprint unchanged, a price spot-check on throwaway copies on the bench, the full QT. **Anything differing on the
+clone stops the run and is reported; the bench is untouched.** Each project is copied into a throwaway workspace set up
+like its own source workspace (D-1459's as-done).
+
+How:
+1. **The clone:** `pg_dump -Fc` of the bench database restored as `intelcost_run5` on the bench's Postgres (a read of
+   the bench, nothing written to it). Dropped at the end.
+2. **`api-clone`** (compose profile `clone`, port 8040): the api image on a git worktree of the api repo
+   (`E:\Intelcost\.scratch\run5-api`, so no save reaches the bench's tree or its reloads), `DATABASE_URL` the clone,
+   Redis database 2 (no worker reads it; the QT records its tasks instead of sending them), drives from a scratch copy,
+   the bucket as the bench's. The worktree starts at the bench's HEAD, so the before snapshot is today's code on
+   today's schema; the run-5 migration and code then go into the worktree only, and the clone is upgraded.
+3. **The QT against the clone:** `quantity-table.sh` gains `QT_API` and `QT_DB` (default `api` and `intelcost`); a run
+   with any other value writes no pass stamp, so it never stands for the bench. Its browser pass stays on the bench app:
+   it signs in to nothing and only loads the app's engine, which run 5 does not change.
+4. **The settings:** copied on the clone from the clone's own copy of the founder's rows into the throwaway workspaces
+   (the founder's bench rows are never read for it), then the copier with `--source`.
+5. **On the bench, only after the clone matched:** the same copies and a before snapshot, the migration (before the
+   code, hard rule 12), the code, then the fingerprint, the spot-check, the full QT; the copies purged on both and the
+   `copy_sources` ids removed.
+
+**First clone QT (2026-12-04, stopped and reported):** the price snapshots before and after the drop were byte-identical
+(96 reads, 355,871 values, 664 components, 186 with a material key, 71 material keys of which the 21 structure-part
+keys), the migration's upgrade, downgrade and upgrade gave one schema and `alembic check` was clean; the full QT failed
+3 billing rows of the deletion section (D-1407) and stopped before 17 more steps. Cause: the clone's setup, not the
+drop: the one Stripe fake posts every webhook to the bench api, so the clone's paid checkout never reached the clone,
+and the bench api stored the webhook as `stripe_event` id 151 (`evt_303b999f2b18b9d7323f9bdf`,
+`checkout.session.completed`, error "names no workspace", 17:51:50 UTC). **The founder's answers:** `api-clone` gets
+its own Stripe fake (`stripe-fake-clone`, webhooks to `api-clone`, a new service only) and the full QT runs again
+against the clone, the bench only if it passes with no failure line; `stripe_event` id 151 is deleted from the bench
+(that one row, logged).
+
+**Second clone QT (2026-12-04, stopped and reported):** the deletion rows passed and the bench took no Stripe row (86
+events, last id 150); the viewports section (D-1412) failed: "the new page has no size after 120 s". Cause: the clone
+had no Celery worker, so its page job waited in Redis database 2 (37 jobs queued). **The founder's answer:** clone
+workers (`worker-clone`, `worker-pages-clone`, and previews or OCR as the bench splits them), new services only, then
+the full QT again; **a standing OK:** any further gap that is purely the clone's own setup (a missing clone-only service
+or address, nothing touching the bench) is fixed and rerun without asking; a failure that could come from the drop
+still stops the run. **Memory (the founder):** clone services count toward the laptop's memory: one heavy job at a
+time, the bench's services watched to stay up, and every clone service (`api-clone`, its workers, its Stripe fake)
+stopped as soon as the clone QT passes, before the bench steps start.
+
+**Outcome (2026-12-04):** with `worker-clone` (one worker, every queue, concurrency 1) the third clone QT passed (0
+FAIL, 44 sections); the bench stayed up through it (39 samples 19:12:55 to 19:35:55 UTC, all up, peak 6.0 GiB of
+15.5); the clone services stopped at 19:36:09. On the bench: the same throwaway copies and settings, prices before (two
+reads: one read's rows in another order, the costs list has no order among ties, every value equal), the migration at
+19:44:46, the code at 19:45:34 (window 19:44:46 to 19:45:34; the api reload to 19:46:19), the founder digest unchanged
+(`ec029b8fe12f5aec`, 18 projects), prices after: 0 differing of 355,871; the full QT passed (stamp `qt-dc97516e4786`).
+The clone's three accounts purged (their bucket prefixes with them), the clone database dropped (20:17:45), Redis
+database 2 cleared, the worktree removed; the bench copies purged; `copy_sources` emptied (P08, Real bid A, Real bid B
+out; the list empty, so a later copy asks again).
+
+### D-1461 — The reference disk cache survives a container recreate (the founder, 2026-12-04)
+
+After run 5's bench drop: the reference disk cache (`app/core/reference.py`, `REFERENCE_CACHE_DIR`, else
+`~/.cache/intelcost/reference`) must live on a Docker volume that survives the container being **recreated**, not only
+restarted; if it does not, it moves to one. Found before the change: no volume holds it on the bench; it is in each
+container's own filesystem, so a restart keeps it and a recreate (`up -d` after a compose or env change, an image
+rebuild) loses it, and with the bucket unreachable a recreated api or worker has nothing to price from
+(`ReferenceDataError`; seen on run 5's clone api at its first QT, 2026-12-04, while the bucket's host did not resolve).
+
+How: a named volume per service family mounted at the cache path (the api's and each worker's), and the same for the
+clone api. **The write is made safe for sharing first:** `reference._write` writes `<key>.part` and renames it over the
+key, but the `.part` name is the same for every writer, so two processes fetching one key at once (already possible
+among the api's three uvicorn processes in one container) can truncate each other's `.part` before the rename and leave
+a short file under the key. The part file takes a unique name per write (the pid and a random suffix); the rename
+stays the atomic step. **Proof:** recreate
+the bench api with the bucket's host blocked inside the container (an `extra_hosts` entry to an unroutable address, for
+that one recreate only), show a pricing read answers from the cache, then recreate it again with the host unblocked.
+The recreate is a stopped-service window, reported with its times. Staging and production need the same volume (or
+`REFERENCE_CACHE_DIR` on persistent disk): in run 5's report to Abdullah.
+
+**Outcome (2026-12-04):** `reference._write` writes `<key>.<pid>.<random>.part` (api 4ab1389; saved 20:19:55, the api
+back 20:20:29). Compose: `REFERENCE_CACHE_DIR=/var/cache/intelcost/reference` on the api and the workers, volumes
+`reference-cache-api` (the api; `api-b` shares it), `reference-cache-worker` (the four workers), `reference-cache-clone`;
+the fx services keep the cache in the container (they have no volume for it). Recreated: the api 20:21:47 to 20:22:29,
+the workers 20:22:49 to 20:23:25. **Proof:** a throwaway's 8 pricing reads (equipment release and bundle, material
+prices, a project's equipment bundle, its latest material release and one key's resolution, a ZIP and the crafts) with
+the bucket reachable filled the volume (49 chunks, 1.5 MB, equipment, materials, wagecalc); the api recreated with the
+data bucket's host mapped to 127.0.0.1 (20:24:58 to 20:25:39; a new container, `EndpointConnectionError` from inside)
+answered all 8 with 200 and the same bytes (sha256 each), the log saying "using the cached copy" 8 times; recreated
+again unblocked (20:26:22 to 20:26:57), 8 of 8. The proof's override was a one-off file outside the repo; the throwaway
+purged.
