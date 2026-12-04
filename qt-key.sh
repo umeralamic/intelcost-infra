@@ -23,11 +23,12 @@
 
 set -u
 cd "$(dirname "$0")" || exit 2
-INPUTS=(quantity-table.sh browser/quantity-table.mjs browser/lib drives lock.sh gate-commit.sh gate-push.sh qt-key.sh)
-GATES=(gate-commit.sh gate-push.sh qt-key.sh lock.sh)
+# D-1455: migration-proof.sh (the api push's migration proof) is a gate script too.
+INPUTS=(quantity-table.sh browser/quantity-table.mjs browser/lib drives lock.sh gate-commit.sh gate-push.sh qt-key.sh migration-proof.sh)
+GATES=(gate-commit.sh gate-push.sh qt-key.sh lock.sh migration-proof.sh)
 HOOKS_MIRROR=workspace/.claude/hooks
 HOOKS_LIVE="${INTELCOST_HOOKS_LIVE:-../.claude/hooks}"
-RE='^(quantity-table\.sh|browser/quantity-table\.mjs|browser/lib/|drives/|lock\.sh|gate-commit\.sh|gate-push\.sh|qt-key\.sh|workspace/\.claude/hooks/)'
+RE='^(quantity-table\.sh|browser/quantity-table\.mjs|browser/lib/|drives/|lock\.sh|gate-commit\.sh|gate-push\.sh|qt-key\.sh|migration-proof\.sh|workspace/\.claude/hooks/)'
 
 case "${1:-}" in
   --worktree)

@@ -23,6 +23,8 @@
 #      (D-1388), lint, build). Since D-1387 every names hit refuses, already-pushed ones too.
 #
 # The legacy repo (intelcost/) has no gate and no push: the hook refuses every push there (D-1388).
+#   2b. api only (D-1455): fetches origin/staging and refuses unless it is an ancestor of HEAD, and unless
+#      migration-proof.sh left a stamp migproof-<HEAD's tree> (24 h, by the current gate scripts).
 #   3. Checks HEAD and the stamp again, then `git push [--dry-run] origin umer-dev`. Never a force, never another
 #      branch: a remote that moved on (non fast-forward) is refused by git itself; merge it in and run this again.
 #
@@ -90,6 +92,18 @@ else
     echo "gate-push: no gate pass for HEAD's tree ${tree:0:12}; running every gate on HEAD"
   fi
   bash "$here/gate-commit.sh" "$kind" --owner "$owner" --verify-head || die "a gate failed on HEAD ${head:0:12}: nothing pushed"
+fi
+
+if [ "$kind" = api ]; then
+  # D-1455 (the founder): an api push needs (a) origin/staging merged into the pushed tree and (b) a migration proof
+  # stamp (migration-proof.sh: empty scratch database -> schema equals the bench, alembic check clean) for this tree.
+  git fetch -q origin staging || die "git fetch origin staging failed"
+  staging="$(git rev-parse -q --verify 'refs/remotes/origin/staging^{commit}')" || die "no origin/staging after the fetch"
+  git merge-base --is-ancestor "$staging" "$head" ||
+    die "origin/staging (${staging:0:12}) is not merged into HEAD ${head:0:12} (D-1455): git merge origin/staging, then ./migration-proof.sh --owner $owner, then push"
+  valid "$PASS_DIR/migproof-$tree" ||
+    die "no migration proof by the current gate scripts for HEAD's tree ${tree:0:12} in the last 24 h (D-1455): run ./migration-proof.sh --owner $owner, then push"
+  echo "gate-push: origin/staging ${staging:0:12} merged; $(head -1 "$PASS_DIR/migproof-$tree" | cut -c1-160)"
 fi
 
 [ "$(git rev-parse HEAD)" = "$head" ] || die "HEAD moved during the gates"

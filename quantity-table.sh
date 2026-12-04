@@ -277,6 +277,11 @@ docker compose exec -T api sh -lc "cd /srv && python drives/qt-fuel-d1451.py" </
 # not before; an unchanged ETag downloads nothing; a bucket down keeps the release; forget reads at once; equipment,
 # materials, wagecalc and weather each read their own pointer (or the box's pin).
 docker compose exec -T api sh -lc "cd /srv && python drives/qt-pointer-d1452.py" </dev/null || { echo "FAIL  pointer re-check (above)"; exit 1; }
+# D-1456 (roll back an area's pointer to its previous release): through pointers.roll_back on a made-up area (the
+# bucket a dict in memory, the session rolled back): refused with no pointer and with no earlier release; A then B rolls
+# back to A and logs B -> A; a previous release that fails its manifest is refused and the pointer stays; wagecalc is
+# not offered.
+docker compose exec -T api sh -lc "cd /srv && python drives/qt-rollback-d1456.py" </dev/null || { echo "FAIL  pointer roll back (above)"; exit 1; }
 # D-1396 (NOAA normals from NCEI's by-station archive): the archive read whole (15,616 stations); every stored station
 # equals it (9,248, 776,832 cells; the 43 stored before the load 3,612 cells), 0 differ; 9,248 stations x 12 months
 # stored, sources file 9,205 / seed 34 / ads 9, one load row with the archive's sha256; reads with fetch for a file, a

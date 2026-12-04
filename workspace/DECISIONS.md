@@ -40306,3 +40306,50 @@ Items 1 and 2 are pushed with run 3 if ready, else with the next push. The repor
 7. **Noted:** the QT's expected answers still read the `matlib` and `eqlib` tables; equal to the bucket by this
    proof and run 3's. Run 5 moves those reads to the bucket before the schemas are dropped. D-1452 shipped in the
    same api save (`reference.py`, and the equipment, materials and weather caches keyed by release).
+
+### D-1455 — The api push gate: staging merged and a migration proof on the exact tree (the founder, 2026-12-04)
+
+The founder: "Enforce the api push rules in gate-push.sh: an api push is refused unless (a) origin/staging was merged
+into the pushed tree and (b) a migration proof stamp (empty scratch database → schema equals the bench, alembic check
+clean) exists for that exact tree. Prove with a deliberate refused push." (After 2385c69 left without them.)
+
+1. **`intelcost-infra/migration-proof.sh --owner D-NNNN`:** on a clean api `umer-dev`, `git fetch origin staging`
+   and refuse unless `origin/staging` is an ancestor of HEAD; after its own founder-active quiet, one exec into the
+   bench api: an empty scratch database migrated to head, `alembic check`, exactly one head and the bench at that
+   head; `pg_dump --schema-only` of the scratch and the bench compared (comments, `\restrict` and the two renderings
+   of one IN check normalised); the scratch database dropped whatever happens. Every exit code read; all 0 and 0
+   lines differ writes `.private/gate-pass/migproof-<tree>` with the staging commit and the `gates` line.
+2. **`gate-push.sh api`** fetches `origin/staging` and refuses unless it is an ancestor of HEAD and a `migproof` stamp
+   by the current gate scripts exists for HEAD's tree (24 h). **The hook** refuses `git push origin umer-dev` in the
+   api repo on the same two terms (the local `origin/staging` ref). `migration-proof.sh` joins the gate scripts
+   (`qt-key.sh --gates` and the QT inputs).
+3. **Proof:** a deliberate push refused for each term, reported.
+
+### D-1456 — Roll back an area's pointer to its previous release (the founder, 2026-12-04)
+
+The founder: "Materials Publish moving the pointer: accepted. Add an admin action "Roll back to previous release" on
+Material prices (and the same for equipment and weather pointers), logged in reference_pointer_move; QT row."
+
+1. D-1454 3 stands: Publish moves `materials/current.json`.
+2. **Roll back:** an admin-only action per area (materials, equipment, weather) that moves `<area>/current.json` to
+   the release it pointed at before its latest move, as `reference_pointer_move` records it, after every chunk of
+   that release verifies (`publish.point`). Logged as a new `reference_pointer_move` row (old → new, who, "roll
+   back"), then `reference.forget`. Refused when no earlier release is recorded. No delete, no other overwrite.
+   wagecalc stays manual (D-1448). Material prices: in its existing releases card; equipment and weather: on the
+   platform admin's existing page (no new toolbar button, D-1425).
+3. **QT row:** a move then a roll back returns the pointer to the old release and logs both; a roll back with no
+   earlier release recorded is refused.
+
+### D-1457 — D-1452 proved live on equipment (the founder, 2026-12-04)
+
+The founder: "publish a byte-identical copy of the equipment release under a new id (new keys only), move
+equipment/current.json to it, and show the running api and worker switching to it within 10 minutes with no restart;
+leave it pointed there." The chunks are byte-identical; only the release id differs. The founder's message is the yes
+for that one pointer overwrite; logged with old and new.
+
+### D-1458 — F49 run 5: a fresh restore dump, then the drop proved on copies of the founder's workspaces (the founder, 2026-12-04)
+
+The founder: "before the drop, cut a fresh full dump at the current head as a new dated key (keep the d1416 dump too)
+and prove it restores. Then the drop with the full proof on throwaway copies of my workspaces (every custom item,
+override and line priced the same to the cent, including the 186 unread components and the 21 structure-part keys).
+Then F50 (hybrid zoom) as its own run."

@@ -167,13 +167,34 @@ since. From intelcost-infra/ run:
   ./gate-push.sh $kind --owner <your D-number> [--dry-run]
 It runs the full gates on a clean HEAD with every exit code read and pushes origin umer-dev only when all are 0."
       fi
+      # D-1455 (the founder): an api push also needs origin/staging merged into the pushed tree and a migration proof
+      # stamp for exactly that tree (intelcost-infra/migration-proof.sh), by the current gate scripts.
+      if [ "$kind" = api ]; then
+        st=$(git -C "$arg" rev-parse -q --verify 'refs/remotes/origin/staging^{commit}' 2>/dev/null)
+        if [ -z "$st" ] || ! git -C "$arg" merge-base --is-ancestor "$st" umer-dev 2>/dev/null; then
+          refuse "git push in api, origin/staging ${st:0:12} not merged into umer-dev" \
+            "Blocked by D-1455: an api push needs origin/staging merged into the tree it sends (the api repo's CLAUDE.md,
+step 1), and origin/staging (${st:-no ref}) is not an ancestor of umer-dev. git fetch origin, git merge origin/staging
+(stop and show the founder on an alembic/ conflict), then from intelcost-infra/:
+  ./migration-proof.sh --owner <your D-number>
+  ./gate-push.sh api --owner <your D-number>"
+        fi
+        if ! valid "$pass/migproof-$tree"; then
+          refuse "git push in api, no migration proof for umer-dev's tree ${tree:0:12}" \
+            "Blocked by D-1455: an api push needs a migration proof on exactly the tree it sends (an empty scratch
+database migrated to head, its schema equal to the bench's, alembic check clean, one head), and there is none for
+umer-dev's tree ${tree:0:12} in the last 24 h by the current gate scripts. From intelcost-infra/ run:
+  ./migration-proof.sh --owner <your D-number>
+  ./gate-push.sh api --owner <your D-number>"
+        fi
+      fi
       continue
     fi
     [ "$tag" = COMMIT ] || continue
     if [ "$kind" = infra ]; then
       top=$(git -C "$arg" rev-parse --show-toplevel 2>/dev/null) || continue
       git -C "$top" diff --cached --name-only 2>/dev/null |
-        grep -Eq '^(quantity-table\.sh|browser/quantity-table\.mjs|browser/lib/|drives/|lock\.sh|gate-commit\.sh|gate-push\.sh|qt-key\.sh|workspace/\.claude/hooks/)' || continue
+        grep -Eq '^(quantity-table\.sh|browser/quantity-table\.mjs|browser/lib/|drives/|lock\.sh|gate-commit\.sh|gate-push\.sh|qt-key\.sh|migration-proof\.sh|workspace/\.claude/hooks/)' || continue
       key=''
       [ -f "$top/qt-key.sh" ] && key=$(bash "$top/qt-key.sh" --index 2>/dev/null)
       if [ -z "$key" ] || ! fresh "$pass/qt-$key"; then
