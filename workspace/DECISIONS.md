@@ -40016,3 +40016,40 @@ customer copies and overrides (`eq_custom_*`, `eq_company_activity`, `eq_overrid
 5. **Proof (run 5):** throwaway copies of the founder's workspaces, settings matched; on a scratch clone of the bench,
    before and after the drop with the bucket readers: every custom row and override present and every line priced the
    same to the cent, the QT to the cent; the copies' ids, inputs and build recorded (D-1321).
+
+### D-1444 — F49 uploads by the session with the local-access-account key; Abdullah's weather release adopted if proved (2026-12-04, main session)
+The founder (2026-12-04; Abdullah confirmed), after Abdullah's `b581189` (api, "weather data added": weather read from
+the bucket, release `weather/0ce500c774c1/` with `weather/current.json`, migration `f20c9e4a7b31` dropping `wx`, the
+repo's data files deleted):
+1. **Uploads (supersedes D-1440's "through Abdullah"):** the session uploads with the IAM user `local-access-account`
+   (its key in `intelcost-app-fastapi/.env`). Only new keys under the agreed prefixes, every put with
+   `--if-none-match "*"` (a conditional put), never a delete (the one exception: the founder's yes for
+   `upload-test/20261203-3d998e0b.txt`); every upload logged (key, size, sha256, UTC time) and the bucket checked
+   against each run's manifest.
+2. **Order:** (1) the d1416 full dump `seed/reference-<YYYYMMDD>-d1416c8a2f61.sql.gz` cut from the bench before any
+   merge, proved to restore the bench's exact reference rows on a scratch database; (2) Abdullah's release proved equal to
+   the bench (stations, months, ZIPs, nearest station for every ZIP, three ways), his tie-break made deterministic to
+   match the bench's so no nearest station differs, any lost-days or $ effect on the founder's projects and the (a1) set
+   reported read only; (3) if equal: his run 1 adopted, `upload-queue\run1-weather` and this session's weather code
+   dropped, his `weather/current.json` pointer replacing D-1441's pinned releases; (4) `b581189` (api) and `9eb1c09`
+   (app) merged into `umer-dev` with the scratch check and the full QT, then pushed; (5) a read-only audit of what F49
+   Abdullah has already done, area by area, and the exact remainder of runs 2–5, built only on the founder's word.
+3. **Not merged:** marketing `main`'s `9e3de6f` (pricing-page prices) waits for the founder's review.
+
+### D-1445 — F49 run 1 is Abdullah's: release `weather/0ce500c774c1`, read through `weather/current.json` (supersedes D-1441) (2026-12-04, main session)
+D-1444 step 2's proof, against the bench's `wx` tables (read only; his code at `origin/umer-dev` `b581189`, an empty
+cache, the real bucket): 9,248 stations, 0 differ, none extra; 110,976 month rows, 0 cells differ; 33,791 ZIP
+centroids, 0 differ. The nearest station from all 33,791 ZIP centroids and the bench's 2 placed projects, any / snow /
+frost: equal everywhere. The 117 exact ties (47 / 12 / 58: co-located station pairs, e.g. `USW00014753` and
+`USC00190736`), each run through the bench service's own query (`ORDER BY miles LIMIT 1`), give his station at every
+one. His `nearest` already sorts on (miles, station id), so a tie takes the lowest id, deterministically; the bench's
+SQL has no tie-break and happened to give the same. No code change; no lost day and no $ moves on the founder's
+projects or the (a1) set (Houston 77002).
+1. **Adopted:** his reader (`app/features/weather/normals.py`), builder (`normals_file.py`), migration
+   `f20c9e4a7b31` (drops `wx`) and release `0ce500c774c1`. This session's release `87517dbb4972` was never uploaded;
+   `upload-queue\run1-weather` and its weather code (scratch only, never in a repo) are dropped.
+2. **D-1441 is replaced:** an area's live release is the one its `<area>/current.json` names, read once per process
+   (`reference.current_release`), as D-1436 b 2 first had it; no `RELEASES` pin in code. Writing a `current.json` is
+   still the founder's yes for that one overwrite.
+3. **Restore after the drop:** the d1416 dump (`seed/reference-20261203-d1416c8a2f61.sql.gz`, D-1444) loads only at
+   `d1416c8a2f61`: downgrade from `f20c9e4a7b31` first (it recreates `wx` empty), then `seed.py --file`.
