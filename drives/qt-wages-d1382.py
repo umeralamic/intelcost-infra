@@ -55,10 +55,11 @@ def main() -> int:
     from app.wagecalc.market import load_market
     from app.wagecalc.rates import NONMETRO_RULES, WAGE_RULES, MarketContext, Settings
     from app.database import sync_engine
+    from app.wagecalc import tables
 
     ref, market = RefData(), load_market()
-    with sync_engine.connect() as conn:
-        socs = mapped_socs(conn)
+    with tables.working(sync_engine) as w:  # D-1447: the loader's SQL runs on the release's working copy
+        socs = mapped_socs(w.conn)
     wrong: list[str] = []
     rows = 0
 

@@ -40053,3 +40053,83 @@ projects or the (a1) set (Houston 77002).
    still the founder's yes for that one overwrite.
 3. **Restore after the drop:** the d1416 dump (`seed/reference-20261203-d1416c8a2f61.sql.gz`, D-1444) loads only at
    `d1416c8a2f61`: downgrade from `f20c9e4a7b31` first (it recreates `wx` empty), then `seed.py --file`.
+
+### D-1446 — F49 runs 2–5 confirmed; the overlay's "As drawn" colour alongside (2026-12-04, main session)
+The founder, after D-1444's audit (2026-12-04):
+1. **F49 runs 2–5 are built as D-1444's remainder lists them**, after the weather panel's browser smoke (run 1 is
+   Abdullah's, D-1445). Each area is published **from the current bench tables** (equipment: 642 classes, not the
+   seed's 628), never from Abdullah's flat copies or the repo seed files; his flat copies stay in the bucket untouched.
+   Equipment carries release ids 1–48 exactly and the 7 rental-tax citations; materials keeps "Q4 2026" and its id.
+   Uploads by the session with the `local-access-account` key (D-1444 1). Each run: equality proof against the bench,
+   the full QT to the cent, a browser smoke, a push of `umer-dev`; nothing onto staging. The d1416 restore dump
+   (`seed/reference-20261203-d1416c8a2f61.sql.gz`) is kept for good unless the founder says otherwise. At most two
+   builders; a checkpoint after every run.
+2. **Overlay "As drawn" colour (F46, app only, the second builder):** in the overlay bar beside Opacity, a small colour
+   swatch opening a palette: Original (the default, today's look), Red, Blue, Green, Magenta, Orange, Black; shown in
+   "As drawn" only ("Highlight changes" exactly as it is). The colour takes the overlay's dark ink; paper stays
+   transparent; opacity applies on top. Saved per overlay as opacity is (the same save path, no jump back while a save
+   is in flight); undo works. Recoloured once per colour change and cached (D-1310's `DrawnBlend`), no per-frame work;
+   memory with 3 overlays no higher than today's, before and after reported. No new toolbar button (D-1425). Proof: a
+   browser smoke with screenshots (Original, Red, Blue at 100% and 50%), the colour surviving a reload, Highlight
+   changes unchanged; pushed with F49's next push. Spec: `docs/tasks/overlay_colour_tasks.md`.
+   **Addendum (the founder, 2026-12-04, replacing "memory no higher than today's"):** staging already has D-1310 and the
+   founder saw 1.6 GB there. On a production build, the IntelCost tab alone (apart from Chrome's GPU and browser
+   processes) at 600–800 MB with 1–2 overlays, under 1 GB with 3; say which part of the 1.6 GB is the tab. Fixes:
+   on-screen tiles at screen resolution only; pictures freed off screen, on an overlay's close and on a sheet change; one
+   blended copy; pdf.js caches and GPU textures released; no full-sheet picture at full resolution. Proof adds memory back
+   to the bare-sheet level once every overlay is closed.
+
+### D-1447
+
+**F49 run 2: wagecalc and BLS read from the bucket (the founder's D-1446 "runs 2–5 as listed", 2026-12-04).**
+1. **One area, `wagecalc`, from the CURRENT bench tables:** all 27 `refdata` tables (the 18 `RefData` reads, the 9
+   `load_market` reads: ECI, OEWS, minimum wage, craft to SOC, county to CBSA, OEWS areas and their counties,
+   editions' dates, BLS loads). Built inside the api from the bench database, each value as the text `_db_rows` has
+   always produced (`str(value)`, null as null), `seq` kept where the table has it. Abdullah's flat copies under
+   `wagecalc/*.csv`, `wagecalc/seed/` and `wagecalc/source/` stay untouched. A table is one chunk, or, when over the
+   limit, consecutive chunks `<table>/<first>-<last>` split on its natural key (ZIP prefix, state FIPS, survey year),
+   each at most 100 KB gzipped. The first `wagecalc/current.json` is a new key.
+2. **Readers:** `app/wagecalc/tables.py` (new) gives a table's rows from the live release, in `seq` order (or key
+   order where a table has no `seq`). `RefData` (filtering the edition and tax year in memory), `load_market`, the
+   platform BLS summary and the materials CBSA lookup read through it. `load_version()` becomes the live release id
+   (read once per process: a pointer move reaches a box on its next restart, as every area).
+3. **The BLS writers** (the platform refresh, bench only, and `scripts/bls_load.py`'s loads) keep their SQL, run on a
+   working copy: the live release's BLS tables loaded into session temporary tables (`pg_temp`, gone when the
+   connection closes; nothing stays in Postgres), the loads applied there, the result published as a NEW release
+   (chunks and manifest, new keys only). **The pointer is not moved by a refresh or a load:** the release id is
+   reported and `current.json` moves only on the founder's yes (`python -m app.wagecalc.tables point <release>`).
+4. **Removed:** the BLS data file and its export/import (`app/wagecalc/seed/bls_refdata.json.gz` and `.sha256`,
+   `export_file`, `import_file`, `verify_file`, `table_digests`; D-1386's file is replaced by the release), the 19
+   `data/wagecalc/` files, the Dockerfile copy, and `wagecalc_seed_dir` / `wagecalc_ref_source`. The `refdata`
+   schema itself is dropped in run 5.
+5. **Proof:** `RefData` (every attribute, edition 1, tax year 2026) and `MarketData` (every field) equal from the
+   database and from the release; a 500-ZIP sample of location factors equal; full QT to the cent; a browser smoke of
+   the wage calculator and the platform BLS panel; then push umer-dev. Infra's `qt-bls-d1386.py` is rewritten to the
+   release.
+
+### D-1448
+
+**Overnight pointer pre-approval for F49 runs 3–5 (the founder, 2026-12-04).** For runs 3, 4 and 5 only, the session
+may create or move each area's `current.json` (`equipment/`, `materials/`, and the blocklist's area) to the release that
+run has just published **and** proved (the equality proof and the full QT to the cent, both passed). Each move is logged
+(`upload-queue/UPLOAD-LOG.tsv` and the run's report) with the pointer's old and new value. Nothing else changes: no
+other overwrite, no delete, nothing onto staging. The `wagecalc/` pointer (BLS) still moves only on the founder's
+explicit yes (D-1447 3).
+
+### D-1446 addendum, as built (app a0b2ca5, 2026-12-04)
+
+1. The colour is a token-driven palette (`drawnColour.ts`, `--overlay-ink-*` in `index.css`, light and dark); null is
+   Original, an unknown stored value reads as Original.
+2. Paper clearing: alpha' = 1.2a − 0.4(r+g+b)a/255, rgb set to the ink; once per change in the fit picture (one cached
+   copy per overlay), the same as an SVG colour matrix in the live picture.
+3. Colour and opacity share one save queue (one save in flight, waiting fields merged, the shown value wins); both
+   record an undo step (opacity had none before).
+4. Memory: one paper-cleared copy per overlay, fit decodes not kept; a screen-resolution As drawn view of at most 4 MP
+   once the view rests, none at Fit; when the last overlay closes, the difference worker is terminated, the sharp cache
+   cleared, the overlay PDFs destroyed and the decoded fit images closed; canvases go to width 0 on unmount.
+5. Measured on app-prod (DPR 1 and 2, Chrome's per-process memory footprint, the tab apart from the GPU and browser
+   processes): the tab 294–315 MB with 1–3 overlays, at most 620 MB in the DPR 2 stress test, back to the bare-sheet
+   level after every overlay closes (317 against 321 MB). Zoomed or panned in As drawn the tab is about 150–200 MB
+   higher than before, because the PDFs stay open while any overlay shows (still under the targets). The founder's
+   1.6 GB is Chrome's total, mostly the GPU process (0.6–1.1 GB, growing with the sheet's own zoom).
+6. The overlay row shows its sheet number (never cut) and name (cut with an ellipsis), the full title on hover.
