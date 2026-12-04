@@ -40197,3 +40197,58 @@ Items 1 and 2 are pushed with run 3 if ready, else with the next push. The repor
    `class_detail` for all 642 classes, the reference sheets, the sources, the starter, the push rates, rental tax for
    every state and two misses, `release_state` for 11 seen releases, the newest diesel week, release ids 1–48; then
    the full QT to the cent on the pinned release; a browser smoke; push `umer-dev`.
+
+### D-1451 — The weekly fuel publish moves `equipment/current.json` itself, behind three checks (the founder, 2026-12-04; amends D-1450 3)
+
+1. **Moves itself** when the new release (a) verifies against its manifest (`publish.point` reads every chunk back
+   against its sha256), (b) has every region and fuel type (every fuel and area of the live release has this week's
+   price; an area EIA did not return this week keeps last week's and holds the week; propane only October to
+   March, the months EIA publishes it, D-928), and (c) has no week-over-week
+   change over 15% for any region and fuel (against the live release's price).
+2. **Holds otherwise:** the pointer stays; a Needs attention entry on the platform admin page (Developer › Activity,
+   `/platform`), "Fuel week <date> not published: <reason>", one per week and reason (a daily catch-up does not repeat
+   it), dismissed by an admin; the in-app alert and the email every platform admin already gets for a stuck purge
+   (D-1333), with the same line.
+3. **Every automatic move is logged** (old → new, the week) in `reference_pointer_move`; the worker log says it too.
+   A held week and a move are new tables (`platform_attention`, `reference_pointer_move`: operational records, not
+   reference data), one migration.
+4. **BLS (`wagecalc/`) stays manual** (D-1447 3).
+5. **QT rows:** a normal week moves; a week with a missing region holds; a 20% jump holds; a release that does not
+   verify holds; a held week writes one Needs attention entry, not two.
+6. **Noted for the founder:** a box reads a pointer once per process (D-1436 A6), so a week moved on Tuesday reaches
+   the api on its next restart (a deploy); the worker that moved it reads it at once.
+
+### D-1449 addendum, as built (app dd69cbf, 22a6085, 2026-12-04; second builder)
+
+1. **Item 1 reverted.** Releasing the overlay PDFs after each As drawn view left the zoomed tab with 3 overlays at
+   392–416 MB (DPR 1) and 541–556 MB (DPR 2), against the ~350 MB level before D-1446. So, as item 1 says, D-1446's
+   screen-resolution As drawn view (`useSharpDrawn`) is taken out (`dd69cbf`): As drawn is the 2048 px fit blend at every
+   zoom again (blurry deep in, as before D-1446). The tab zoomed or panned with 3 overlays: 310–320 MB.
+2. **Item 2** (`22a6085`): wherever the page is larger than the view, only the tiles on screen are drawn (the view
+   rounded out to 256 CSS px, one pdf.js pass); once a frame shows, the sheet's other bitmaps are freed but its fit
+   frame. DPR 2, 3 overlays, Chrome total: 1862 → 1271 MB zoomed deep, 1685 → 1165 MB panned; the bitmap cache at most
+   ~30 MB. Pixel-identical at Fit; at 100 % and deep, antialiasing only (2.9–9.9 % of pixels, max channel delta 52; 0
+   between two runs of one build). QT 09:33:29–09:54:56 UTC, 0 FAIL. Pans: 0 frames over 50 ms.
+3. **Item 3:** the hybrid spec is `docs/tasks/drafts/zoom_hybrid_images.SPEC.md`, for the founder's approval (four
+   questions at its end). Expected ~0.8–0.9 GB Chrome total zoomed with 3 overlays at DPR 1, ~1.0–1.15 GB at DPR 2.
+4. **Item 4, staging measured** (throwaway, since deleted): 1.15 GB Chrome total zoomed deep with 3 overlays at DPR 2;
+   the peak 1.59 GB, the no-overlay control panned. Tab 250–510 MB; the rest is mostly the GPU process.
+   Table and setup: `intelcost-infra/morning-report-2026-12-04/sheet-memory/MEMORY.txt`.
+
+### D-1451 addendum, as built (2026-12-04, main session)
+
+1. **Migration** `d1451a7f3c20` (after `f20c9e4a7b31`): `platform_attention` and `reference_pointer_move`; run on the
+   bench 09:56:15 UTC, the founder digest `ec029b8fe12f5aec` before and after.
+2. **Rules** in `features/equipment/fuel.py` (`week_hold`, `WEEK_MOVE_LIMIT` 0.15, `PROPANE_MONTHS`); the decision in
+   `worker/tasks/fuel.py` (`settle`): the hold rules first, then `publish.point` (which reads every chunk back against
+   the manifest); a refused or failed point holds, "the release does not verify against its manifest (…)". The
+   refresh compares against the release the pointer names now, read fresh from the bucket (`publish.live`).
+3. **Needs attention:** `features/platform/attention.py` (`hold_fuel_week`, `log_move`); `GET /api/platform/attention`,
+   `POST /api/platform/attention/{uuid}/dismiss`; the card on Developer › Activity (`src/pages/PlatformActivity.tsx`),
+   loading, empty ("Nothing needs attention."), error and list states. The email template `fuel_held`; it is sent only
+   after the transaction commits.
+4. **QT:** `drives/qt-fuel-d1451.py`, 6 rows (a normal week moves; a missing region, a 20 % jump and an unverified
+   release hold; a July week with no propane moves; a held week is one entry), on the live release's 76 fuel rows,
+   nothing published or pointed, the entry rolled back.
+5. **Correction to 6 above:** only the fuel refresh reads the pointer fresh. Every other reader, the worker's included,
+   keeps its process's view (D-1436 A6) until it restarts.
