@@ -40133,3 +40133,67 @@ explicit yes (D-1447 3).
    higher than before, because the PDFs stay open while any overlay shows (still under the targets). The founder's
    1.6 GB is Chrome's total, mostly the GPU process (0.6–1.1 GB, growing with the sheet's own zoom).
 6. The overlay row shows its sheet number (never cut) and name (cut with an ellipsis), the full title on hover.
+
+### D-1449 — Overlay and sheet memory, round 2 (the founder, 2026-12-04; second builder alongside F49 run 3)
+
+After D-1446's measurements (the tab met its targets at load, but zoomed or panned in As drawn it is about 200 MB above
+the before build, and Chrome's total peaks at 1.78 GB at DPR 2, mostly the GPU process):
+1. **Fix the As drawn zoom/pan regression now:** release the overlay PDFs' pages once the screen-resolution view is
+   drawn; reopen on the next zoom. If the zoomed tab does not return to the before level (about 350 MB with 3 overlays),
+   revert the change that caused the regression.
+2. **Quick win now:** cap the base sheet's canvas at screen resolution, draw only on-screen tiles, free off-screen tiles.
+   Proof: a before/after table (production build, V-100 with 3 overlays and a no-overlay control, DPR 1 and 2, the tab
+   and Chrome's total with the GPU process separate, each row marked valid or invalid, the setup recorded); screenshots
+   identical at Fit, 100% and deep zoom; measuring, snapping and quantities unchanged (the full QT to the cent); panning
+   smooth.
+3. **Spec only, for the founder's approval:** the hybrid (pre-rendered image tiles per page at a few zoom levels, made
+   once by `worker-previews` after upload and stored in the upload bucket; the GPU scales them during zoom and pan;
+   once the view settles pdf.js sharpens only the on-screen tiles at screen resolution; first paint stays pdf.js, so the
+   5.5 s tile first paint is avoided; overlays use the overlay sheet's tiles instead of opening its PDF). Read first the
+   hybrid draft (`docs/tasks/drafts/zoom_hybrid_images.DRAFT.md`) and the earlier Stage G tile results. Give: expected
+   memory (target Chrome total under about 1 GB zoomed with 3 overlays), storage and worker cost per sheet, upload-time
+   cost, what changes for measuring and snapping (nothing: they use PDF coordinates), hours.
+4. **Measure staging itself,** read only, with a throwaway account: tab, GPU and total, the same steps.
+Items 1 and 2 are pushed with run 3 if ready, else with the next push. The report carries the table and the spec.
+
+### D-1450 — F49 run 3: the equipment library read from the bucket (2026-12-04, main session)
+
+**Under D-1446 ("runs 2–5 as listed") and D-1448 (the pointer pre-approval).**
+1. **One area, `equipment`, from the CURRENT bench tables:** all 22 `eqlib` tables (642 classes, 592 production rows,
+   the library's releases 1 to 48 exactly, the 9 rental-tax states with the 7 citations D-1442 restores, the weekly fuel
+   prices, the change log, the earthwork starter). Each table one chunk, or consecutive chunks `<table>/pNN` over the
+   limit (none is: `eq_class` is 70 KB gzipped), in the order the reader's own SQL gave (`ctid` where it gave none).
+   **Typed:** the chunk `_columns` names each column's type (integer, numeric, bool, date, UTC time, JSON, array,
+   text), so a row reads back as the database gave it. **Collation:** where a reader sorted text another way than the
+   stored order (`release_state`'s new classes by `equip_key`), the database's own order is kept as a rank column
+   (`_by_key`), so no en_US collation is redone in Python. Abdullah's flat copies under `equipment/` stay untouched;
+   the plan's per-category and per-week chunking is not used (`eq_fuel_weekly` holds one row per fuel and area, 76
+   rows, upserted). Release `equipment/faa53f323e9e`: 23 chunks and the manifest, 167,707 bytes gzipped.
+2. **Readers:** `app/features/equipment/library.py` (new) gives a table's rows from the live release, read once per
+   process. `national.py` (the catalog, production, activities, settings, regions, fuel, details, reference sheets,
+   sources), `production.py` (the earthwork starter, the push rates), `service.py` (rental tax, release notices) and
+   `scripts/earthwork_starter_convert.py` (A5: its catalog check) read through it. The library release a reader names
+   stays the newest id of the table `release` (48): a fuel publish is a new bucket release, not a library release.
+3. **The weekly fuel writer** (`worker/tasks/fuel.py`) keeps its upsert, run on a working copy (`library.fuel_working`:
+   the live release's fuel table as a session temporary table) and published as a NEW release **with the pointer left
+   where it is** (as BLS, D-1447 3); `python -m app.features.equipment.library point <release> --by D-NNNN` moves it.
+   The founder decides whether the weekly fuel publish may move the pointer itself (before Tuesday 2026-12-08, the next
+   refresh); until then a fuel week reaches the app only when the pointer is moved.
+4. **A pin, to prove before the pointer:** a file `<reference cache>/pins/<area>` holding a release id wins over the
+   area's pointer on that box, with a warning (`core/reference.py`). Run 3 pins the bench's api and worker to the new
+   release, saves the code, runs the full QT on it, then creates `equipment/current.json` under D-1448 and removes the
+   pins. Runs 4 and 5 do the same.
+5. **Traced (D-1443 3, 4):** `eq_company_activity.national_key` `A7C`, `A8C` match no starter activity before or after
+   (the starter tables are equal), so they stay company activities; the `eq_override` settings `equipment_pool`,
+   `fuel_price_diesel`, `fuel_price_gasoline` have no national row before or after (the override, else the app
+   default); `takeoff_cost_component.eq_activity_key` `assumption` is the starter's `ew_tier_machine.capacity_activity`
+   value (44 rows), equal in the release. JSON columns holding library keys: `eq_production_tier.machines` (resolved
+   through `national.load`, proved equal), the `eq_snapshot` columns of cost components and equipment resources
+   (stored snapshots, nothing looked up), `audit_log` (history); materials keys found go to run 4.
+6. **Removed:** `app/features/equipment/seed/**` (61 files; nothing at runtime read them). The `eqlib` schema stays
+   until run 5 drops it; nothing reads it now but infra's QT drives, which run 5 moves.
+7. **Proof:** every one of the 22 tables equal to the bench row for row and type for type as the async driver gives
+   them (13 numbers it gives as `3E+4` for the database's `30000` compared by value); `National` (every field),
+   `class_detail` for all 642 classes, the reference sheets, the sources, the starter, the push rates, rental tax for
+   every state and two misses, `release_state` for 11 seen releases, the newest diesel week, release ids 1–48; then
+   the full QT to the cent on the pinned release; a browser smoke; push `umer-dev`.
