@@ -40252,3 +40252,57 @@ Items 1 and 2 are pushed with run 3 if ready, else with the next push. The repor
    nothing published or pointed, the entry rolled back.
 5. **Correction to 6 above:** only the fuel refresh reads the pointer fresh. Every other reader, the worker's included,
    keeps its process's view (D-1436 A6) until it restarts.
+
+### D-1452 — Every bucket reader re-checks its area's pointer every 10 minutes (the founder, 2026-12-04; amends D-1436 A6 and D-1451 6)
+
+1. **Every reader of a bucket area** (api and workers; equipment, materials, wagecalc, weather and every later area)
+   re-checks `<area>/current.json` at most every 10 minutes: an ETag check, no download unless it changed. On a change
+   it switches to the new release without a restart.
+2. **In `app/core/reference.py`:** `current_release` keeps the release with the time it was checked; past 10 minutes
+   the next call re-reads the pointer through `read_bytes` (its ETag compare). A pin (D-1450) still wins. A bucket that
+   cannot be reached keeps the release the box has, with a warning, never an error.
+3. **Every derived cache follows the release:** a reader that memoises anything built from an area's rows keys it by
+   the release it was built from, so a moved pointer is never half seen. Each area's readers are audited for this.
+4. **QT row:** a pointer move is picked up within 10 minutes (the reader's own code, the pointer's answer and the clock
+   stood in, never a real pointer overwrite); an unchanged ETag downloads nothing.
+5. Ships with the next push, alongside F49 run 4.
+
+### D-1453 — Hybrid zoom images approved; D-1449 item 2's pixel differences (the founder, 2026-12-04)
+
+1. **The hybrid spec (`docs/tasks/drafts/zoom_hybrid_images.SPEC.md`) is approved** as F50, with the founder's answers:
+   - Q2: both levels, 4096 and 8192, for every sheet. Overlays may use 8192 when zoomed past ~70 % (sharpness is
+     worth ~100 MB).
+   - Q3: made once a set is opened in takeoff: the open sheet, its overlay sheets and its neighbours first, the rest
+     in the background.
+   - Q4: every plan.
+2. **Built after F49 runs 4–5,** as its own run with checkpoints, with a backfill for existing sets. Bench only until
+   the founder approves staging.
+3. **Proof:** as in the spec, plus overlays As drawn sharp at 100 %, 200 % and 400 %.
+4. **D-1449 item 2's pixel differences** (100 % and deep zoom, antialiasing): accepted if the founder sees no
+   difference in the screenshots (`intelcost-infra/morning-report-2026-12-04/sheet-memory/`); no change otherwise.
+
+### D-1454 — F49 run 4: the material price library read from the bucket (2026-12-04, main session)
+
+1. **Release `materials/62128903a313`** from the bench's current `matlib` tables (not the flat copies under
+   `materials/`, which stay untouched): `release` (1 row, "Q4 2026", id 1), `mat_item` 1,179, `mat_default` 1,179,
+   `mat_region_default` 6; 5 chunks and the `_columns` types, 46,478 bytes gzipped. Published by the api's keys, no
+   pointer; verified against its manifest (0 differ) and logged.
+2. **Readers** (`features/materials/library.py`, on the new generic `app/core/typed.py`): `library.view()`, built once
+   per bucket release: each key's price in the latest library release having it, the releases with their key counts,
+   the metro prices. `service._default`, `_regional`, `latest_release` and `releases._latest`, the releases list and
+   the held-title check read it.
+3. **Writers:** Publish, an addition and a correction run their SQL on a working copy (`pg_temp`), publish a NEW
+   bucket release and **move `materials/current.json` themselves** once every chunk reads back equal to its manifest;
+   each move is logged in `reference_pointer_move` and in the audit row's detail. **Flagged for the founder:** the
+   admin's Publish is the yes for that one pointer move (as before run 4 it was the yes for a new `matlib` release);
+   say if a published release should instead wait for a separate pointer move, as BLS does.
+4. **`matlib.release_audit` stays in Postgres until run 5;** migration `d1454c3e8a51` drops its foreign key to
+   `matlib.release` (a new release exists only in the bucket). Schema only.
+5. **Proof:** every table equal to the bench (2,365 rows) and every reader equal to its old SQL (1,180 keys, both
+   metros, the latest title, the releases list, the Publish preview's prices, the release id); grades A165 B197 C594
+   D189 F34, as the QT's own count.
+6. **Order (as run 3):** publish without the pointer; pin in api and worker; proof; migration; code; full QT on the
+   pinned release; pointer (D-1448); unpin.
+7. **Noted:** the QT's expected answers still read the `matlib` and `eqlib` tables; equal to the bucket by this
+   proof and run 3's. Run 5 moves those reads to the bucket before the schemas are dropped. D-1452 shipped in the
+   same api save (`reference.py`, and the equipment, materials and weather caches keyed by release).

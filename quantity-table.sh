@@ -272,6 +272,11 @@ docker compose exec -T api sh -lc "cd /srv && python drives/qt-bls-d1386.py" </d
 # (every price 1 % up) moves; a missing region and a 20 % jump hold; a release that does not verify holds; a July week
 # with no propane moves; a held week is one Needs attention entry, not two (rolled back). Nothing published or pointed.
 docker compose exec -T api sh -lc "cd /srv && python drives/qt-fuel-d1451.py" </dev/null || { echo "FAIL  weekly fuel pointer (above)"; exit 1; }
+# D-1452 (every bucket reader re-checks its area's pointer every 10 minutes): through reference.current_release on a
+# made-up area (the pointer's answers, the clock and the cache folder stood in): a moved pointer read after 10 minutes,
+# not before; an unchanged ETag downloads nothing; a bucket down keeps the release; forget reads at once; equipment,
+# materials, wagecalc and weather each read their own pointer (or the box's pin).
+docker compose exec -T api sh -lc "cd /srv && python drives/qt-pointer-d1452.py" </dev/null || { echo "FAIL  pointer re-check (above)"; exit 1; }
 # D-1396 (NOAA normals from NCEI's by-station archive): the archive read whole (15,616 stations); every stored station
 # equals it (9,248, 776,832 cells; the 43 stored before the load 3,612 cells), 0 differ; 9,248 stations x 12 months
 # stored, sources file 9,205 / seed 34 / ads 9, one load row with the archive's sha256; reads with fetch for a file, a
