@@ -40550,3 +40550,69 @@ Proved with a deliberate refused commit (a throwaway CSV staged in the api repo,
 **Question for the founder (D-1462 Q1):** Remove on the Email blocklist tab of a published domain writes an override
 (`blocked` false) rather than editing the published list; a change to the published list is a new release
 (`app/core/publish.py`). Taken as the reasonable reading; say if Remove should instead be refused for a published domain.
+
+### D-1463 — F50 hybrid zoom, how it is built (main session, 2026-12-05, under D-1453 and D-1462 4)
+
+Built from the approved spec (`docs/tasks/drafts/zoom_hybrid_images.SPEC.md`, D-1453) in four parts, each pushed after
+its proof: (1) the tile job, (2) the api's tiles block and backfill, (3) the app's tile layer, (4) overlays from tiles.
+Where the code differs from the spec's assumptions, the reasonable reading is taken and logged here as a question.
+
+1. **The job runs on `worker-previews`** (the `previews` queue, niced, concurrency 1), as D-1462 4 names it. The spec
+   said the fit image is made there; it is made by `prepare_sheet` on `prepare` (`worker-pages`). The tile job is queued
+   at low priority and never delays a Load or a read.
+2. **Keys under the sheet's version:** `takeoff/{ws}/{project}/{sheet}/v{tile_version}/tiles/{width}/{x}_{y}.webp`, not
+   the spec's `pages/{file}/{page}@{level}/` (that prefix holds the one-page PDF, and the sheet delete and a re-prepare's
+   old-version clear do not cover it). Under `v{n}/`, every existing purge removes the tiles with the fit image: the
+   sheet delete, the drawing delete and the re-prepare's clear of `v{old}/`. Customer data in the customer's prefix,
+   never reference data (hard rule 15).
+3. **Rasterised from the sheet's one-page PDF** (`source_key`) with PyMuPDF, each level from the PDF (not downscaled), at
+   4096 and 8192 px across the page's width as displayed (rotation applied), 1024 px tiles (edge tiles smaller), WebP
+   quality 90 (the fit image's), method 2.
+4. **State on the sheet:** a nullable JSONB `zoom_tiles` on `drawing_sheet` (a schema-only migration): `{"version",
+   "state": queued|ready|failed, "tile": 1024, "levels": [{"width", "height", "cols", "rows"}], "at"}`. Tiles count only
+   when `version` equals the sheet's `tile_version` and the state is `ready`. A job whose sheet moved to a new version
+   while it ran clears what it wrote and stops.
+5. **When (D-1453 Q3):** the app asks once a set is opened in takeoff: `POST .../drawing/zoom-tiles` with the sheets in
+   order (the open sheet, its overlay sheets, its neighbours, then the rest). The api queues each sheet without current
+   tiles: the first few at the queue's top priority, the rest behind. A sheet already queued in the last 30 minutes is
+   not queued again.
+6. **The asset answer** (`SheetAssets`) gains `zoom_tiles` (the levels made, or null). The tile URLs are signed on
+   request per sheet and level (`GET .../drawing/sheet/{sheet}/zoom-tiles/{width}`), not in the asset answer: signing
+   about 60 URLs for each of up to 625 sheets on every asset read would cost seconds.
+7. **Backfill (bench only):** an operator command queues every ready sheet without current tiles, lowest priority.
+   **Run on the bench for every project except the founder's protected projects** (the guard list): writing tiles and a
+   column on the founder's sheet rows is touching the founder's projects (D-1462's overnight rule). The protected
+   projects get theirs when the founder next opens them in takeoff, by 5.
+8. **Proof per the spec and D-1453 3:** the memory table (production build, DPR 1 and 2, tab, GPU and Chrome total, with
+   and without three overlays) before and after; a pixel compare of the settled picture at Fit, 100 % and deep against
+   pdf.js (unchanged by construction: the settled picture stays pdf.js); overlays As drawn sharp at 100, 200 and 400 %;
+   the full QT to the cent; a browser smoke. On throwaway copies only.
+
+**Questions for the founder (taken as above, carrying on):** Q1 the queue (`previews`, as named) and the keys under
+`v{n}/`; Q2 the backfill leaves the founder's protected projects to be made on their next open; Q3 tile URLs signed per
+level on request rather than in the asset answer.
+
+**Outcome, parts 1 to 4 (2026-12-05, main session):**
+
+9. **As built, parts 3 and 4 together** (one app commit: As drawn reuses part 3's types and links). The base layer shows
+   only the tiles in view, the level below only until the one above has drawn. As drawn draws every overlay that has
+   tiles, from the level the view needs, into one canvas over the part of the page on screen (15 % margin) once the view
+   rests (300 ms), each tile paper cleared in its colour on a CPU canvas and freed after its draw. The fit blend leaves
+   that part to it (an even-odd clip), so the ink is never doubled. No cache of cleared tiles: the first version's 96 MB
+   cache plus per-tile GPU uploads held the zoomed DPR 2 total 300 MB over the build before
+   (`morning-report-2026-12-05/f50-memory/MEMORY.txt`). No overlay PDF in As drawn. The backfill CLI loads every model.
+10. **Proof:** QT for parts 1–2 qt-9a3f10884cba (0 FAIL); api pushed `1e33b0f..f655255` (migration proof
+    migproof-d8774c474b62). Settled sheet before vs after: identical at 100 % and deep, 0.04 % at fit (max 9 levels).
+    Overlays As drawn sharp at 100 % and 244 %, softer at 477 % (the 8192 level stretched about 2.8x). Memory, zoomed
+    deep with 3 overlays at DPR 2: 316 / 527 / 1,298 MB before, 328 / 657 / 1,437 MB after (tab / GPU / total). Smoke on
+    the throwaway copy: tiles at 100/244/477 %, Highlight changes ready and its sharp view (5.5 s), back to As drawn.
+    Backfill: 613 sheets queued on the bench at 03:07:44 UTC; the founder's protected projects left out.
+
+**Questions for the founder (taken as below, carrying on):**
+- Q4: Highlight changes keeps its coarse picture from the fit images (not the tiles): over the 4096 level the
+  worker's two pictures would hold about 95 MB, against a memory target already missed, and the settled view is already
+  worked from both PDFs (D-1262).
+- Q5: F50's app part costs Chrome 100–180 MB zoomed with 3 overlays (GPU, mostly), against D-1453 Q2's "~100 MB for
+  sharpness", and the spec's 1 GB target is not met (it was 1.30 GB before F50 too). **Committed locally, not pushed**
+  until the founder says the cost is acceptable; the api (parts 1–2) is pushed and harmless alone (tiles made, asset field
+  ignored by the app before part 3). The bench's dev server already serves the app part.
