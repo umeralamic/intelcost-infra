@@ -15,6 +15,7 @@
 # Refuses before any gate: a branch other than umer-dev; an unstaged change to a tracked file or an untracked file
 # that is not ignored (the gates read the working tree, so it must be the staged tree); nothing staged (unless
 # --dry-run); a quantity table running. Holds the heavy lock (adopted if --owner already holds it) for the gates.
+# app and api, the first gate (D-1462): data_files refuses an added or renamed-in data file (see data_files below).
 #
 # All 0: writes the pass stamp E:\Intelcost\.private\gate-pass\<repo>-<tree> (tree = git write-tree of the index)
 # and commits. The founder gate hook refuses a plain `git commit` in the app or api repo unless such a stamp exists
@@ -271,6 +272,37 @@ fresh_pass() { # <file>: exists and at most 24 h old (the hook's own test)
   [ $(($(date -u +%s) - t)) -le 86400 ]
 }
 
+data_files() { # D-1462 (2b): app and api refuse an added or renamed-in data file (hard rule 15)
+  # A commit checks its staged additions; --verify-head (every push) the range origin/umer-dev..HEAD. A data file: one of
+  # the extensions below, any path with a data, seed or seeds folder, or a .json over 64 KB. Files already tracked are
+  # not refused. No override: a file that needs one is the founder's call.
+  local list base f hits='' size
+  if [ -n "$verify_head" ]; then
+    base=$(git rev-parse --verify -q refs/remotes/origin/umer-dev) || { echo "  no origin/umer-dev to compare with"; return 1; }
+    list=$(git -c core.quotePath=false diff --name-only --diff-filter=AR "$base" HEAD)
+  else
+    list=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=AR)
+  fi
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    if printf '%s\n' "$f" | grep -q -i -E '\.(csv|tsv|gz|tgz|zip|7z|bz2|xz|parquet|feather|arrow|xlsx|xls|xlsm|ods|sqlite|sqlite3|db|dump|sql|conf|ndjson|jsonl|pkl|pickle|npy|npz|h5|hdf5)$|(^|/)(data|seed|seeds)/'; then
+      hits="$hits$f"$'\n'
+    elif printf '%s\n' "$f" | grep -q -i '\.json$'; then
+      size=$(git cat-file -s ":$f" 2>/dev/null || git cat-file -s "HEAD:$f" 2>/dev/null || echo 0)
+      [ "$size" -le 65536 ] || hits="$hits$f ($size bytes)"$'\n'
+    fi
+  done <<<"$list"
+  if [ -n "$hits" ]; then
+    echo "  a data file is added (hard rule 15: datasets live in the data bucket, published by app/core/publish.py):"
+    printf '%s' "$hits" | sed 's/^/    /'
+    return 1
+  fi
+  echo "  no data file added ($(printf '%s' "$list" | grep -c .) added or renamed paths checked)"
+}
+
+if [ "$repo_kind" = app ] || [ "$repo_kind" = api ]; then
+  gate data_files data_files
+fi
 if [ "$repo_kind" = infra ]; then
   gate shell_syntax infra_sh
   gate node_check infra_js

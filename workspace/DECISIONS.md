@@ -40469,3 +40469,84 @@ data bucket's host mapped to 127.0.0.1 (20:24:58 to 20:25:39; a new container, `
 answered all 8 with 200 and the same bytes (sha256 each), the log saying "using the cached copy" 8 times; recreated
 again unblocked (20:26:22 to 20:26:57), 8 of 8. The proof's override was a one-off file outside the repo; the throwaway
 purged.
+
+### D-1462 — The overnight run of 2026-12-04: copy_sources back, the blocklist to the bucket, the data-file gate, DNS, then F50 (the founder, 2026-12-04)
+
+The founder's run, unattended, no time limit: (1) `copy_sources` restored to its state before run 5 (P08 and Real bid A)
+through the permission prompt; (2) F49 finished: the disposable-email blocklist to the bucket (a new key, the sign-up
+check reads it, the `.conf` leaves the repo) and a gate-commit check refusing any new data file, proved with a
+deliberate refused commit, then pushed; (3) the laptop's DNS re-checked (IPv6 DNS turned off by the founder); (4) F50
+(hybrid zoom, D-1453), bench only, each part pushed after its proof. Max 2 builders, a checkpoint after every part, a
+status after item 2's push and at each F50 push.
+
+**(1) done 2026-12-04:** `copy_sources` before `{}`; after `4df73dc7-901b-4933-b2bb-fafc327b01f0` "P08 (3D test, shared
+copy)" and `24e4a96c-2f62-4490-8705-8bde97add9a5` "Real bid A" (the founder approved the prompt).
+**(3) done 2026-12-04:** Wi-Fi (the one connected adapter) has DNS servers 1.1.1.1 and 8.8.8.8 and no IPv6 server; a
+lookup is answered by `one.one.one.one`. The `fec0:0:0:ffff::1..3` entries on the other adapters are Windows'
+placeholders for an adapter with no IPv6 DNS of its own (none has an IPv6 route); Ethernet is disconnected, so its
+static list (with 192.168.50.1) is not used.
+
+**(2a) The blocklist (F49, finishing run 5).** Bench before: `disposable_email_domain` 9,919 rows (`seed` 36 from
+legacy, `blocklist` 9,883 from the `.conf`), no `manual` row.
+- **The published list** is the area `platform/`, published from the bench table (never the `.conf`) by
+  `app/core/publish.py`: chunks `email-blocklist/<first character>` (columns `domain`, `source`), per the spec's table.
+  Sign-up reads the one chunk for the address's first character, through `reference.rows`; a character with no chunk is
+  not listed. **Fail-open stays (D-19):** a bucket or cache failure logs and lets the sign-up through.
+- **The admin's edits stay in Postgres** as configuration (D-1436 b 3): the table becomes
+  `disposable_email_override` (`domain`, `blocked`, `created_at`). Add on Billing tiers → Email blocklist writes
+  `blocked = true`; Remove of a published domain writes `blocked = false` (the published list cannot be edited from the
+  app); Remove of an added one deletes its row; Add of a domain the admin had removed deletes that row. An override wins
+  over the published list. The console lists the published domains plus the added ones, less the removed ones, with the
+  source chip as before (`seed`, `blocklist`, `manual`), so the app is unchanged.
+- **The migration** (a new head after `d1458b7e2c90`) renames the table, keeps the `manual` rows as `blocked = true`
+  overrides and deletes the rest (they are in the bucket); the downgrade renames it back with the overrides (the
+  published rows come back from the restore dump, as run 5's). Migration before code, on the bench.
+- **The order:** publish the release without moving the pointer; the equality proof (every chunk read back from the
+  bucket equals the bench table row for row, 9,919 rows); the migration, then the code, with the release pinned on the
+  api and the workers (D-1450); the full QT to the cent; the pointer created (D-1448 names the blocklist's area) and the
+  pins removed; a browser smoke (a disposable address refused at sign-up, an ordinary one accepted; Add and Remove on the
+  Email blocklist tab, a published one removed and added back).
+- **The config dump** for the new head, `seed/config-<YYYYMMDD>-<head>.sql.gz` (the nine config tables with the
+  override table in place of the domain table), uploaded with the local-access keys, a new key, logged; `seed.py` learns
+  the head. Proved on an empty database: migrate, `seed.py` from the bucket, the tables equal the bench.
+- `alembic/data/disposable_email_blocklist.conf` is removed from the repo.
+
+**(2b) The data-file gate.** `gate-commit.sh app|api` (and `--verify-head`, so every push) refuses before any other
+gate when the commit adds or renames in a data file: an extension `csv tsv gz tgz zip 7z bz2 xz parquet feather arrow
+xlsx xls xlsm ods sqlite sqlite3 db dump sql conf ndjson jsonl pkl pickle npy npz h5 hdf5`, any path with a `data`,
+`seed` or `seeds` folder, or a `.json` over 64 KB. A commit checks the staged additions; `--verify-head` checks the
+range `origin/umer-dev..HEAD`. Files already tracked are not refused (none is a data file after (2a) but
+`alembic/baseline/schema.sql`, which is never edited). No override flag: a file that needs one is the founder's call.
+Proved with a deliberate refused commit (a throwaway CSV staged in the api repo, then unstaged and deleted).
+
+**(2) Outcome (2026-12-05):**
+- **Published** `platform/a35097000148` (36 chunks, 62,624 bytes gzipped, largest `email-blocklist/s` 4,774) from the
+  bench table by the api's keys, no pointer; verified against its manifest and logged (37 objects). **Equality proof:**
+  every chunk read back from the bucket, 9,919 rows, 0 differ from the bench table, each in its first character's chunk.
+- **Bench:** the release pinned on the api and worker cache volumes; the migration file saved 01:39:54 UTC, the bench
+  migrated 01:40:26 (`d1458b7e2c90 -> d1462e5b0c71`, 0 override rows: no `manual` row existed), the code saved
+  01:40:42, the api back 01:41:24. The check in the api: `mailinator.com` and `0-mail.com` refused, `gmail.com`, an
+  unknown domain, `-odd.com` and an empty domain let through.
+- **Config dump** `seed/config-20261205-d1462e5b0c71.sql.gz` (2,210 bytes, sha256 98f808f7…): the eight tables of the
+  d1458 dump, checked equal to the bench but for the user references left NULL; proved on an empty database twice
+  (`seed.py --file`, then from the bucket by head): 8 tables, 58 rows, equal to the bench; a second run "Already
+  seeded". Uploaded with the local-access keys, a new key, `If-None-Match`, logged, read back equal.
+- **Full QT** on the pinned release: 0 FAIL, stamp `qt-9a3f10884cba` (with the new `gate-commit.sh`).
+- **Pointer** `platform/current.json` created 02:09:08 UTC (none -> `a35097000148`, a new key; D-1448), logged; pins
+  removed.
+- **Smoke** (the bench app, a throwaway `fx.d1462.20261205021017`, purged after): sign-up with a `mailinator.com`
+  address 422 "Use a permanent email address"; with a `bench.intelcost.io` address 201. Billing tiers → Email blocklist
+  (the throwaway flagged platform admin by psql): 9,919 listed (`mailinator.com` `seed`, `0-mail.com` `blocklist`); Add
+  `fx-d1462-smoke.example` → 9,920, chip `manual`; Remove `mailinator.com` (published) → gone; Remove the added one →
+  gone; Add `mailinator.com` back → `seed` again, 9,919, `disposable_email_override` 0 rows (the bench as it was).
+- **The data-file gate:** a deliberate commit with a throwaway `d1462-refusal-proof.csv` staged in the api repo was
+  refused by `data_files` (exit 1, no stamp, no commit; the log in `morning-report-2026-12-05/d1462/`); the file
+  unstaged and deleted. Then api `1e33b0f`.
+- **Windows (UTC):** 01:39:54–01:41:24 (the migration file's reload, the migration before the code, the code's
+  reload); sign-ups failed open between 01:40:26 and 01:40:42 (the old code read a renamed table) and the Email
+  blocklist tab would have answered 500 then. The QT 01:48–02:08 held the app and api locks.
+- **For staging (to Abdullah):** every box's data key must read `platform/*`, as it reads the other areas.
+
+**Question for the founder (D-1462 Q1):** Remove on the Email blocklist tab of a published domain writes an override
+(`blocked` false) rather than editing the published list; a change to the published list is a new release
+(`app/core/publish.py`). Taken as the reasonable reading; say if Remove should instead be refused for a published domain.
