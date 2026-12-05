@@ -40616,3 +40616,51 @@ level on request rather than in the asset answer.
   sharpness", and the spec's 1 GB target is not met (it was 1.30 GB before F50 too). **Committed locally, not pushed**
   until the founder says the cost is acceptable; the api (parts 1–2) is pushed and harmless alone (tiles made, asset field
   ignored by the app before part 3). The bench's dev server already serves the app part.
+
+### D-1464 — F50 app half: the optimisation pass, and the push held (main session, 2026-12-05, under D-1463 Q5)
+
+The founder held the push of `26788bb` for one pass: (1) tiles only while the view moves, (2) a lower tile budget at
+DPR 2, (3) overlays from the 4096 level up to about 70 % zoom; target no more than +50 MB Chrome total against the build
+before F50 (3 overlays, DPR 1 and 2, zoomed and panned), overlays still sharp at 100 % and 244 %; and the user-visible
+gain measured. D-1462 Q1 and D-1463 Q1–Q4 are accepted as taken.
+
+1. **Tiles only while the view moves.** Once pdf.js's frame for the zoom on screen covers the view, every base tile leaves
+   the DOM. A pan past the frame or the next gesture brings them back from the encoded bytes.
+2. **Encoded bytes only, least recently used out** (`zoomTileBytes.ts`): 48 MB at DPR 2 or more, 64 MB below, keyed by
+   sheet, version, level and tile, not by the signed link. Measured use was 1–5 MB.
+3. **Overlays:** the 4096 level up to 70 % zoom (`overlayLevelFor`), then the screen's level. Never a larger level than
+   before. At DPR 1, the 4096 level already served up to about 85 %, so the change only applies at DPR 2 (about 43–70 %).
+   All of an overlay view's tile bytes are now fetched at once: three overlays had taken about 6 s to draw.
+4. **Found by measuring, fixed:**
+   - The overlays' sharp canvas on screen was a GPU canvas, so each redraw left a 15 MB picture in the GPU process's
+     transfer cache (138–168 MB). It is now a CPU canvas.
+   - Base tiles are drawn from their bytes into a CPU canvas per tile, freed as the tile leaves, instead of an `<img>`.
+   - While the view moves, the base tiles come from the smallest level stretched at most 2x (`motionLevelFor`).
+   - pdf.js's stale frame steps aside only for denser tiles: at DPR 2, its 100 % frame has more pixels across than the
+     8192 level.
+5. **Result** (`morning-report-2026-12-05/f50-memory/MEMORY.txt`, pairs whose three-overlay rows match within 1 MB):
+   - **DPR 1:** zoomed −167 MB; panned +63 MB (+61 MB after 60 s); back at fit −40 MB.
+   - **DPR 2:** zoomed deep +21 MB; panned +146 MB (+51 MB after 60 s); back at fit +1 MB.
+   - **Target:** met when zoomed, not when panned.
+   - **What the panned cost is:** right after a pan, Chrome's GPU caches still hold the uploads of the tiles shown during
+     the pan, and they clear within a minute at DPR 2. At DPR 1, about 23 MB is the GPU transfer buffer, grown by large
+     uploads and kept.
+   - **Unchanged:** the settled sheet is pixel-identical to the build before at fit, 100 % and deep. Overlays As drawn
+     are sharper at 100 % and 244 % (Laplacian 20.4 → 28.4 and 14.0 → 20.0). Pan frames are unchanged (16.7 ms mean,
+     none over 50 ms).
+6. **The user-visible gain** (production build, throwaway copy):
+   - **Blur mid-gesture** (fit, four wheel steps; sharpness mid-gesture as a share of settled): DPR 2 0.40 → 0.72; DPR 1
+     0.37 → 0.51–0.72.
+   - **Zooming in from 100 %:** DPR 1 0.54 → 0.72; at DPR 2 unchanged (0.67, pdf.js's own frame is denser there).
+   - **Zoom-menu jump, fit to 100 %:** a sharp picture from tiles after 110–250 ms, against 224–387 ms for pdf.js before.
+     pdf.js now lands at 312–682 ms.
+   - **Cost: frames during the gesture.** With CPU tile canvases, a gesture from fit at DPR 2 has a p95 frame of 100–283
+     ms and 7–8 frames over 50 ms, against 33 ms and 1 before.
+7. **Alternative measured (one line: the tile canvases on the GPU):**
+   - Gesture frames are back to before (p95 33–50 ms, 1–2 frames over 50 ms), and mid-gesture sharpness is 0.93.
+   - The cost is memory: DPR 2 zoomed deep +56 MB, panned +159 MB, and still +140 MB after 60 s.
+
+**Question for the founder (not pushed, committed locally on top of `26788bb`):** Q1. Push the memory-first build (CPU
+tile canvases: target met when zoomed, +60 to +150 MB right after a pan, gesture frames worse than before)? Or the
+smooth one (GPU tile canvases: sharper and as smooth as before, +140 MB held after a pan)? Or neither, holding F50's app
+half? The api half stays pushed and harmless alone.
