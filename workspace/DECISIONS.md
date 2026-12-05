@@ -40664,3 +40664,29 @@ gain measured. D-1462 Q1 and D-1463 Q1–Q4 are accepted as taken.
 tile canvases: target met when zoomed, +60 to +150 MB right after a pan, gesture frames worse than before)? Or the
 smooth one (GPU tile canvases: sharper and as smooth as before, +140 MB held after a pan)? Or neither, holding F50's app
 half? The api half stays pushed and harmless alone.
+
+### D-1465 — F50 app half: the GPU tile canvases, pushed; F50b to the backlog (the founder, 2026-12-05, answers D-1464 Q1)
+
+1. **D-1464 Q1, answered: option 2.** The base tile canvases go back to the GPU (`TileCanvas` draws into a plain 2D
+   context, no `willReadFrequently`). Everything else in the D-1464 pass stays: tiles only while the view moves, the
+   encoded-bytes LRU (48 MB at DPR 2, 64 MB below), the motion level at most 2x stretched, pdf.js's frame hidden only for
+   denser tiles, overlays from 4096 up to 70 % zoom with their bytes fetched at once, and the overlays' CPU sharp canvas.
+2. **Before the push:** the app gates, the full quantity table and the browser check on this tree. Then the app is pushed
+   with `gate-push.sh app --owner D-1464`, and infra (the mirror with `docs/deployment/data_bucket_access.md`, 5654db1 and
+   this close-out) with `gate-push.sh infra --owner D-1464`.
+3. **The push report carries a before/after table** (the build before F50 against this build, DPR 1 and DPR 2):
+   sharpness mid-gesture, gesture frame times, the wait for a sharp picture after a zoom-menu jump, and Chrome total memory
+   with three overlays. The DPR 1 rows of this build are measured fresh for it.
+4. **F50b (backlog, Planned):** release the GPU tile textures after a pan settles, so the ~140 MB held at DPR 2 a minute
+   after a pan goes; measured before and after with the same harness.
+5. **As built and measured (2026-12-05 evening):** app 2b2fb7e (on 1e29e61), pushed `8f0ca1d..2b2fb7e`. Gates 0, full QT 0
+   failures (qt-9a3f10884cba), smoke on the dev server passed (fx.f50d throwaway). The build before F50 against this one
+   (`morning-report-2026-12-05/f50-memory/MEMORY.txt`, D-1465 section; DPR 1 measured back to back this evening, DPR 2 from
+   the afternoon's matched pair):
+   - **Chrome total, three overlays:** DPR 1 zoomed +73 MB, panned +50 MB, a minute later −12 MB, back at fit +8 MB;
+     DPR 2 zoomed deep +56 MB, panned +159 MB, a minute later +140 MB, back at fit +1 MB.
+   - **Sharpness mid-gesture from fit:** DPR 1 0.37 → 0.81, DPR 2 0.40 → 0.93; from 100 % unchanged (0.56 → 0.59,
+     0.67 → 0.67).
+   - **Gesture frames:** no worse than before (DPR 2 from fit p95 33 → 33–50 ms).
+   - **Zoom menu, fit to 100 %:** a sharp picture after 118–138 ms from tiles, against 241–387 ms for pdf.js before.
+   - Overlays As drawn unchanged from D-1464 (Laplacian 20.4 → 28.4 at 100 %, 14.0 → 20.0 at 244 %).
