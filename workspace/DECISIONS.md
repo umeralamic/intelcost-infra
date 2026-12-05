@@ -40690,3 +40690,37 @@ half? The api half stays pushed and harmless alone.
    - **Gesture frames:** no worse than before (DPR 2 from fit p95 33 → 33–50 ms).
    - **Zoom menu, fit to 100 %:** a sharp picture after 118–138 ms from tiles, against 241–387 ms for pdf.js before.
    - Overlays As drawn unchanged from D-1464 (Laplacian 20.4 → 28.4 at 100 %, 14.0 → 20.0 at 244 %).
+
+### D-1466 — A sheet that will not load: three tries with a fresh link, then "Couldn't load this sheet" with Retry (the founder, 2026-12-05)
+
+1. **The cause of the D-1465 blanks (bench-only).** All six blank sheets in the F50 measurement, and the smoke's first
+   open, came through the measurement harness's own S3 proxy: the MCP context routed every bucket request through
+   Playwright's `route.fetch()` (app-prod on 5175 is not in the bench bucket's CORS) and answered any error with
+   `route.abort()`, which the page reports as `net::ERR_FAILED`. The proxy swallowed the error, so its exact reason was
+   not kept; the failures land 30 to 38 s after the page loads, which matches `route.fetch()`'s 30 s default timeout under
+   the harness's load (three overlays, their tiles and PDFs all through one Node process). The route stayed on the context,
+   so the 5173 smoke went through it too. Direct from the browser, as staging users fetch: 30 of 30 sheet opens drew, no
+   bucket request failed; through the proxy at light load 15 of 15.
+2. **What would reach staging.** The app had no retry and no message: any failed fetch of the sheet's PDF left pdf.js's
+   layer empty for good (a console warning only), and if the fit image failed too, the sheet showed blank. One real path:
+   signed links last an hour (`presigned_download_seconds`), the project's asset answer is re-signed only on realtime
+   events, an upload's tiles or a reload (no refetch on focus), so after an hour's work a sheet whose PDF is not cached opens
+   with an expired link: S3 answers 403 AccessDenied (checked on an expired bench link) and the sheet stays blank. A dropped
+   connection does the same.
+3. **The fix (app only).** The canvas opens the sheet's PDF up to three times: the link in hand, then after 1 s and after
+   3 s, each retry with a fresh link from `GET .../sheet/{sheet}/asset`, written into the project's asset answer so the fit
+   image takes the fresh links too. After the third failure the canvas says "Couldn't load this sheet" with a Retry button,
+   which starts three more tries. A sheet switch or unmount stops the tries. The other readers of a sheet's PDF (Auto Count,
+   overlays, snapping, text search, print) are unchanged.
+4. **Proof:** the app gates, the full quantity table, and on the bench through the MCP (rule 8): the sheet's PDF fetch made
+   to fail once (the retry recovers), made to fail always (the message, then Retry recovers once the fetch is let through),
+   and 30 sheet opens direct before and after, counting failures. Pushed with `gate-push.sh app --owner D-1466`.
+5. **As built (2026-12-05 night):** app 107b39e, pushed `2b2fb7e..107b39e`. Gates 0 (app-481688ab3b6f), full QT 0 failures
+   (qt-9a3f10884cba). Bench, throwaway fx.blank.20261205213555 (copy of P01, project 3f092803), dev app 5173: fail once ->
+   the second try, with a fresh link 1 s later, drew the sheet at 17.1 s, no message; fail always -> three tries (11.2,
+   12.4, 15.5 s), the message at 15.6 s, Retry with the fetch let through drew it. Sheet opens direct: before 30 of 30
+   drawn, 0 failed requests; after 30 of 30, 0 failed, 0 messages (a first after-run, while the dev server recompiled
+   after the save, had 2 of 15 miss a 45 s limit with no failed request; not seen again in 31 opens). Through the harness
+   proxy at light load, before: 15 of 15. Rows in `morning-report-2026-12-05/blank-sheet/opens.txt`.
+   **Left open:** a fetch that stalls without ever failing has no timeout, so it is not retried (the fit image shows
+   meanwhile); the other readers of a sheet's PDF have no retry.
