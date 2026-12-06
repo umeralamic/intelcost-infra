@@ -40880,3 +40880,53 @@ half? The api half stays pushed and harmless alone.
    Windows (UTC, 2026-12-06): one app source save at 08:47:50 (four files in one write, a dev-server reload of a few
    seconds for the founder's open tab). No api or worker restart, no migration. Rows of the throwaway's new project and
    workspace written at about 08:55.
+
+### D-1470 — F51: a sharp picture at fit from kept tiles while pdf.js opens the sheet (the founder, 2026-12-06; D-1469 4's estimate, built)
+
+1. **The fit tiles kept with the PDF.** Each sheet's fit tiles (F50's 4096 level, 12 tiles of 1024 px) are kept in the
+   kept-files store as one record, `fit-tiles/<sheet>|v<tile_version>|<width>`: the WebP files end to end in one Blob,
+   their lengths in the record, each tile a slice read from disk when drawn. Keyed by `tile_version`, so a re-prepared
+   or re-uploaded sheet never shows old tiles.
+2. **One cap, evicted together.** The same 250 MB cap (D-1469 1). Every record names its group (the sheet's PDF key);
+   past the cap whole groups go, least recently opened first. Sign-out, a removed member and a deleted project take the
+   tiles with the PDF (same scope on the record).
+3. **Fetched beside the PDF.** On a sheet's open and for the sheets fetched ahead, when its tiles are made for its
+   version and not kept: links from the api's zoom-tiles answer, each tile through `readSheetFile` with that answer asked
+   again for a fresh link, the same tries and limits (D-1469 2: the opening paces; ahead: low priority, patient). Kept
+   only whole. One fetch per sheet; an open takes over a background one.
+4. **Shown until pdf.js lands.** From the click to pdf.js's first frame of the sheet, the tile layer shows the kept fit
+   tiles over the whole page at any screen density, with no api call for links; decoded only while shown, on CPU
+   canvases (`willReadFrequently`), so no GPU copy outlives them; let go and emptied once pdf.js's frame covers the view.
+   Zoom and pan after that are F50 unchanged.
+5. **Proof (as asked):** production build, bench, on-disk Chrome profile; 20 first-ever opens and 20 re-opens before
+   and after, click to the sharp fit picture and click to pdf.js; memory with three overlays at DPR 1 and 2 after 20
+   opens, at most +20 MB; the settled sheet pixel-identical at fit, 100 % and deep; a re-prepared sheet shows its new
+   tiles; sign-out empties the store; sheets held by 250 MB before and after. Spec:
+   [fit_tiles_kept_tasks.md](docs/archive/fit_tiles_kept_tasks.md).
+6. **As built (2026-12-06).** App 5bdd7cb: `core/files/keptFiles.ts` (records carry a `group` and `parts`; eviction by
+   whole groups, oldest first, never the record's own group), `takeoff/pdf/sheetTiles.ts` (new: the fit tiles' record,
+   fetch, read), `takeoff/pdf/sheetLinks.ts` (`readSheetFile` takes a fresh-link renewer), `takeoff/pdf/sheetFiles.ts`
+   (tiles noted with the PDF, fetched ahead beside it, a sheet worth fetching until both are kept),
+   `takeoff/pdf/use-page-raster.ts` (the open fetches the tiles too), `takeoff/components/ZoomTileLayer.tsx` (`opening`:
+   the kept tiles at `levels[0]`, decoded at their on-screen size), `takeoff/components/SheetCanvas.tsx` (the curtain lifts
+   once tiles cover). Proof, production build on the bench, on-disk Chrome (results in
+   morning-report-2026-12-05/sheet-fast/results.txt, F51 section):
+   - First-ever opens, 20 (DPR 1, 1920 x 1080): click to a sharp fit picture median 3.20 s, slowest 15.25 s before; 1.72 s,
+     2.66 s after (18 of 20 from kept tiles). Click to pdf.js 3.20 s, 15.25 s before; 3.50 s, 9.70 s after.
+   - Re-opens, 20: sharp fit picture 1.73 s, 5.48 s before; 0.52 s, 0.94 s after (20 of 20 from kept tiles). Click to
+     pdf.js 1.73 s, 5.48 s before; 2.01 s, 4.84 s after: pdf.js lands about 0.3 s later at the median, the tiles' fetch
+     and decode sharing the network and the main thread with it.
+   - Memory after 20 opens and V-100 with three overlays (private footprint, all processes): DPR 1 1277 MB before,
+     1292 MB after (+15). DPR 2, runs with all 20 opens: 1382 and 1422 MB before, 1405, 1421 and 1482 MB after; median
+     +19 MB (the 1482 run's tab process 85 MB above the others; JS heap 194 vs 196 MB; no tile canvas left after the settle).
+   - Settled sheet, three sheets at fit, 100 % and deep (244 %): 0 differing pixels in the drawing area in all nine views
+     (single pixels of 1 or 2 levels differ in toolbar and list icons, outside the drawing).
+   - Re-prepared sheet (throwaway P101 pointed at A101's PDF, tile_version 2 to 3, tiles made in 40 s): the next open and
+     the re-open after it drew A101's plan from the v3 tiles before pdf.js; the v2 record stayed in the store, never read.
+   - Sign-out (account menu): 58 files, 47 MB (29 PDFs, 29 tile records) to none, the store's database deleted.
+   - Capacity: about 1.20 MB a sheet before (PDF), 1.70 MB after (PDF and tiles, 0.49 MB): 250 MB holds about 208 sheets
+     before and 147 after.
+   Windows (UTC, 2026-12-06): one app source save at 11:49:56 (seven files, a dev-server reload of a few seconds for the
+   founder's open tab). No api or worker restart, no migration. Throwaway rows (fx.sheettiles workspace and its project
+   copy) at about 11:53 to 11:58, its tile jobs on worker-previews about 12:00 to 13:07, one row of its sheet at 14:14:16.
+   A network outage to S3 and GitHub from about 11:57 to 12:25 was not ours.
