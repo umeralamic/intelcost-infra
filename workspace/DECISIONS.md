@@ -40835,3 +40835,48 @@ half? The api half stays pushed and harmless alone.
    for the founder's open tab; every module was saved before anything imported it, so no gap left an import unresolved.
    No api or worker restart, no migration. Rows of the throwaway project changed in the database at 07:11:54, 07:12:30
    and about 07:13 (restored).
+
+### D-1469 — D-1468 follow-up: a 250 MB cap on kept files, a tighter download limit for a sheet someone is opening, the guard's unroute by the original handler, and a re-open measured (the founder, 2026-12-06)
+
+1. **Kept files at most 250 MB** for the browser (was 500 MB), in a normal and a private window alike. A private window
+   holds them in RAM (D-1468 7), where 27 MB of kept files cost about 134 MB of Chrome memory at DPR 2; 500 MB could
+   cost over a gigabyte. Re-opens measured again to show they are unchanged.
+2. **A tighter limit for a sheet someone is opening, looser on each retry.** D-1467's whole-download limit (30 s plus
+   the size at 50 KB/s, about 60 s for 1.5 MB) never fires on a bench S3 transfer that takes 14 or 28 s. A sheet's PDF
+   read for someone opening it (a click, the neighbour pre-draw, a background download a click took over) now gets, on
+   its first try, 5 s plus the size at 250 KB/s; on its second, 10 s plus the size at 100 KB/s; on its third, D-1467's.
+   Past it the download is cancelled and the next try starts with a fresh link (`readSheetFile`), so a slow connection
+   that cannot meet the first two still gets the file on the third. Background downloads (D-1468 4) keep D-1467's limit:
+   Chrome holds a low-priority fetch back 20 to 30 s. The 15 s stall limit is unchanged. Proved with a forced slow
+   trickle (bytes arriving steadily, never 15 s apart) for a fresh click and for a taken-over background download.
+3. **The guard's routes removable by their original handler** (`browser/mcp-guard.js`): the guard wraps each route's
+   handler, so `unroute(url, handler)` with the handler the caller passed matched nothing; the guard now maps each
+   original handler to its wrapper and removes that. Proved by removing a route by its original handler with the guard
+   still refusing a protected request.
+4. **Measured, nothing built:** a re-open with 0 downloads, split into reading and parsing the file and drawing it; and
+   whether F50's pre-made tiles could show the sharp picture at fit at once while pdf.js finishes, with a time estimate.
+5. **As built (2026-12-06).** As above. Results (production build, bench, direct to S3, on-disk Chrome; rows in
+   `morning-report-2026-12-05/sheet-fast/results.txt`):
+   - **Cap:** re-opens unchanged: 1.86 s median, 4.6 s slowest, 0 downloads (D-1468: 1.77 s and 4.0 s); first-ever in a
+     jumping order 3.59 s median (D-1468: 3.12 s; bench S3 varies run to run, one 13.6 s download under its limit).
+   - **Why the two slow opens were not cut before:** C-900 (1,087,122 bytes) had a 51.7 s limit; its background download
+     was taken over at the click and the full-priority one, timed from its own headers, took 28 s. A302 (613,578 bytes)
+     had 42.3 s; its 14 s download was a neighbour pre-draw the click joined. The limit applied in both; it was too loose.
+     Now 9.3 s and 7.5 s on the first try (20.9 s and 16.1 s on the second).
+   - **Slow trickle (40 KB/s, steady):** a fresh click (A302): cancelled at 9.1 s, retried with a new link, drawn at
+     12.1 s. A click joining a neighbour pre-draw (C-900): cancelled 6.5 s after the click, retried, drawn at 10.8 s. A
+     background download taken over (S100, 2.18 MB, only its file throttled): overtaken at the click, the foreground try
+     cancelled at 14.3 s (limit 13.7 s), retried with a new link, drawn at 22.9 s.
+   - **The cost:** a connection really slower than 250 KB/s loses the first try's bytes (and below 100 KB/s the
+     second's) before the third, patient try gets the file.
+   - **Guard:** a context route and a page route each removed by their original handler (1 to 0), the guard still
+     refusing a protected request afterwards.
+   - **Re-open split:** 1.86 s = pdf.js opening the document 465 ms (disk read 2 to 7 ms of it) + drawing it 1.17 s +
+     about 0.1 s around them. **F50 tiles:** every sheet measured has them; at fit the 4096 level is 12 tiles (225 KB to
+     1 MB), sharp at fit on DPR 1 and 2. From S3 they take 0.7 to 2.3 s (median 1.4 s; each answer signed anew, so never
+     from the HTTP cache): no faster than today's re-open. Kept on disk with the PDF (0.2 to 1 MB more a sheet), they
+     would decode in 25 to 50 ms: the sharp picture at fit about 0.2 s after the click instead of 1.86 s, pdf.js taking
+     over when its frame lands; on a first-ever open, fetched beside the PDF, about 1.4 s instead of 3.1 to 3.6 s. Not built.
+   Windows (UTC, 2026-12-06): one app source save at 08:47:50 (four files in one write, a dev-server reload of a few
+   seconds for the founder's open tab). No api or worker restart, no migration. Rows of the throwaway's new project and
+   workspace written at about 08:55.

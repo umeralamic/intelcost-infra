@@ -89,22 +89,42 @@ async (page) => {
   // back at once; and the context's request client (no route reaches it) refuses the same requests. A request to
   // `/__guard-probe/` is the live check: refused into `__guardProbes`, never into the refusals.
   const PROBE = "/__guard-probe/";
-  const GUARD_VERSION = 2;
+  // 3 (D-1469 part 3): a route can be removed by the handler its caller passed (each original maps to its wrapper).
+  const GUARD_VERSION = 3;
   const check = (context, method, url, body) => {
     const why = refusal(method, url, body, context.__allowShare);
     if (why) (url.includes(PROBE) ? context.__guardProbes : context.__protectedRefusals).push(`${method} ${url}: ${why}`);
     return why;
   };
-  const wrapHandler = (context, handler) => async (route, request) => {
-    const r = route.request();
-    if (check(context, r.method(), r.url(), r.postData())) return route.abort("blockedbyclient");
-    return handler(route, request);
+  // Each route's handler is wrapped so the guard sees the request first. The wrapper of each original handler is kept
+  // (one per handler and target), so `unroute(url, handler)` with the handler the caller passed removes the wrapper that
+  // was registered (D-1469 part 3; before, it matched nothing and the route stayed).
+  const wrapHandler = (context, target, handler) => {
+    if (typeof handler !== "function") return handler;
+    target.__guardWrappers = target.__guardWrappers ?? new WeakMap();
+    const known = target.__guardWrappers.get(handler);
+    if (known) return known;
+    const wrapped = async (route, request) => {
+      const r = route.request();
+      if (check(context, r.method(), r.url(), r.postData())) return route.abort("blockedbyclient");
+      return handler(route, request);
+    };
+    target.__guardWrappers.set(handler, wrapped);
+    return wrapped;
+  };
+  const wrapperOf = (target, handler) => (typeof handler === "function" ? target.__guardWrappers?.get(handler) ?? handler : handler);
+  // The target's own route functions, from its class (an earlier guard's wrappers are own properties): a guard run again
+  // in a browser an older version guarded wraps Playwright's functions, not the old wrappers.
+  const raw = (target) => {
+    const own = Object.getPrototypeOf(target);
+    return { route: own.route.bind(target), unroute: own.unroute.bind(target), unrouteAll: own.unrouteAll.bind(target) };
   };
   const wrapPage = (context, target) => {
     if (target.__guarded === GUARD_VERSION) return;
     target.__guarded = GUARD_VERSION;
-    const route = target.route.bind(target);
-    target.route = (url, handler, options) => route(url, wrapHandler(context, handler), options);
+    const { route, unroute } = raw(target);
+    target.route = (url, handler, options) => route(url, wrapHandler(context, target, handler), options);
+    target.unroute = (url, handler) => unroute(url, wrapperOf(target, handler));
   };
   const guard = async (context) => {
     if (context.__guardVersion === GUARD_VERSION) return;
@@ -118,21 +138,19 @@ async (page) => {
       return route.fallback();
     };
     context.__guardHandler = own;
-    const route = context.route.bind(context);
-    const unroute = context.unroute.bind(context);
-    const unrouteAll = context.unrouteAll.bind(context);
+    const { route, unroute, unrouteAll } = raw(context);
     const present = () => !Array.isArray(context._routes) || context._routes.some((r) => r.handler === own);
     const restore = async () => {
       if (present()) return;
       await route("**/api/**", own);
       context.__guardRestored = (context.__guardRestored ?? 0) + 1;
     };
-    // An older guard's route (version 1, before this) gives way to this one.
+    // An older guard's route (an earlier version) gives way to this one.
     if (Array.isArray(context._routes)) for (const r of [...context._routes]) if (String(r.url) === "**/api/**" && r.handler !== own) await unroute(r.url, r.handler);
     await route("**/api/**", own);
-    context.route = (url, handler, options) => route(url, wrapHandler(context, handler), options);
+    context.route = (url, handler, options) => route(url, wrapHandler(context, context, handler), options);
     context.unroute = async (url, handler) => {
-      await unroute(url, handler);
+      await unroute(url, wrapperOf(context, handler));
       await restore();
     };
     context.unrouteAll = async (options) => {
