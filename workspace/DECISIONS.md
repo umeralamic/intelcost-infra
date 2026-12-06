@@ -40930,3 +40930,34 @@ half? The api half stays pushed and harmless alone.
    founder's open tab). No api or worker restart, no migration. Throwaway rows (fx.sheettiles workspace and its project
    copy) at about 11:53 to 11:58, its tile jobs on worker-previews about 12:00 to 13:07, one row of its sheet at 14:14:16.
    A network outage to S3 and GitHub from about 11:57 to 12:25 was not ours.
+
+### D-1471 — F51 follow-up: the loading label leaves once kept tiles cover, the DPR 2 memory settled, one staging checklist (the founder, 2026-12-06)
+
+1. **The label.** "Loading sheet…" shows only while nothing sharp is on screen: no pdf.js frame, no fit image, and no
+   tiles covering the view (`SheetCanvas`, `tilesCover === 0`). The kept fit tiles drawing hide it at once.
+2. **Memory, settled.** The DPR 2 memory test (D-1470 item 6's setup) run 5 times on app 7f0cba7 and 5 times on the
+   current tree; every run reported with the medians. An after-run holding more is traced to its cause and fixed.
+3. **The staging note.** NOTE_FOR_ABDULLAH.md becomes one staging-promotion checklist: F50 and F51 approved for staging
+   (D-1465, D-1470); every migration since staging's head, in order; the zoom-tiles backfill on staging's worker-previews
+   at lowest priority after promotion (command, progress check, time per sheet, an estimate for staging's sheet count, the
+   S3 space it adds); until it finishes F50/F51 do nothing for existing sheets, new uploads get tiles on their own. The
+   bucket policy items, the reference-cache volume, Next.js pinned, backup retention at most 35 days and the Stripe cancel
+   test stay on it.
+4. **As built (2026-12-06).** App 253cb0b, pushed (5bdd7cb..253cb0b): `takeoff/components/SheetCanvas.tsx`, the label waits
+   on `tilesCover === 0`. Proof, production builds on the bench, on-disk Chrome (morning-report-2026-12-05/sheet-fast/
+   results.txt, F51 follow-up; screenshots in sheet-fast/label/):
+   - Label: frames with "Loading sheet…" over kept tiles that cover the view, C-300 opened after E101. On a re-open in a new
+     page load over a slow link (bucket requests held 2 s): 50 frames on 5bdd7cb, 0 on this build (the defect, screenshot
+     before-reopen-slow.png against after-reopen-slow.png). First-ever opens and fast re-opens: 0 in both (the fit image
+     lands first). The label still shows while nothing sharp is on screen, in every run.
+   - DPR 2 memory, 5 + 5 runs alternated: 1405, 1405, 1464, 1447, 1420 MB on 7f0cba7 (median 1420); 1396, 1406, 1477, 1439,
+     1403 MB on this build (median 1406). No after-run above the before range by more than 13 MB; no tile layer or tile
+     canvas left after the settle and 5 MB of blob storage in every run; the spread sits in the tab's malloc and blink_gc
+     in both builds. Nothing to fix: last session's 1482 MB run was this spread.
+   - Gates exit 0; full quantity table exit 0, no failure lines (qt-a319ca929599); dev-server check on the throwaway passed.
+   - Zoom tiles for the throwaway's 29 sheets: 13 to 21 s a sheet on a quiet box, median 30 s beside image builds, 1.6 MB
+     a sheet on average. The staging note uses 15 to 20 s and plans on 2.6 MB.
+   Windows (UTC, 2026-12-06): one app source save at 17:28:20 (a dev-server reload of a few seconds). Throwaway rows
+   (fx.sheetmem account, workspace, project copy) at 17:25 to 17:27, its tile jobs on worker-previews 17:27 to 17:50, its
+   three overlay rows at 17:59:01. The quantity table's lock on app and api saves from 18:43:50 to 19:07:12. No api or
+   worker restart, no migration.
