@@ -12,8 +12,13 @@
 // GET /guard-list answers the guard's protected list (the one file INTELCOST_GUARD_LIST names, read and
 // checked on every request by lib/protected.mjs's loader), for browser/mcp-guard.js: the MCP's sandbox
 // cannot read a file. Not counted against the 40 sessions. The server will not start without the list.
+//
+// POST /guard-ok records mcp-guard.js's live check (D-1467 part 4: the guard's route present in every context and a
+// probe naming a founder workspace refused) for the browser process it ran in: E:\Intelcost\.private\mcp-guard.stamp,
+// read by the browser hook (.claude/hooks/mcp-guard-gate.mjs), and a line in .private\mcp-guard.log, pass or fail.
 
 import { execFile } from "node:child_process";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 
 import { guardListDigest, loadGuardList } from "./lib/protected.mjs";
 import { createServer } from "node:http";
@@ -22,6 +27,11 @@ import { fileURLToPath } from "node:url";
 
 const email = process.argv[2] ?? "window-b@bench.intelcost.io";
 const infra = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// The guard check's stamp and log (D-1467 part 4), outside git beside the other private files.
+const privateDir = path.resolve(infra, "..", ".private");
+mkdirSync(privateDir, { recursive: true });
+const guardStamp = process.env.INTELCOST_MCP_GUARD_STAMP ?? path.join(privateDir, "mcp-guard.stamp");
+const guardLog = process.env.INTELCOST_MCP_GUARD_LOG ?? path.join(privateDir, "mcp-guard.log");
 let served = 0;
 const minutes = Math.min(600, Number(process.argv[3] ?? 15) || 15);
 
@@ -54,6 +64,31 @@ const server = createServer(async (req, res) => {
     } catch (error) {
       res.writeHead(500).end(String(error.message));
     }
+    return;
+  }
+  if (local && req.method === "POST" && req.url === "/guard-ok") {
+    // The guard's live check passed in the MCP browser (D-1467 part 4): recorded for that browser process, so the
+    // browser hook (.claude/hooks/mcp-guard-gate.mjs) lets its tool calls through; logged either way.
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    let ok = false;
+    let why = "";
+    let entry = {};
+    try {
+      entry = JSON.parse(body);
+      const digest = guardListDigest(loadGuardList());
+      const probes = Array.isArray(entry.probes) ? entry.probes : [];
+      if (entry.digest !== digest) why = "the guard ran with another list";
+      else if (!Number.isInteger(entry.browserPid)) why = "no browser process";
+      else if (!probes.length || !probes.every((p) => p.refusedProbe && p.routed)) why = "a context's probe was not refused";
+      else ok = true;
+    } catch (error) {
+      why = `unreadable check: ${error.message}`;
+    }
+    const at = new Date().toISOString();
+    appendFileSync(guardLog, `${at} guard-check ${ok ? "PASS" : "FAIL"} pid=${entry.browserPid ?? "-"} contexts=${entry.contexts ?? "-"} list=${entry.digest ?? "-"}${ok ? "" : ` (${why})`}\n`);
+    if (ok) writeFileSync(guardStamp, JSON.stringify({ at, browserPid: entry.browserPid, digest: entry.digest, contexts: entry.contexts }));
+    res.writeHead(ok ? 200 : 409, { "content-type": "text/plain" }).end(ok ? "recorded" : why);
     return;
   }
   if (!local || req.method !== "GET" || req.url !== "/session" || served >= 40) {

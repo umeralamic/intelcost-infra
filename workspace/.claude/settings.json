@@ -101,6 +101,18 @@
             "statusMessage": "Checking D-1266 (founder gate: a fresh quiet before an app/api save or a bench migration)"
           }
         ]
+      },
+      {
+        "matcher": "mcp__playwright__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/mcp-guard-gate.sh\"",
+            "timeout": 20,
+            "statusMessage": "Checking D-1467 (browser gate: the founder-project guard active in this browser)"
+          }
+        ]
       }
     ]
   }

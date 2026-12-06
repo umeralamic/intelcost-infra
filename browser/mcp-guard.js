@@ -11,6 +11,8 @@ async (page) => {
   // that INTELCOST_GUARD_LIST names, served on 127.0.0.1 by `node browser/bench-session-serve.mjs`
   // (start it first; it reads and checks the file on every request). No list, no guard: this throws,
   // and mcp-signin.js refuses to sign in without a guarded context. The rule is lib/protected.mjs's.
+  // Since D-1467 part 4 the guard does not live in the session's routes alone (clearing them removed it once, 2026-12-05):
+  // see the wrappers below, and the live check at the end, which the browser hook requires before any other browser call.
   const answer = await page.context().request.get("http://127.0.0.1:5199/guard-list").catch(() => null);
   if (!answer || !answer.ok()) throw new Error("No guard list: start `node browser/bench-session-serve.mjs` in intelcost-infra first, with INTELCOST_GUARD_LIST set (D-542).");
   const LIST = await answer.json();
@@ -82,21 +84,82 @@ async (page) => {
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
   };
+  // The guard holds whatever routes the session adds or clears (D-1467 part 4): every handler a context or a page
+  // installs later is wrapped so the guard's check runs first; `unrouteAll` and `unroute` put the guard's own route
+  // back at once; and the context's request client (no route reaches it) refuses the same requests. A request to
+  // `/__guard-probe/` is the live check: refused into `__guardProbes`, never into the refusals.
+  const PROBE = "/__guard-probe/";
+  const GUARD_VERSION = 2;
+  const check = (context, method, url, body) => {
+    const why = refusal(method, url, body, context.__allowShare);
+    if (why) (url.includes(PROBE) ? context.__guardProbes : context.__protectedRefusals).push(`${method} ${url}: ${why}`);
+    return why;
+  };
+  const wrapHandler = (context, handler) => async (route, request) => {
+    const r = route.request();
+    if (check(context, r.method(), r.url(), r.postData())) return route.abort("blockedbyclient");
+    return handler(route, request);
+  };
+  const wrapPage = (context, target) => {
+    if (target.__guarded === GUARD_VERSION) return;
+    target.__guarded = GUARD_VERSION;
+    const route = target.route.bind(target);
+    target.route = (url, handler, options) => route(url, wrapHandler(context, handler), options);
+  };
   const guard = async (context) => {
-    if (context.__protectedRefusals) return;
-    const refused = [];
-    context.__protectedRefusals = refused;
+    if (context.__guardVersion === GUARD_VERSION) return;
+    context.__protectedRefusals = context.__protectedRefusals ?? [];
+    context.__guardProbes = context.__guardProbes ?? [];
     context.__allowShare = context.__allowShare ?? new Set();
     context.__copies = context.__copies ?? new Map();
-    await context.route("**/api/**", async (route) => {
+    const own = async (route) => {
       const request = route.request();
-      const why = refusal(request.method(), request.url(), request.postData(), context.__allowShare);
-      if (why) {
-        refused.push(`${request.method()} ${request.url()}: ${why}`);
-        return route.abort("blockedbyclient");
-      }
+      if (check(context, request.method(), request.url(), request.postData())) return route.abort("blockedbyclient");
       return route.fallback();
-    });
+    };
+    context.__guardHandler = own;
+    const route = context.route.bind(context);
+    const unroute = context.unroute.bind(context);
+    const unrouteAll = context.unrouteAll.bind(context);
+    const present = () => !Array.isArray(context._routes) || context._routes.some((r) => r.handler === own);
+    const restore = async () => {
+      if (present()) return;
+      await route("**/api/**", own);
+      context.__guardRestored = (context.__guardRestored ?? 0) + 1;
+    };
+    // An older guard's route (version 1, before this) gives way to this one.
+    if (Array.isArray(context._routes)) for (const r of [...context._routes]) if (String(r.url) === "**/api/**" && r.handler !== own) await unroute(r.url, r.handler);
+    await route("**/api/**", own);
+    context.route = (url, handler, options) => route(url, wrapHandler(context, handler), options);
+    context.unroute = async (url, handler) => {
+      await unroute(url, handler);
+      await restore();
+    };
+    context.unrouteAll = async (options) => {
+      await unrouteAll(options);
+      await restore();
+    };
+    context.__guardPresent = present;
+    for (const p of context.pages()) wrapPage(context, p);
+    context.on("page", (p) => wrapPage(context, p));
+    const api = context.request;
+    if (api && !api.__guarded) {
+      api.__guarded = true;
+      for (const verb of ["fetch", "get", "post", "put", "patch", "delete", "head"]) {
+        const send = api[verb].bind(api);
+        api[verb] = (target, options = {}) => {
+          const url = typeof target === "string" ? target : target.url();
+          const method = verb === "fetch" ? (options.method ?? (typeof target === "string" ? "GET" : target.method())) : verb.toUpperCase();
+          const body = options.data === undefined ? undefined : typeof options.data === "string" ? options.data : JSON.stringify(options.data);
+          const why = check(context, method, url, body);
+          if (why) return Promise.reject(new Error(`Refused by the guard: ${why}`));
+          return send(target, options);
+        };
+      }
+    }
+    context.__guardVersion = GUARD_VERSION;
+    if (context.__guardResponses) return;
+    context.__guardResponses = true;
     context.on("response", (response) => {
       const request = response.request();
       if (request.method() !== "POST" || !response.ok() || !COPY_START.test(request.url())) return;
@@ -120,5 +183,37 @@ async (page) => {
     browser.__protected = true;
   }
   const contexts = browser ? browser.contexts() : [page.context()];
-  return { list: LIST.digest, protected: Object.keys(PROTECTED).length, contexts: contexts.map((c, i) => ({ context: i, guarded: Boolean(c.__protectedRefusals), refused: c.__protectedRefusals })) };
+  // The live check (D-1467 part 4): from a page of each context, a request naming one of the founder's workspaces must be
+  // refused by the guard. Sent to the session server (127.0.0.1:5199), so even an unguarded probe reaches nothing of the
+  // bench. Then the session server records the pass for this browser process: the browser hook
+  // (.claude/hooks/mcp-guard-gate.sh) refuses every other browser tool call until it has.
+  const founderWorkspace = Object.keys(FOUNDER_WORKSPACES)[0];
+  const probes = [];
+  for (const context of contexts) {
+    const before = context.__guardProbes.length;
+    const target = context.pages()[0] ?? (await context.newPage());
+    await target
+      .evaluate((url) => fetch(url, { mode: "no-cors" }).catch(() => null), `http://127.0.0.1:5199/api/workspace/${founderWorkspace}${PROBE}${Date.now()}`)
+      .catch(() => null);
+    const refusedProbe = context.__guardProbes.length > before;
+    const routed = context.__guardPresent ? context.__guardPresent() : false;
+    probes.push({ refusedProbe, routed });
+    if (!refusedProbe || !routed) throw new Error(`The guard is not active in context ${probes.length - 1} (probe refused: ${refusedProbe}, route present: ${routed}): no browser session (D-1467).`);
+  }
+  let browserPid = null;
+  if (browser) {
+    const session = await browser.newBrowserCDPSession();
+    const info = await session.send("SystemInfo.getProcessInfo");
+    await session.detach();
+    browserPid = info.processInfo.find((p) => p.type === "browser")?.id ?? null;
+  }
+  const stamp = await page.context().request.post("http://127.0.0.1:5199/guard-ok", { data: { digest: LIST.digest, browserPid, contexts: contexts.length, probes } });
+  if (!stamp.ok()) throw new Error(`The session server did not record the guard check: ${stamp.status()} ${(await stamp.text()).slice(0, 200)}`);
+  return {
+    list: LIST.digest,
+    protected: Object.keys(PROTECTED).length,
+    browserPid,
+    stamped: true,
+    contexts: contexts.map((c, i) => ({ context: i, guarded: c.__guardVersion === GUARD_VERSION, probe: probes[i], restored: c.__guardRestored ?? 0, refused: c.__protectedRefusals })),
+  };
 }

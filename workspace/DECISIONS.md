@@ -40724,3 +40724,52 @@ half? The api half stays pushed and harmless alone.
    proxy at light load, before: 15 of 15. Rows in `morning-report-2026-12-05/blank-sheet/opens.txt`.
    **Left open:** a fetch that stalls without ever failing has no timeout, so it is not retried (the fit image shows
    meanwhile); the other readers of a sheet's PDF have no retry.
+
+### D-1467 — D-1466 follow-up: sheet open time measured on the production build, a stall limit on sheet downloads, links renewed before they expire, one retry helper for every reader, and a browser gate that needs the founder-project guard (the founder, 2026-12-05)
+
+1. **Sheet open time, production build (measured, not built).** `npm run build` served on the bench, direct to S3, 1920x1080,
+   DPR 1, cold, 20 opens in a jumping order; the clock starts at pointer-down on the Sheets panel row. The link is already in
+   hand (0 s: the project's asset answer carries it). PDF download done: median 2.1 s (0.6 to 2.4 MB, first byte about 0.3 s,
+   0.5 to 0.8 MB/s from the bench bucket). First draw (fit image): median 0.21 s. Sharp draw (pdf.js): median 3.8 s, 13 of 20
+   over 3 s, longest 7.3 s; of that, pdf.js's own draw is median 1.2 s (0.5 to 2.8 s). The slow step is the download. 6 of 20
+   opens fetched again bytes the pre-draw had already fetched, and some opens fetched the same PDF twice at once. The 13 to
+   30 s in the D-1466 opens.txt was a full page load on the dev app (project load 8.0 to 8.9 s on the production build).
+   Proposed, not built (the founder's call): keep a sheet's bytes once fetched and share a download in flight (about half a
+   day), then fetch the other sheets' bytes in the background (about half a day): median sharp draw about 1.3 s; tiles for
+   dense screens later (about a day); pdf.js off the main thread last (2 to 3 days). Rows in
+   `morning-report-2026-12-05/sheet-open/opens-prod.txt`.
+2. **A stalled download is cancelled (built).** `core/api/client.ts` `fetchBytes` reads the body in chunks: no bytes for
+   15 s, or the whole download over 30 s plus 1 s for each 50 KB the content length declares, cancels it with a
+   `StalledError` (a `NetworkError`), which goes through the same three tries with a fresh link, then "Couldn't load this
+   sheet" with Retry (D-1466).
+3. **Links renewed before they expire, and one helper for every reader (built).** New `takeoff/pdf/sheetLinks.ts`: a signed
+   link's life is read from its own `X-Amz-Date` and `X-Amz-Expires`; at three quarters of it (45 minutes of the hour) it is
+   due. The project's asset answer and each zoom-tile level are asked again when their links fall due (`staleTime` and
+   `refetchInterval` from the links, and on focus), and `freshLink(url)` renews a due link through the per-sheet
+   `.../sheet/{sheet}/asset` answer just before it is used. `readSheetFile(url, read)` is the one retry: a fresh link if due,
+   then up to three tries, each retry with a renewed link (1 s, 3 s). Its readers: the canvas's PDF open (`openSheetPdf`,
+   which overlays, snapping, text search and print share through the document cache), Auto Count's symbol index fallback,
+   the fit image's bytes and the overlay difference's thumbnails (`freshLink`). The canvas's own retry loop
+   (`refreshSource`) is folded into it.
+4. **The founder-project guard no longer lives in the browser's routes alone (built).** `browser/mcp-guard.js` (version 2)
+   wraps every route a context or page adds, so its check runs first; `unroute`/`unrouteAll` put its own route back at once;
+   the context's request client refuses the same calls. It ends with a live check per context (a request naming a founder
+   workspace must be refused and the route present) and records the pass for the browser process with the session server
+   (`POST /guard-ok`: `.private/mcp-guard.stamp`, a line in `.private/mcp-guard.log`, pass or fail). A new PreToolUse hook,
+   `.claude/hooks/mcp-guard-gate.sh` (`mcp-guard-gate.mjs`, matcher `mcp__playwright__.*`), refuses every browser call except
+   `mcp-guard.js` itself and `browser_close` unless the stamp names a running browser and the current guard list; every
+   decision is logged in `.private/mcp-guard-gate.log`. A new browser therefore has no session until the guard has checked
+   itself in it.
+5. **Proof (bench, MCP, rule 8).** Throwaway fx.sheetopen.20261206002552 (workspace e8b9a8f2, project 814fe4ba).
+   Stall once (the response held open on C-200): cancelled at 16.1 s, the second try with a link signed 40 s later drew the
+   sheet at 21.1 s, no message. Stall always (S101): tries at 0.2, 16.2 and 34.3 s, the message at 49.3 s, Retry drew it
+   3.4 s later. Expiry: the bench api ran with 180 s links (`PRESIGNED_DOWNLOAD_SECONDS`), a held link answered 403 after
+   200 s; the page held hidden 200 s, then a sheet open, an overlay, snapping, find on all pages and print (5 pages, print
+   stubbed): 67 bucket reads after the expiry, 66 answered 200, one overlay thumbnail 403 (fixed after: the thumbnails now
+   take `freshLink`), 0 retries needed, 0 messages, 0 blank sheets. Guard: a browser call before the check refused ("no guard
+   check recorded"); after the check allowed; `unrouteAll()` restored the route once and the founder-workspace probe and a
+   request-client call were still refused; the hook fed a stamp of a dead browser and one of another list refused both
+   (exit 2). Rows in `morning-report-2026-12-05/sheet-open/expired-links.txt`.
+6. **Windows (UTC, 2026-12-06).** 00:58:35 to 00:59:01 (pdfjs.ts saved before its import: a sheet open would throw);
+   01:02:10 to 01:02:35 (fit-images.ts likewise: fit images fell back to the plain image); the bench api restarted with
+   180 s links 01:14:28 to 01:15:07 and back to 3600 s 01:37:40 to 01:38:18; links lasted 180 s from 01:15:07 to 01:37:40.
