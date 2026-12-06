@@ -40961,3 +40961,14 @@ half? The api half stays pushed and harmless alone.
    (fx.sheetmem account, workspace, project copy) at 17:25 to 17:27, its tile jobs on worker-previews 17:27 to 17:50, its
    three overlay rows at 17:59:01. The quantity table's lock on app and api saves from 18:43:50 to 19:07:12. No api or
    worker restart, no migration.
+5. **Staging note fixes (the founder, 2026-12-06; docs only).** NOTE_FOR_ABDULLAH.md:
+   - Bucket writes match the code: the api box gets PutObject on `wagecalc/` and `wagecalc/current.json` (the BLS refresh
+     writes new releases; the pointer moves only by the operator's `python -m app.wagecalc.tables point`, in the api
+     container); the worker's `wagecalc/` write is removed (nothing on the worker writes it); the worker keeps
+     `equipment/` (weekly fuel). Every other write item was rechecked against the code and matches: materials (Publish,
+     addition, correction), Roll back (materials, equipment, weather pointers), fuel on the worker, operator publishes
+     in the api container. `docs/deployment/data_bucket_access.md` already said the same and is unchanged.
+   - The migration section opens with an RDS snapshot of staging (`d1458b7e2c90` drops `refdata`, `eqlib`, `matlib`)
+     and a pointer check before migrating: `publish.live` for weather, wagecalc, equipment, materials and platform in
+     the api container (equipment in the worker's), then `/health` showing `data_bucket: ok`. Run read-only on the bench
+     api: all five print their release.
