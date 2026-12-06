@@ -40773,3 +40773,65 @@ half? The api half stays pushed and harmless alone.
 6. **Windows (UTC, 2026-12-06).** 00:58:35 to 00:59:01 (pdfjs.ts saved before its import: a sheet open would throw);
    01:02:10 to 01:02:35 (fit-images.ts likewise: fit images fell back to the plain image); the bench api restarted with
    180 s links 01:14:28 to 01:15:07 and back to 3600 s 01:37:40 to 01:38:18; links lasted 180 s from 01:15:07 to 01:37:40.
+
+### D-1468 — Faster sheet opens: sheet files kept on the browser's disk, one download per file, nearby sheets fetched in the background (the founder, 2026-12-06; D-1467 1's proposal, with the founder's limits)
+
+1. **Kept on disk, never in page memory.** A sheet's PDF, once downloaded, is kept in the browser's IndexedDB
+   (`core/files/keptFiles.ts`: a `meta` store and a `bytes` store of Blobs, which the browser keeps on disk). At most
+   500 MB for the browser; past it the least recently opened go first. A file is kept under its stored key (the link
+   without its signature) **plus the sheet's `tile_version`**: the api writes a re-prepared page's PDF over the same key
+   (`pages/{file}/{page}`) and bumps `tile_version`, so a replaced sheet is always a new key and the old bytes are never
+   shown. Kept only for a signed-in member (the user on each record; another user's records are never read); a guest
+   keeps nothing.
+2. **Cleared.** At every session end (`clearTokens`: sign-out, a refused session, a failed refresh) the database is
+   deleted. Once per load, when the session's workspaces arrive, files of a workspace the user no longer belongs to (a
+   removed member) are deleted, and for each project still held the project is asked for: gone (404 or 403, a deleted
+   or trashed project) and its files are deleted. Per-project membership does not exist in the api, so a member's access
+   is the workspace's.
+3. **One download per file.** Every reader of a sheet's PDF (`openSheetPdf`, Auto Count's index) reads through
+   `features/takeoff/pdf/sheetFiles.ts`: kept on disk, the disk; already being downloaded, that download shared; else one
+   download (the D-1467 retry, fresh links and renewal) then kept. Each reader gets its own copy of the bytes (pdf.js
+   takes the buffer it is given).
+4. **Nearby sheets in the background** (`features/takeoff/pdf/sheetPrefetch.ts`). The next three after the open sheet in
+   the Sheets panel order and the one before (asked in the order next, previous, second next, third next), one at a time,
+   at low fetch priority, into the kept files only (nothing opened, nothing drawn). Held while the canvas opens a sheet
+   someone clicked (the pre-draw queue's foreground), while the neighbour pre-draw runs, while they zoom or pan (a wheel,
+   a scroll or a drag, until 800 ms of quiet), and while the tab is hidden; a download running when a hold starts is
+   cancelled and asked again after, unless a reader someone is waiting on has joined it.
+5. **No storage, no change.** No IndexedDB, a blocked open, a full disk or a refused write: the reads answer "not kept"
+   and the open downloads as before, with no message.
+6. **Proof (as asked):** production build, bench, direct to S3: 20 opens before and after (click to sharp, median and
+   slowest, first-ever and re-opens apart); Chrome total memory with three overlays after 20 opens, before and after, at
+   DPR 1 and 2 (no more than 20 MB higher); a sheet re-prepared on the server shows its new file on the next open;
+   sign-out empties the store; a removed member's kept files for that workspace's projects go on their next load; the
+   overlay preview image forced to fail once recovers (D-1467's fix, not forced then).
+7. **As built (2026-12-06).** As above, with three additions found while proving it:
+   - **A click never waits on a background download.** A low-priority download is held back by Chrome for 20 to 30 s
+     while other requests run, so a click that joined one waited with it (first-ever opens in panel order went from a
+     1.80 s median to 2.47 s). Now a reader someone is waiting on takes over: the background download is cancelled and
+     the file downloaded again at full priority (`sheetFiles`, counted as `overtaken`). A download taken over this way is
+     counted as cancelled, not failed, and asked again if it is still missing.
+   - **The overlay's picture asks again when it does not come** (`OverlayLayer.tsx`, the As drawn blend). A refused link
+     or a fetch past its 12 s limit on a stalled connection left that overlay missing until something else changed (2 of
+     10 loads on the bench; the code is the same before this change). Now three more tries, at 3, 8 and 20 s, each a
+     fresh fetch with a fresh link. Highlight changes takes its thumbnails inline, with no request to fail.
+   - **Private windows keep in RAM.** Chrome keeps a private window's IndexedDB in memory, and gives every site the same
+     10 GB quota in both kinds of profile (measured), so the page cannot tell. There the kept files cost memory, up to the
+     500 MB cap; in a normal profile they cost none.
+   Results (production build, bench, direct to S3; rows in `morning-report-2026-12-05/sheet-fast/results.txt`). Memory
+   was measured in a separate Chrome with an on-disk profile, because the MCP's own browser runs an in-memory profile
+   (there the same run was 134 MB higher at DPR 2, all of it the kept files held in RAM). Before (cb621fc) and after:
+   - Opens, click to sharp: first-ever in a jumping order 4.00 s median, 13.6 s slowest to 3.12 s and 5.1 s; re-opens
+     4.40 s and 26.1 s (every re-open downloaded again) to 1.77 s and 4.0 s (0 downloads, 37 reads from disk); first-ever
+     in panel order 1.80 s and 16.4 s to 1.38 s and 29.7 s (the slowest a 28 s bench S3 download, like before's 16 s one).
+   - Chrome total with three overlays after 20 opens: DPR 1 1329 to 1288 MB, DPR 2 1448 to 1401 MB (both lower; IndexedDB
+     0 MB in RAM, 23 files, 27 MB on disk).
+   - Re-prepare (the throwaway's version bumped, same key): downloaded again; pointed at another page's PDF: that drawing
+     drawn. Sign-out: the database gone, 0 files. A member removed: their 4 kept files gone 0.3 s into their next load.
+     The overlay's picture refused once: before, never asked again and the overlay stayed incomplete; after, asked again
+     at 8.6 s and complete.
+   Windows (UTC, 2026-12-06): app source saves at 05:48:41 (new modules, imported by nothing yet), 05:49:10, 05:49:31,
+   05:52:23, 05:52:50, 05:53:35, 05:54:55, 06:17:22, 06:41:26 and 07:35:32, each a dev-server reload of a few seconds
+   for the founder's open tab; every module was saved before anything imported it, so no gap left an import unresolved.
+   No api or worker restart, no migration. Rows of the throwaway project changed in the database at 07:11:54, 07:12:30
+   and about 07:13 (restored).
