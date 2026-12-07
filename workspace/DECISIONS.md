@@ -40972,3 +40972,84 @@ half? The api half stays pushed and harmless alone.
      and a pointer check before migrating: `publish.live` for weather, wagecalc, equipment, materials and platform in
      the api container (equipment in the worker's), then `/health` showing `data_bucket: ok`. Run read-only on the bench
      api: all five print their release.
+
+### D-1472 — F50b: what holds memory after a pan settles; the overlay's sharp view held once in the tab, tiles and blend copies with no GPU-cache leftovers (the founder, 2026-12-06)
+
+1. **The ask.** At DPR 2 with three overlays, a minute after a pan Chrome held about +140 MB over the build before F50
+   (D-1465). Find what holds it by measurement, let it go once pdf.js covers the view, keep the next gesture smooth, and
+   prove it on production builds (before-F50 8f0ca1d, current 253cb0b, after F50b; DPR 1 and 2; 5 runs each, alternated).
+   Nothing to staging; a migration or an api change stops and asks.
+2. **Measured (2026-12-06, on-disk Chrome, production builds, the fx.tilemem throwaway's V-100 with C-200, C-100 and C-300
+   As drawn; per-allocator dumps in morning-report-2026-12-05/f50b/out).** A minute after the pan at DPR 2 the current
+   build held 57 to 108 MB over before-F50 (four runs). The base tile canvases are already gone by then (none in the DOM);
+   what holds it:
+   - **The overlays' sharp view (F50, D-1453 spec 5):** one CPU canvas on screen, 1867 x 2000 px. Emptying it in the page
+     freed 43 MB of the tab's malloc at once, 36 MB in total after 30 s: a CPU canvas on screen is held about three times
+     over in the tab, plus the compositor's own copy on the GPU.
+   - **Skia's texture cache in the GPU process:** 0 to 53 MB depending on the run, from images drawn into GPU canvases (the
+     blend's three paper-cleared fit images, 10.4 MB each, the last view and the last tiles); the transfer cache under it
+     empties by itself within 30 s.
+   - The tile canvases (D-1465's guess): at most two 4 MB textures left, none in two of four runs.
+3. **The founder's call (2026-12-06): pixels win.** Showing the sharp view through the GPU (written into a GPU
+   `OffscreenCanvas`, handed to a `bitmaprenderer`: one GPU copy, nothing in the tab) was built and measured: Chrome draws
+   a GPU-backed canvas slightly differently from a CPU one, so settled overlay pixels at 100 % differed from 253cb0b on
+   about 1.5 % of overlay pixels by up to 20/255 (every GPU route alike: a GPU 2D canvas, a `bitmaprenderer` fed from the
+   GPU or the CPU; fit identical). Pixel identity and the +20 MB target cannot both hold while overlays stay sharp at
+   rest. The founder chose: the sharp view stays a CPU canvas; fix the intermittent GPU-cache leftovers and prove it with
+   medians; remove the duplicate copy of the view in the tab only if no pixel changes, and measure it; report the final
+   figure a minute after a pan at DPR 2 against before-F50 plainly, even above +20 MB.
+4. **Targets.** A minute after a pan at DPR 2: within +20 MB of before-F50. Gesture frames from fit (p95, frames over
+   50 ms, including the first gesture after a minute's rest), sharpness mid-gesture, the zoom menu's fit to 100 % and a
+   sheet open's sharp fit picture (F51): no worse than 253cb0b. Settled sheet and overlays pixel-identical to 253cb0b at
+   fit, 100 % and 244 %.
+5. **As built (app, two files).**
+   - `ZoomTileLayer.tsx`: a tile from the network is handed whole to its canvas through a `bitmaprenderer`
+     (`transferFromImageBitmap`): no copy, and no upload of its own left in the GPU process's caches, which a GPU canvas's
+     `drawImage` made and which outlived the tile by a minute and more. Kept fit tiles (F51) keep their CPU 2D path.
+   - `OverlayLayer.tsx`, the blend's paper-cleared copies: made on the GPU (`putImageData` into a GPU `OffscreenCanvas`,
+     `transferToImageBitmap`), so drawing them into the GPU blend canvas uploads nothing into Skia's texture cache (the
+     intermittent leftover, 0 to 55 MB). The blend's pixels are unchanged (a GPU source into the same GPU canvas).
+   - `OverlayLayer.tsx`, the sharp view (`DrawnTiles`): two CPU canvases taking turns. The new view is drawn into the empty
+     one and the shown one is emptied in the same frame. A CPU canvas redrawn in place was held twice in the tab (about
+     15 MB more at DPR 2, measured); emptied first and drawn a frame later, once, but with a blank frame. Still a CPU
+     canvas (item 3): pixels identical.
+6. **Proof (2026-12-06 22:44 to 2026-12-07 06:11 UTC; production builds served static, on-disk Chrome 1440 x 900, three
+   overlays, the fx.tilemem throwaway; 5 runs per build and DPR, alternated; per-run figures in
+   morning-report-2026-12-05/f50b/summary-P.txt and rows.txt).** Chrome total, private footprint, medians in MB:
+
+   | DPR 2 | fit | zoomed in | panned | +60 s after pan | back at fit | +60 s at fit |
+   |---|---|---|---|---|---|---|
+   | before-F50 | 875 | 1101 | 904 | **904** | 971 | 916 |
+   | 253cb0b | 891 | 1212 | 1114 | **958** | 1119 | 993 |
+   | F50b | 842 | 1121 | 1115 | **946** | 1100 | 922 |
+
+   | DPR 1 | fit | zoomed in | panned | +60 s after pan | back at fit | +60 s at fit |
+   |---|---|---|---|---|---|---|
+   | before-F50 | 760 | 884 | 775 | 770 | 803 | 802 |
+   | 253cb0b | 776 | 963 | 968 | 810 | 974 | 800 |
+   | F50b | 723 | 859 | 925 | 786 | 932 | 783 |
+
+   - **A minute after a pan at DPR 2: F50b +42 MB over before-F50** (253cb0b +54 in this series; D-1465's +140 was a
+     single earlier reading). The +20 MB target is not met. Split: tab 330 / 372 / 330 (F50b's tab is back to
+     before-F50's), GPU 430 / 440 / 467. What is left is the sharp view itself (one CPU copy, about 15 MB, and the
+     compositor's copy of it) and the three blend copies, now on the GPU (about 31 MB) instead of in the tab. Letting the
+     blend copies go after the view settles and remaking them on the next gesture's first input would take the figure
+     to about +10; not built (a further change to the settle path; logged for the founder).
+   - The intermittent GPU-cache leftover: in 1 of 5 253cb0b runs (1007 MB, GPU 488), in none of F50b's.
+   - Gesture frames from fit (frames only, no capture): DPR 2 p95 medians 33.3 ms in both, frames over 50 ms 0 to 1 a
+     gesture in both. DPR 1, two series alternated (the proof, then 253cb0b / F50b without the two canvases / F50b):
+     frames over 50 ms summed over five gestures and five runs: 47 and 60 for 253cb0b, 57 and 57 for F50b (253cb0b
+     itself moved by 13 between the series). The second gesture from fit is the one that repeats: +3 frames over 50 ms in
+     both series, pooled p95 66.6 ms against 50; F50b without the two canvases does not show it, so it is the swap's
+     fresh canvas. The first gesture after a minute's rest: same as 253cb0b at both DPRs.
+   - Sharpness mid-gesture over settled: identical (DPR 2 0.688 cold, 0.558 warm; DPR 1 0.569, 0.558 in both).
+   - Zoom menu fit to 100 %, sharp picture: DPR 2 105 / 102 ms cold, 97 / 113 warm; DPR 1 94 / 102, 103 / 106
+     (253cb0b / F50b medians; ranges overlap: 253cb0b 80 to 164, F50b 87 to 182).
+   - F51 re-open after a new page load (V-100 from C-001, 15 opens a build and DPR): sharp fit picture median DPR 2 709 /
+     671 ms, DPR 1 709 / 728 ms. In both builds pdf.js drew this sheet (PDF from the kept files) before the kept tiles
+     covered it. (The proof's first open step waited on the kept layer alone and timed out; re-measured as F51 did.)
+   - Settled pixels: every 253cb0b and F50b run identical to 253cb0b's first run at fit, 100 % and 244 %, DPR 1 and 2
+     (0 pixels differ in all 54 comparisons).
+7. **Windows (UTC).** App source saves 2026-12-07 06:12:11 and 06:12:24 (the dev server reloads), the founder quiet before
+   each. No api change, no migration, nothing to staging. Throwaway fx.tilemem.20261206195645 (registered 2026-12-06
+   19:56:45; project copy about 19:57 through the api container, its tile jobs about 19:57 to 20:20 on worker-previews).
