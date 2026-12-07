@@ -1,23 +1,22 @@
-// Hands a Playwright MCP session a signed-in bench session without a password (D-651).
+// The Playwright MCP session's local helper server (D-651, D-1467, D-1473).
 //
-//   node browser/bench-session-serve.mjs [window-b@bench.intelcost.io] [minutes]      (run in the background)
+//   node browser/bench-session-serve.mjs [minutes]      (run in the background)
 //
-// Listens on 127.0.0.1:5199. Each GET /session mints a fresh session for the account in the api's
-// process (`drives/bench-session.py`, which refuses anything but the bench's test members) and answers
-// it as JSON. `browser/mcp-signin.js` and `browser/mcp-perf-rows.js` fetch it from the MCP's own process
-// and put it in the page's storage, so no token or password passes through a command line, a file or
-// a session's transcript. Serves at most 40 sessions, only to 127.0.0.1, and stops after 15 minutes, or after
-// the minutes given (at most 600).
+// Listens on 127.0.0.1:5199, only to 127.0.0.1, and stops after 15 minutes, or after the minutes given (at most 600).
+//
+// GET /session no longer hands out a session (D-1473): it minted window-b's, and the test browser signs in only as an
+// fx.* throwaway (browser/mcp-throwaway-signin.js). A request for one is refused (403) and logged as a REFUSED-SIGNIN
+// line in E:\Intelcost\.private\mcp-guard-gate.log. POST /signin-refused writes the same line for a sign-in the guard
+// (mcp-guard.js) refused in the browser.
 //
 // GET /guard-list answers the guard's protected list (the one file INTELCOST_GUARD_LIST names, read and
 // checked on every request by lib/protected.mjs's loader), for browser/mcp-guard.js: the MCP's sandbox
-// cannot read a file. Not counted against the 40 sessions. The server will not start without the list.
+// cannot read a file. The server will not start without the list.
 //
 // POST /guard-ok records mcp-guard.js's live check (D-1467 part 4: the guard's route present in every context and a
 // probe naming a founder workspace refused) for the browser process it ran in: E:\Intelcost\.private\mcp-guard.stamp,
 // read by the browser hook (.claude/hooks/mcp-guard-gate.mjs), and a line in .private\mcp-guard.log, pass or fail.
 
-import { execFile } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 
 import { guardListDigest, loadGuardList } from "./lib/protected.mjs";
@@ -25,35 +24,22 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const email = process.argv[2] ?? "window-b@bench.intelcost.io";
 const infra = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // The guard check's stamp and log (D-1467 part 4), outside git beside the other private files.
 const privateDir = path.resolve(infra, "..", ".private");
 mkdirSync(privateDir, { recursive: true });
 const guardStamp = process.env.INTELCOST_MCP_GUARD_STAMP ?? path.join(privateDir, "mcp-guard.stamp");
 const guardLog = process.env.INTELCOST_MCP_GUARD_LOG ?? path.join(privateDir, "mcp-guard.log");
-let served = 0;
-const minutes = Math.min(600, Number(process.argv[3] ?? 15) || 15);
-
-const mint = () =>
-  new Promise((resolve, reject) => {
-    execFile(
-      "docker",
-      ["compose", "exec", "-T", "api", "sh", "-lc", `cd /srv && PYTHONPATH=/srv python drives/bench-session.py ${email}`],
-      { cwd: infra, env: { ...process.env, MSYS_NO_PATHCONV: "1" } },
-      (error, stdout, stderr) => {
-        if (error) return reject(new Error(String(stderr || error.message).slice(0, 300)));
-        const line = String(stdout).trim().split("\n").pop();
-        try {
-          const parsed = JSON.parse(line);
-          if (!parsed.accessToken || !parsed.refreshToken) throw new Error("no tokens");
-          resolve(line);
-        } catch {
-          reject(new Error("bench-session answered no session"));
-        }
-      },
-    );
-  });
+// The browser hook's log (.claude/hooks/mcp-guard-gate.mjs), where every sign-in refusal is a line (D-1473).
+const gateLog = process.env.INTELCOST_MCP_GUARD_GATE_LOG ?? path.join(privateDir, "mcp-guard-gate.log");
+const minutes = Math.min(600, Number(process.argv[2] ?? 15) || 15);
+const signinRefused = (cause) => {
+  try {
+    appendFileSync(gateLog, `${new Date().toISOString()} REFUSED-SIGNIN browser (${String(cause).replace(/\s+/g, " ").slice(0, 300)})\n`);
+  } catch {
+    // A log that cannot be written does not decide the refusal.
+  }
+};
 
 const server = createServer(async (req, res) => {
   const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "");
@@ -91,18 +77,21 @@ const server = createServer(async (req, res) => {
     res.writeHead(ok ? 200 : 409, { "content-type": "text/plain" }).end(ok ? "recorded" : why);
     return;
   }
-  if (!local || req.method !== "GET" || req.url !== "/session" || served >= 40) {
-    res.writeHead(403).end();
+  if (local && req.method === "POST" && req.url === "/signin-refused") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    let line = "";
+    try {
+      line = String(JSON.parse(body).line ?? "");
+    } catch {
+      line = "unreadable";
+    }
+    signinRefused(`guard: ${line}`);
+    res.writeHead(204).end();
     return;
   }
-  served += 1;
-  try {
-    const session = await mint();
-    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(session);
-    console.log(`served session ${served} for ${email}`);
-  } catch (error) {
-    res.writeHead(500).end(String(error.message));
-  }
+  if (local && req.url?.split("?")[0] === "/session") signinRefused("GET 127.0.0.1:5199/session: the session server hands out no session (window-b's, D-651)");
+  res.writeHead(403, { "content-type": "text/plain" }).end(req.url?.split("?")[0] === "/session" ? "Refused by D-1473: the test browser signs in only as an fx.* throwaway (browser/mcp-throwaway-signin.js)." : "");
 });
-server.listen(5199, "127.0.0.1", () => console.log(`bench-session-serve: ${email} on 127.0.0.1:5199, ${minutes} minutes`));
+server.listen(5199, "127.0.0.1", () => console.log(`bench-session-serve: 127.0.0.1:5199, ${minutes} minutes`));
 setTimeout(() => process.exit(0), minutes * 60 * 1000);

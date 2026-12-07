@@ -2,8 +2,8 @@ async (loader) => {
   // Timing at size (row virtualisation, D-646, D-647), run in a Playwright MCP session after mcp-guard.js, with
   // browser_run_code_unsafe's `filename`. It loads `page.context().__perfRun(page, opts)`; call that with
   //   { app: "http://localhost:5175", project: "<BENCH DUP uuid>", sheet: "<sheet uuid>", steps: ["open", ...] }
-  // It refuses a project the api does not name "BENCH DUP … — delete me". Signs in as window-b on `app` if
-  // that origin holds no session, landing on Account settings, never Home.
+  // It refuses a project the api does not name "BENCH DUP … — delete me". Needs a session already held on
+  // `app` (an fx.* throwaway's, from browser/mcp-throwaway-signin.js, D-1473); lands on Account settings, never Home.
   //
   // Every timed step ends when the end state shows and the page is quiet: from then on 15 frames in a row each
   // within 25 ms. The time reported runs to the first of those 15 frames, the end of the work. Scroll and the
@@ -28,13 +28,8 @@ async (loader) => {
   // The login page shows its form for a moment before a held session moves it on.
   await page.waitForTimeout(1500);
   if (new URL(page.url()).pathname !== "/settings/account") {
-    // No password (D-651): a session from `node browser/bench-session-serve.mjs`, as mcp-signin.js does.
-    const answer = await page.context().request.get("http://127.0.0.1:5199/session").catch(() => null);
-    if (!answer || !answer.ok()) throw new Error("No session: start `node browser/bench-session-serve.mjs` in intelcost-infra first (D-651).");
-    const session = await answer.text();
-    await page.evaluate((value) => localStorage.setItem("intelcost.session", value), session);
-    await page.goto(`${opts.app}/settings/account`);
-    await page.waitForURL((u) => u.pathname === "/settings/account", { timeout: 30000 });
+    // The test browser signs in only as an fx.* throwaway (D-1473): window-b's session is no longer handed out.
+    throw new Error(`No session on ${opts.app}: sign in first with browser/mcp-throwaway-signin.js (D-1473).`);
   }
   const name = await page.evaluate(
     async ({ api, ws, uuid }) => {

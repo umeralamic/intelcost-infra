@@ -41053,3 +41053,35 @@ half? The api half stays pushed and harmless alone.
 7. **Windows (UTC).** App source saves 2026-12-07 06:12:11 and 06:12:24 (the dev server reloads), the founder quiet before
    each. No api change, no migration, nothing to staging. Throwaway fx.tilemem.20261206195645 (registered 2026-12-06
    19:56:45; project copy about 19:57 through the api container, its tile jobs about 19:57 to 20:20 on worker-previews).
+
+### D-1473 — The test browser signs in only as a throwaway (fx.*); any other sign-in is refused before it runs and logged (the founder, 2026-12-07)
+
+1. **Why.** On 2026-12-07 08:58 UTC I signed the MCP browser in with `mcp-signin.js` (window-b). Its default workspace is
+   founder workspace W02, so the app read W02 four times and I read once: five guard refusals, none reached the api. The
+   founder asked for a gate that lets the test browser sign in only with throwaway accounts.
+2. **The rule.** A throwaway is `fx.<name>.<stamp>@bench.intelcost.io` (D-1235). Every other account (window-b, the
+   seeded and founder accounts, any other email) is refused, in two layers:
+   - **Before the call runs (the browser hook, `.claude/hooks/mcp-guard-gate.mjs`).** Refused: a
+     `browser_run_code_unsafe` whose `filename` is a sign-in script other than `mcp-throwaway-signin.js` (so
+     `mcp-signin.js`); any browser call whose code, file, text, form values or URL holds an email that is not fx.*, or
+     names the session server's `/session` (it mints window-b sessions, D-651). A `${...}` in a script is read as a
+     placeholder, so `fx.x.${stamp}@bench.intelcost.io` passes. Checked before the guard stamp, so the guard itself does
+     not let one through.
+   - **In the browser (`mcp-guard.js`, guard version 5).** Refused: a POST to `/api/auth/login` or `/api/auth/register`
+     whose email is not fx.*, and any request to `127.0.0.1:5199/session`. These go to `context.__signinRefusals`, not to
+     the founder-project refusals, and each is sent to the session server, which writes it to the log. Version 5 also
+     wraps the context's request client again from Playwright's own functions (version 4 kept an older guard's wrapper
+     there, so in a long-lived browser the request client still ran the old check).
+   - **The session server (`bench-session-serve.mjs`) hands out no session.** `GET /session` (window-b's, D-651) answers
+     403 and logs a refusal; `POST /signin-refused` writes the browser layer's lines. `mcp-signin.js` is retired (it
+     throws), and `mcp-perf-rows.js` needs a throwaway's session already held instead of fetching window-b's.
+3. **Logged.** Every refusal is a `REFUSED-SIGNIN` line in `E:\Intelcost\.private\mcp-guard-gate.log` with the time, the
+   tool and the cause (the email masked to its first letters and domain).
+4. **Proof (2026-12-07, MCP browser 27928, guard version 5).** Deliberate attempts, each refused and logged:
+   - 18:59:39 UTC, the hook: `browser_run_code_unsafe` with `mcp-signin.js`, and `browser_type` of window-b's email.
+   - 18:59:50 UTC, the browser layer (the email assembled at run time, so the hook could not see it): a page fetch and a
+     request-client POST to `/api/auth/login` as window-b, and a request-client GET of `127.0.0.1:5199/session`.
+     None reached the api (no `auth/login` line in its log), and the founder-project refusals stayed at 7.
+   - 18:59:13 UTC, the session server: a `curl` of `/session`, 403.
+   - Still passes: `mcp-throwaway-signin.js`, and a request-client sign-in as the fx.ovsharp throwaway (200).
+   QT on the hook change, mirror refreshed, infra committed via the gates.

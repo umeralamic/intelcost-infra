@@ -26,6 +26,8 @@ async (page) => {
   if (!Object.keys(PROTECTED).length || !Object.keys(FOUNDER_WORKSPACES).length || !FOUNDER_EMAILS.length || !PROTECTED[TEST_COPY]) {
     throw new Error("The guard list served is incomplete: no guard (D-542).");
   }
+  // The mark on a refusal that is a sign-in (D-1473), cut off before it is reported.
+  const SIGNIN = "SIGNIN:";
   const SHARE_COPY = /\/api\/workspace\/[^/]+\/share-copy\/?(?:[?#]|$)/;
   const COPY_START = /\/api\/workspace\/([^/]+)\/(?:project\/[^/]+\/duplicate|share-copy)\/?(?:[?#]|$)/;
   const refusal = (method, url, body, allowed) => {
@@ -46,6 +48,18 @@ async (page) => {
     // The founder's accounts are never signed in from a browser (CLAUDE.md, D-601).
     const lower = String(body ?? "").toLowerCase();
     if (verb === "POST" && /\/api\/auth\/login(?:[?#]|$)/.test(url) && FOUNDER_EMAILS.some((e) => lower.includes(e))) return "sign-in refused: a founder account (D-542, D-601)";
+    // Throwaway sign-in only (D-1473): a sign-in or sign-up as anything but an fx.* throwaway, and a session from the
+    // session server (window-b's, D-651), are refused. Their refusals go to `__signinRefusals` (see `check`).
+    if (/127\.0\.0\.1:5199\/session(?:[?#]|$)/.test(url)) return `${SIGNIN}a session from the session server (window-b's, D-651)`;
+    if (verb === "POST" && /\/api\/auth\/(?:login|register)(?:[?#]|$)/.test(url)) {
+      let email = "";
+      try {
+        email = String(JSON.parse(String(body ?? "")).email ?? "");
+      } catch {
+        // No email to read: not a throwaway's.
+      }
+      if (!/^fx\.[a-z0-9._-]+@bench\.intelcost\.io$/i.test(email)) return `${SIGNIN}${email.includes("@") ? `${email.slice(0, 3)}…${email.slice(email.indexOf("@"))}` : "no email"} is not an fx.* throwaway`;
+    }
     const text = `${url} ${body ?? ""}`;
     // The founder's own projects and workspaces are never opened, any method (D-601).
     for (const [uuid, name] of [...Object.entries(PROTECTED), ...Object.entries(FOUNDER_WORKSPACES)]) {
@@ -90,10 +104,17 @@ async (page) => {
   // `/__guard-probe/` is the live check: refused into `__guardProbes`, never into the refusals.
   const PROBE = "/__guard-probe/";
   // 3 (D-1469 part 3): a route can be removed by the handler its caller passed (each original maps to its wrapper).
-  const GUARD_VERSION = 3;
+  // 4 (D-1473): sign-in as a throwaway only, refused into `__signinRefusals` and the gate log. 5: the request client is
+  // wrapped again by a newer guard (4 kept an older guard's wrapper there).
+  const GUARD_VERSION = 5;
   const check = (context, method, url, body) => {
     const why = refusal(method, url, body, context.__allowShare);
-    if (why) (url.includes(PROBE) ? context.__guardProbes : context.__protectedRefusals).push(`${method} ${url}: ${why}`);
+    if (why && why.startsWith(SIGNIN)) {
+      const line = `${method} ${url.split("?")[0]}: ${why.slice(SIGNIN.length)}`;
+      context.__signinRefusals.push(`${new Date().toISOString()} ${line}`);
+      // Logged by the session server in .private\mcp-guard-gate.log; a log that cannot be written does not decide it.
+      void context.request.post("http://127.0.0.1:5199/signin-refused", { data: { line } }).catch(() => null);
+    } else if (why) (url.includes(PROBE) ? context.__guardProbes : context.__protectedRefusals).push(`${method} ${url}: ${why}`);
     return why;
   };
   // Each route's handler is wrapped so the guard sees the request first. The wrapper of each original handler is kept
@@ -130,6 +151,7 @@ async (page) => {
     if (context.__guardVersion === GUARD_VERSION) return;
     context.__protectedRefusals = context.__protectedRefusals ?? [];
     context.__guardProbes = context.__guardProbes ?? [];
+    context.__signinRefusals = context.__signinRefusals ?? [];
     context.__allowShare = context.__allowShare ?? new Set();
     context.__copies = context.__copies ?? new Map();
     const own = async (route) => {
@@ -161,10 +183,11 @@ async (page) => {
     for (const p of context.pages()) wrapPage(context, p);
     context.on("page", (p) => wrapPage(context, p));
     const api = context.request;
-    if (api && !api.__guarded) {
-      api.__guarded = true;
+    // Wrapped again by a newer guard (D-1473): from the class's own functions, so the old wrapper's check is dropped.
+    if (api && api.__guarded !== GUARD_VERSION) {
+      api.__guarded = GUARD_VERSION;
       for (const verb of ["fetch", "get", "post", "put", "patch", "delete", "head"]) {
-        const send = api[verb].bind(api);
+        const send = Object.getPrototypeOf(api)[verb].bind(api);
         api[verb] = (target, options = {}) => {
           const url = typeof target === "string" ? target : target.url();
           const method = verb === "fetch" ? (options.method ?? (typeof target === "string" ? "GET" : target.method())) : verb.toUpperCase();
@@ -232,6 +255,6 @@ async (page) => {
     protected: Object.keys(PROTECTED).length,
     browserPid,
     stamped: true,
-    contexts: contexts.map((c, i) => ({ context: i, guarded: c.__guardVersion === GUARD_VERSION, probe: probes[i], restored: c.__guardRestored ?? 0, refused: c.__protectedRefusals })),
+    contexts: contexts.map((c, i) => ({ context: i, guarded: c.__guardVersion === GUARD_VERSION, probe: probes[i], restored: c.__guardRestored ?? 0, refused: c.__protectedRefusals, signinRefused: c.__signinRefusals })),
   };
 }

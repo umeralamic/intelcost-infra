@@ -7,6 +7,7 @@
 // Always let through: running mcp-guard.js itself (`browser_run_code_unsafe` with `filename` .../mcp-guard.js), which
 // is how a session starts, and `browser_close`. A browser that restarted (a new process) needs the guard run again.
 // Every decision is a line in E:\Intelcost\.private\mcp-guard-gate.log. Other tools pass untouched.
+// Since D-1473 any call that would sign the browser in as anything but an fx.* throwaway is refused first (see below).
 
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
@@ -54,6 +55,42 @@ if (tool === "mcp__playwright__browser_close") {
 if (tool === "mcp__playwright__browser_run_code_unsafe" && /(^|[\\/])mcp-guard\.js$/.test(String(input_.filename ?? ""))) {
   log("ALLOWED", "the guard itself");
   process.exit(0);
+}
+
+// Throwaway sign-in only (D-1473): the test browser signs in as an fx.* throwaway and nothing else. Checked before the
+// guard stamp, so a guarded browser does not let one through. Every string of the call is read (code, function, text,
+// form values, URL) and, for a `filename`, the file itself; a `${...}` in a script counts as a placeholder.
+const THROWAWAY = /^fx\.[a-z0-9._-]+@bench\.intelcost\.io$/i;
+const strings = [];
+const collect = (value) => {
+  if (typeof value === "string") strings.push(value);
+  else if (Array.isArray(value)) value.forEach(collect);
+  else if (value && typeof value === "object") Object.values(value).forEach(collect);
+};
+collect(input_);
+const filename = String(input_.filename ?? "");
+if (filename) {
+  try {
+    strings.push(readFileSync(filename, "utf8"));
+  } catch {
+    // A file the hook cannot read is checked by its name alone; the MCP reads it, not the hook.
+  }
+}
+const mask = (email) => `${email.slice(0, 3)}…${email.slice(email.indexOf("@"))}`;
+const refuseSignin = (why) => {
+  log("REFUSED-SIGNIN", why);
+  process.stderr.write(`Blocked by D-1473 (throwaway sign-in only): ${why}.
+The test browser signs in only as an fx.* throwaway: intelcost-infra/browser/mcp-throwaway-signin.js with
+browser_run_code_unsafe's \`filename\`. Never mcp-signin.js, window-b, or a founder account.
+`);
+  process.exit(2);
+};
+const base = path.basename(filename.replace(/\\/g, "/"));
+if (/sign-?in|log-?in/i.test(base) && base !== "mcp-throwaway-signin.js") refuseSignin(`${base} is a sign-in script for an account that is not a throwaway`);
+const all = strings.join("\n");
+if (/5199\/session\b/.test(all)) refuseSignin("it asks the session server for a session (window-b's, D-651)");
+for (const email of all.replace(/\$\{[^}]*\}/g, "x").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g) ?? []) {
+  if (!THROWAWAY.test(email)) refuseSignin(`it names ${mask(email)}, which is not an fx.* throwaway`);
 }
 
 let stamp;
