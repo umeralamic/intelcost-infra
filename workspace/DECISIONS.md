@@ -41085,3 +41085,177 @@ half? The api half stays pushed and harmless alone.
    - 18:59:13 UTC, the session server: a `curl` of `/session`, 403.
    - Still passes: `mcp-throwaway-signin.js`, and a request-client sign-in as the fx.ovsharp throwaway (200).
    QT on the hook change, mirror refreshed, infra committed via the gates.
+
+### D-1474 — F52: As drawn sharp at deep zoom, drawn from the overlays' PDFs once the view rests past the tiles (the founder, 2026-12-07)
+
+1. **The ask.** As drawn blurs past about 250 % because its overlays are drawn from the 8,192 px tiles at most
+   (morning-report-2026-12-07/overlay-sharp, option A). Reuse Highlight changes' sharp pass for As drawn; prove it on
+   production builds against 450a2fc at DPR 1, 1.5 and 2 (5 alternating runs) plus a check at 1.25. Ceilings with three
+   overlays: +100 MB at 244, 477 and 800 %, +20 MB a minute after back at fit; no worse gesture frames than the bare sheet
+   while pdf.js redraws it. A checkpoint after the first working build (DPR 1.5 and 2, 2 runs each); stop with options if
+   a ceiling or the frame rule fails. Push only after the full proof.
+2. **The switch.** For each overlay with tiles, the stretch of the level the tiles use (its page width on screen in device
+   px over the level's width). Over 1.3 for any overlay shown: the view is drawn from tiles first exactly as now, then the
+   sharp pass replaces it. At or under 1.3: tiles only, as now.
+3. **The sharp pass.** 300 ms after rest (the tiles' own rest), over the tiles' area (the view plus 15 %): each overlay's
+   PDF drawn by pdf.js through its matrix at the screen's device px per point, capped at 4 MP for the area, one overlay at
+   a time and in the same one-at-a-time queue as Highlight changes' views; its paper cleared in its colour (`clearPaper`,
+   the tiles' formula) in bands with a yield between them; composed at its opacity, in the overlays' order, into the back
+   canvas of the two that take turns, then shown, and the tiles' canvas emptied in the same frame (replace, never stack).
+   One view only: no history.
+4. **Never in the way.** A pointer-down, a wheel or a key, and any change of the view, cancel the pass at once (pdf.js's
+   render task cancelled, the run dropped); the picture on screen stretches as now and the pass starts again after the
+   next rest.
+5. **The PDFs.** Opened through the shared document cache. Let go 60 s after the view comes back to or under the switch
+   point, and at once when the overlays close or an overlay leaves As drawn.
+6. **Measured.** Each sharp view records `overlay:drawn-sharp` (ms, px, overlays) and marks its canvas
+   (`data-drawn-sharp-ms`, `-px`, `-scale`).
+
+### D-1475 — F52 round 2: the picture handed over as a bitmap, the pass yields to gestures, a 1.5x cap at DPR 2, the overlays' PDFs kept ahead (the founder, 2026-12-07)
+
+1. **Why.** The first checkpoint (D-1474 1; 2 alternating runs at DPR 1.5 and 2, three overlays, against 450a2fc) was
+   sharp (edge 1.5 px at DPR 1.5 and 2.0 px at DPR 2, against 6.5 and 8.5) but over the ceilings: +100 and +126 MB at
+   477 %, +29 and +45 MB a minute after fit, and a pan started 0.8 s into a pass had a worst frame of 50 to 67 ms where
+   the bare sheet had 17. The dumps put the deep-zoom excess in Chrome's transfer cache (an unaccelerated canvas is
+   painted into its layer as an image, so each new view picture is uploaded again and the old copies wait for eviction);
+   the GPU process's extra after fit was Skia's scratch cache, purged on an idle timer and seen on both builds.
+2. **Option 2.** (a) The finished view goes to the screen as an ImageBitmap in a `bitmaprenderer` canvas of its own
+   (composed in an OffscreenCanvas, `transferToImageBitmap`, no copy), so it has one texture, freed the moment it is
+   replaced or cleared; the 4 to 7.5 MP `drawImage` copy at hand-off goes. (b) pdf.js's slices: its 15 ms slice is a
+   constant, so the pass draws each overlay in bands of the view (smaller slices of work) and runs each slice through
+   the render task's `onContinue` only when no gesture is in progress. (c) A pointer-down, wheel or key gives the
+   gesture priority: the pass is cancelled and no slice of it runs until the next rest. (d) Back under the switch point
+   the sharp picture is cleared (`transferFromImageBitmap(null)`) and its canvas hidden at once.
+3. **Option 1.** The pass draws at no more than 1.5 device px per CSS px (DPR 2 screens draw at 1.5x); measured with
+   and without at DPR 2, 477 % (edge width and a screenshot).
+4. **The overlays' PDFs ahead.** They already come through the kept files (`openSheetPdf` → `readSheetBytes`, F51:
+   same cap, keying, sign-out and removed-member deletion). Turning an overlay on now downloads its PDF into the kept
+   files at low priority (the PDF only, not its fit tiles), cancelled when it is turned off; the pass no longer waits
+   for the first download. Rest to sharp reported for the first deep view and later ones, 1 and 3 overlays.
+5. **Checkpoint 2 and the rule.** 3 alternating runs per build at DPR 1.5 and 2: memory at 477 and 800 % and a minute
+   after fit, edge width at 477 %, frames for pans 0.2, 0.8 and 1.5 s into a pass. Ceilings for this checkpoint: +130 MB
+   at deep zoom, +30 MB a minute after fit. Stutter passes and memory within: on to the full proof. Memory within but
+   stutter fails: stop and propose option 3 (pdf.js in a worker) with an estimate. Otherwise stop and report. Nothing
+   committed or pushed before the full proof passes.
+6. **As built and measured (addendum, 2026-12-07).** What the round-2 build does, against the plan above:
+   - *Stutter:* the cause was not pdf.js's script time but its font faces. Each `document.fonts` add or delete (on
+     render, on `cleanup`, on cancel) repainted the whole page, 50 to 66 ms a frame with no script in it. The pass opens
+     its own documents with `disableFontFace` (`openSheetPdf(url, { fontFace: false })`). Slices go one a frame through
+     `onContinue` with an abort check; bands of the paper clearing yield every 8 ms. The planned smaller slices were not
+     needed.
+   - *Hand-over:* the view is composed on a CPU OffscreenCanvas and shown through a `bitmaprenderer` canvas
+     (`transferFromImageBitmap`), freed with `transferFromImageBitmap(null)`. A plain 2D canvas on screen filled
+     Chrome's image transfer cache per picture; a GPU compose left Skia scratch textures after fit.
+   - *PDFs:* fetched into the F51 kept files when an overlay turns on (`prefetchSheetPdf`, aborted when it turns off),
+     opened per pass and let go when the pass ends; the 60 s timer was dropped. Open between views they held the tab
+     100 to 170 MB.
+   - *Checkpoint 2 (3 alternating runs per build, 450a2fc vs the build, three overlays):* DPR 1.5: 477 % +19, 800 % +55,
+     fit+60 +45 MB. DPR 2: 477 % -41, 800 % -2, fit+60 +32 MB. Fit+120 (DPR 1.5, one run each) +36. Deep zoom within;
+     a minute after fit over the +30 ceiling, all of it in the tab process (allocator buckets, upload buffers), not
+     released by two minutes. Frames: no pass-caused long frame at 0.2, 0.8 or 1.5 s; the ~50 ms frames left are after the
+     gesture and seen on 450a2fc too. Edge width at 477 %: DPR 1.5 6.5 -> 1.5 px; DPR 2 8.5 -> 2.0 with the 1.5x cap,
+     1.0 without. Rest to sharp: three overlays 3.5 to 4.5 s (first deep view and later the same), one overlay 1.5 to 2.1 s.
+     Per the rule: stopped and reported, no full proof.
+
+### D-1476 — F52 round 3: no cap at DPR 2, a 20-cycle growth check, then the full proof or a rendering worker (the founder, 2026-12-07)
+
+**Why.** Checkpoint 2 (D-1475 6) passed the stutter rule and deep-zoom memory, and missed the +30 MB a minute after fit
+(+32 to +45, still there at two minutes, all in the tab). The 1.5x cap halved the sharpness at DPR 2 (2.0 px against
+1.0) for no memory saving beyond run-to-run noise.
+
+1. **No cap.** The sharp pass draws at the screen's full resolution on every DPR (`SHARP_MAX_DPR` removed); the 4 MP
+   ceiling stays.
+2. **Growth check.** One long run per DPR (1.5 and 2), three overlays, As drawn, on the no-cap build and on 450a2fc: 20
+   cycles of zoom to 477 %, a pan, 800 %, rest until fully sharp, back to fit, 60 s; Chrome's total (tab, GPU) recorded
+   after each cycle's 60 s at fit; then every overlay hidden and recorded a minute later.
+3. **The rule.** Levels off (cycles 10 to 20 within ±15 MB of cycle 3) and hiding the overlays brings it near 450a2fc:
+   accept +50 MB a minute after fit and go on to the full proof (F52's: 5 alternating runs at DPR 1, 1.5, 2 and a 1.25
+   check), then gates, full QT, browser check, push the app (gate-push.sh app) and the infra mirror with D-1475 and this.
+   Keeps growing (more than about 2 MB a cycle): option 1, pdf.js's rendering worker for the pass, shut down once the view
+   is back at fit, re-checkpointed (D-1475 5 ceilings, +30 after fit), then the full proof.
+4. **Overnight.** The founder is away: the rule is followed without waiting. Stop and report only for an api or migration
+   change, founder data, or the worker path still missing the limits.
+
+### D-1477 — F52 round 3 result: the pass keeps growing the tab, so it draws in pdf.js's rendering worker (option 1) (D-1476 3, 2026-12-08)
+
+**Why.** The growth check (D-1476 2) at DPR 1.5, a minute after fit each cycle: the no-cap build went 776, 798, **796**
+(cycle 3), 825 (10), 835 (15), **844** (20) MB, +48 from cycle 3, about 2.8 MB a cycle; hiding every overlay took it
+to 780, with the tab still at 390 (the GPU let go, the tab did not). 450a2fc, the same run: 748, 753, **759**, 769, 777,
+**781**, +22, about 1.3 MB a cycle. Not level (±15) and over the 2 MB a cycle of D-1476 3: option 1. Between cycles 3 and
+10 the tab's growth was Blink's heap +18 MB (the canvases each pass made), the GPU upload buffers +12, malloc +10.
+
+1. **Drawn in a worker.** The pass's documents open with `renderInWorker` (`openSheetPdf`, `disableWorkerRendering`
+   false; `GlobalWorkerOptions.rendererSrc` set to pdf.js's own `pdf.renderer.min.mjs`). pdf.js gives each document its own
+   rendering worker and ends it with the document, and the pass already lets its documents go when its view is drawn or
+   cancelled, so the worker ends there too, well before the view is back at fit. Every other document draws on the page
+   as before (`disableWorkerRendering` true).
+2. **One canvas a pass.** Every overlay of a pass is drawn into one canvas in turn (cleared between), not a new one each.
+3. **Proof.** A growth run of the worker build at DPR 1.5 and 2 against 450a2fc (D-1476 2), then checkpoint 2 again
+   (D-1475 5: +130 MB at deep zoom, +30 a minute after fit, the stutter rule), then the full proof. A miss on the worker
+   path: stop and report (D-1476 4).
+4. **Result (2026-12-08): the worker path misses; stopped (D-1476 4).** The worker build (pdf.js rendering worker loaded,
+   checked) at DPR 1.5, a minute after fit: 790, 799, **811** (cycle 3), 841 (10), 854 (15), **860** (20) MB, +49 from
+   cycle 3, as the build without it (+48); overlays hidden 785 against 720 for 450a2fc. What the tab keeps is mostly free
+   memory the allocators hold at their high-water mark, not live objects: overlays hidden, Blink's live objects equal
+   450a2fc's (27.5 MB) while its heap is 23 MB larger, and malloc holds 24 MB more for 7 MB more live. pdf.js's drawing was
+   not what raised the mark; the pass's own work on the page is (the paper cleared through `getImageData` bands, the
+   overlay canvas, the compose). 450a2fc itself creeps 1.2 to 1.3 MB a cycle (+22 from cycle 3 to 20), so D-1476 3's
+   level-off test (±15) fails on it too. Not built further; the options go to the founder.
+   DPR 2, the same run: the worker build 884 (cycle 3) to 937 (20), +53; 450a2fc 826 to 853, +27; overlays hidden 857
+   against 793, all of it in the tab. Report: `morning-report-2026-12-07/f52/REPORT_F52_round3.md`.
+
+### D-1478 — F52 round 4: the paper cleared by the colour-matrix filter, no read-backs, and F52 judged against 450a2fc (the founder, 2026-12-08)
+
+**Why.** Round 3 (D-1477 4) found the tab keeps the allocators' high-water mark, most likely raised by the pass's work on
+the page; the `getImageData` bands of the paper clearing are the cheapest of those to take away.
+
+1. **Paper cleared without read-backs.** The pass clears the paper with the same colour matrix the live picture uses
+   (`paperClearMatrix`, an SVG `feColorMatrix` with `color-interpolation-filters: sRGB`, referenced as a canvas filter),
+   applied band by band while the overlay is composed (a small band canvas reused for the pass), so no `getImageData`
+   buffer is made. The overlay colour and paper clearing must look as in round 2 (crops at 477 %, DPR 1.5 and 2).
+   The pdf.js rendering worker of D-1477 1 stays or goes on the measurement: kept only if it does not cost memory.
+2. **Growth run.** The 20 cycles of D-1476 2 at DPR 1.5 and 2, with 450a2fc run alongside; at DPR 1.5 both runs go to 40
+   cycles. After the cycles, memory a minute after (a) hiding every overlay, (b) switching to another sheet, (c) reloading
+   the page.
+3. **Rule, relative to 450a2fc (same runs).** At most +70 MB a minute after fit at cycle 20; growth over cycles 3 to 20
+   at most 1 MB a cycle above 450a2fc's; after a reload within +20 MB of 450a2fc. Pass: the full proof (D-1474, no cap),
+   gates, full QT, browser check, push the app (`gate-push.sh app`) and the infra mirror (D-1475 to D-1478). Fail: stop
+   and report the numbers; option 2 (a worker of our own) is not started, the founder chooses between shipping at the
+   measured cost, option 2 or parking F52.
+4. **Result (2026-12-08): fails; stopped, option 2 not started.** The filter build (cp6: filter clearing, pdf.js worker
+   kept, no cap) looks as round 2 (crops at 477 % differ on 0.1 to 0.3 % of pixels by 1 level of 255) and drew 180 of
+   180 deep views sharp. Memory a minute after fit, against 450a2fc in the same runs: DPR 1.5 cycle 20 854 against 784
+   (+70; +73 against a second 450a2fc run, 781), growth over cycles 3 to 20 2.9 MB a cycle against 1.5; DPR 2 cycle 20
+   918 against 844 (+74), 2.6 against 1.1 a cycle. It levels off late (cycles 30 to 40 at DPR 1.5: +4, 450a2fc +5), about
+   75 to 80 MB above. After a reload: DPR 1.5 804 against 766 (+38, fails), DPR 2 804 against 853 (passes). Hiding the
+   overlays gives back the GPU, not the tab. Taking the read-backs away did not change the growth (round 3: +48, +49 over
+   cycles 3 to 20; now +49). Report: `morning-report-2026-12-07/f52/REPORT_F52_round4.md`. Nothing committed or pushed;
+   the founder chooses between shipping at the measured cost, option 2 or parking F52.
+
+### D-1479 — F52 shipped at the measured cost (round 4 build cp6), with an off switch (the founder, 2026-12-08)
+
+**Why.** Round 4 (D-1478 4) missed the growth rule by about 1 MB a cycle; the founder takes the cost: about +70 to +80 MB in
+the tab after long deep-zoom use, levelling off.
+
+1. **The build.** cp6 as measured: filter paper clearing, no cap below the screen's DPR, pdf.js's rendering worker, the
+   overlays' PDFs fetched into the kept files when turned on.
+2. **Off switch, no migration.** `VITE_OVERLAY_SHARP` (build time, `config/env.ts`), default on; `0` gives exactly the As
+   drawn before F52: tiles only, no PDF fetched ahead, no pass. Both states shown in a browser check.
+3. **Full proof** (D-1474 1), production builds, bench, on-disk Chrome, 5 alternating runs against 450a2fc at DPR 1, 1.5
+   and 2 plus one check at 1.25: edge width at 100, 244, 477, 800 %; frames for pans 0.2, 0.8, 1.5 s into a pass (no
+   worse than the bare sheet); memory at fit, 244, 477, 800 %, a minute after fit, after another sheet, after a reload;
+   rest to sharp for 1 and 3 overlays; Highlight changes, F51 sheet opens and the overlays' colour, line-up and opacity
+   unchanged. Accepted: up to about +85 MB after long deep-zoom use, levelling off, no new growth against round 4.
+   Anything past round 4's numbers: stop and report.
+4. **Then** gates, full QT, browser check with the switch on and off, push the app (`gate-push.sh app`) and the infra
+   mirror (D-1475 to D-1479). F52b logged in the backlog: the whole sharp pass in our own worker (about 1 to 1.5 days) if
+   testers report memory problems, round 3 and 4 numbers attached.
+5. **Clean-up.** Scratch servers stopped by their PIDs, scratch builds and profiles removed, the throwaway
+   fx.ovsharp.20261207090137 purged.
+6. **Result (2026-12-08): stopped at the look check; nothing saved, committed or pushed.** Memory, frames and edges pass
+   (cycle 20 at DPR 1.5: 854 MB, the same as round 4's cp6; +70 against 450a2fc; pans no worse than the bare sheet; edges
+   1 to 1.5 device px from 244 %). The off switch is pixel-identical to 450a2fc. But the sharp view drops an overlay's
+   dotted fill entirely (C-100's stipple, at every DPR, from the first sharp zoom), which 450a2fc's tiles show; round 3's
+   main-thread build already lost it, so it is in the PDF redraw, not the filter or the worker. Report:
+   `morning-report-2026-12-07/f52/REPORT_F52_round5.md`. The founder chooses: fix the dots first, ship with the switch off,
+   or park F52. Clean-up (step 5) held for the fix round.
