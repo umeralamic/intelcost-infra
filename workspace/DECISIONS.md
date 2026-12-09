@@ -41485,3 +41485,41 @@ folders made the app serve each file in 6 to 12 s.
    screenshot too), and the result's uncovered breakdown missing (its clip threw). Purged 15:09:42 to 15:10:08. App
    save: 14:17:15 UTC (boundaryFrom.ts, one file). Report, screenshots and scripts in morning-report-2026-12-07/d1486/
    (out of git).
+
+### D-1487 — A boundary clip is checked by its area, and the uncovered breakdown is cut from what is counted (the founder, 2026-12-09)
+
+1. **Why.** D-1486's proof showed two faults on C16 (Real bid A copy, boundary from the proposed grade at 0 ft): the
+   result's uncovered breakdown was missing (a clip threw), and the cut-and-fill overlay had a thin wedge at the pond's
+   inner corner.
+2. **The wedge is a real sliver, not a drawing artifact.** One overlay piece of the two surfaces (a long thin triangle,
+   987 SF, from the pond's inner corner towards the sheet's upper left) lies wholly outside the boundary: none of 1,225
+   points sampled on it is inside, and its exact cut by its own edges is empty. The polygon clipper returned it whole as
+   inside, without throwing, so D-1158's retry never ran and its 987 SF were counted (volume, coverage and the overlay).
+   **Fix:** a piece that crosses the boundary is also cut exactly by its own edges (it is convex; D-1158's
+   `clipToConvex`), and where the clipper's area differs from that by more than 0.1 % of the piece, the exact cut is
+   kept. A feature's or strip's split of a piece is checked the same way (its two parts must add up to what was split,
+   within 0.1 %); one that does not is left whole outside it and named in the warning, as D-1158 does for a throw.
+   Both checks pass anything within 1 SF (the line the uncovered pieces already draw): the first browser run flagged
+   three specks under C16's pond (0.15 to 0.26 SF pieces off by 0.003 to 0.017 SF), clipper rounding, not a wrong
+   answer, and the warning they raised was noise.
+3. **The breakdown.** The edge piece was cut from the gap less the three pieces cut just before it, which share its
+   edges; the clipper threw "Unable to complete output ring" there and the whole breakdown was lost. Every clip in it
+   now goes through `safeClip`. The gap is cut from what the volumes count: the existing and proposed TINs' hulls (the
+   pieces are their exact overlay, D-683), not the hull of the difference TIN, whose points can stop short of them, so
+   the breakdown's SF add up to the area the coverage % says is missing. "Inside both, past the last shared points" is
+   now the proposed triangles dropped as too long (spot-only proposed grade, D-1151's `maxProposedEdgeFt`), the only ground
+   inside both hulls that is not counted.
+4. **Proof asked:** Real bid A copy of C16, coverage result showing the uncovered areas on the sheet, their SF adding up
+   to the missing share; whether the wedge is in the quantities, fixed if wrong.
+5. **Result:** app 5c8aafa (gates 0; quantity table passed 16:00:19 to 16:26:28 UTC, and again on the final tree 16:48:58
+   to 17:09:46), pushed. Offline, the app's own engine on C16's saved inputs (boundary at 0 ft, 45 corners, 24 arcs):
+   the clipper's per-piece answers summed to 135,316 SF inside the boundary, every whole-region clip and the exact cut
+   to 134,329 SF; the 987 SF difference is the one wedge triangle. Throwaway fx.equip.20261209162658, Real bid A copy
+   09daf7e1 (16:27:38 to 16:28:54 UTC, original unchanged), C16 Boundary from the proposed grade at 0 ft (45 corners, 24
+   arcs), Calculate: coverage 96.5 % (96.548 %; was 97.3 % with the wedge counted), uncovered shown and shaded on the
+   sheet: existing grade missing 4,755.70 SF, proposed grade missing 31.71 SF, both 15.73 SF, inside both 0, together
+   4,803.14 SF against 4,803.17 SF missing (3.452 % of 139,132.41 SF). Cut 34,340.65 BCY (34,359.1 with the wedge, −18.4),
+   fill 3.25 CCY; Site Prep strip 139,132.41 SF, 2,576.5 CY; only the partial-coverage warning. The cut-and-fill overlay
+   stops at the boundary at the pond's inner corner. Purged 16:38:38 to 16:39:04. App saves: 15:35:34, 15:35:49, about
+   15:36:00 (types.ts), 15:36:30 to 15:36:50 (VolumePanel, reportDoc, CoverageLayer), about 15:46:55 (type fix), 16:33:40 and
+   16:33:55 (the 1 SF floor). Report and screenshots in morning-report-2026-12-07/d1487/ (out of git).
