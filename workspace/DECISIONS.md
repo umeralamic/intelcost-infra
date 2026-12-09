@@ -41403,3 +41403,46 @@ folders made the app serve each file in 6 to 12 s.
    ("Smoke site", the site endpoint a stitch starts with). At rest each shows in the row; on hover the resting copy is
    hidden and the strip's count, star and "in site" are each the topmost element at their centre. Throwaway purged.
    Gates 0 throughout; quantity table passed 08:40:43 to 09:00:42 UTC. App 6f1e6ef pushed.
+
+### D-1485 — A boundary from the proposed grade follows its shape, and a placed or offset boundary keeps its curves as arcs (the founder, 2026-12-09)
+
+1. **Why.** "Extent of proposed grade" was the convex hull of the proposed points: on an L-shaped or curved grade the
+   hull bridged every notch, so the boundary held empty ground at any offset. And a boundary made or offset by the
+   dialogs was written as plain corners: Offset… read the boundary's outline with its arcs bent in (a point every 1°),
+   so every curve came back as dozens of corners, hard to edit.
+2. **The extent is the proposed linework's own footprint** (`proposedFootprint`, pure, `lib/takeoff/earthwork/boundaryFrom.ts`).
+   The proposed lines (contours, spots), sampled along their length, are triangulated, then triangles are peeled from
+   the outside while they are flat: all three corners at one elevation (or on one line when it has none), and the edge
+   facing out not a piece of a proposed line, and the triangle's far corner not already on the outline (so it never
+   pinches). What is peeled is the ground beyond the outermost contour, a pocket of it included; nothing between two
+   different contours is peeled, so a graded band is never cut into. No feet threshold.
+3. **Offset out is a mitred buffer** (each edge's band and each convex corner's mitre, united with the shape), so a
+   concave shape offsets without loops; the outer ring is kept, holes dropped. In is unchanged (D-1150).
+4. **Curves become arcs** (`boundaryShape`): the ring is fitted with circular arcs wherever at least 4 points lie on one
+   circle within 0.1 ft (the founder's tolerance; radius up to 5,000 ft, sweep up to 300°), and the straight stretches
+   between are thinned to 0.1 ft. Written as corners plus `shape_meta.arcs`, as a drawn boundary with A arcs, so an arc edits as an arc.
+   Applies to Boundary (from features, from the proposed grade) and Offset…; a drawn boundary is unchanged.
+5. Only new boundaries placed by those two dialogs change; stored boundaries and every quantity from them stay as they are.
+6. **Proof the founder asked for, before the push.** On throwaway copies of Real bid A (already a copy source, so the
+   guard list is unchanged) C16 Impoundment Pond Sheet 1 of 2 and three more sheets with proposed grade (Real bid A C12
+   and C13, P08 C-200): before (the old code) and after screenshots at offsets 0, +5, +10 and −5 ft, no empty area
+   for +, no loops or stray pieces for −; per sheet the points before and after and the fitted shape's area and
+   perimeter against the unfitted ring (each under 0.1 %); and Site Prep, Calculate and the exports run on a boundary
+   with arcs.
+7. **Found in the proof and fixed before the commit.** The first fit checked only the ring's points against the circle:
+   on C16 one arc swung the wrong way (7 ft radius, 238°, 9 ft off) and a dozen others sat 0.18 to 0.38 ft off the
+   straight pieces between points (area 1.03 %, at +5 ft 114 %). An arc must now also keep its sagitta over each piece
+   within 0.1 ft. Straight runs are thinned at 0.05 ft (at 0.1 ft C16's perimeter at +10 ft was 0.106 % short).
+8. **Result:** app bcd404a (gates 0; quantity table passed 10:44:05 to 11:05:32 UTC), pushed. Throwaway
+   fx.equip.20261209095209: Real bid A copy 840a3294 (09:52:37 to 09:53:49 UTC), P08 copy d3c16288 (09:54:00 to 09:55:06),
+   originals unchanged; purged after. Every sheet and offset within 0.1 % on area and perimeter (worst C16 +10 ft
+   perimeter −0.069 %). C16's extent 138,812 SF against the hull's 159,527 (20,715 SF of empty ground gone); C-200 190,873
+   against 191,452; C12 and C13 (spot grids, no pocket) unchanged. Corners: C16 38 → 190 at 0 (it follows the pond now),
+   C-200 37 → 51, C12 and C13 10 → 10. The proposed lines on these sheets are straight-piece traces, so at 0.1 ft they
+   fit few arcs (C16: one); a curved boundary's Offset… is where the arcs show: P08 V-100 (15 corners, 5 arcs, drawn
+   with 468 points) offset +5 ft gives 18 corners and 7 arcs, where the old Offset… wrote about 468 corners. On C16 with
+   an arc in its boundary: Calculate ok (34,375.7 CY cut, 3.19 CY fill, coverage 98.1 %, no warnings), Site Prep
+   "within boundary" 138,812.07 SF (the boundary's area), GPS export (boundary on IC-GRADING-LIMITS, surface clipped to
+   138,812 SF) and the grading report with its Excel. App saves: 10:01:39 (five files together, 0.5 s), 10:08:42 and
+   10:13:14 (boundaryFrom.ts). Screenshots, the points table and the measurement script in
+   morning-report-2026-12-07/d1485/ (out of git).
