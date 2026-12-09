@@ -41446,3 +41446,42 @@ folders made the app serve each file in 6 to 12 s.
    138,812 SF) and the grading report with its Excel. App saves: 10:01:39 (five files together, 0.5 s), 10:08:42 and
    10:13:14 (boundaryFrom.ts). Screenshots, the points table and the measurement script in
    morning-report-2026-12-07/d1485/ (out of git).
+
+### D-1486 — A placed or offset boundary is a looser fit with arcs, never inside the outline (the founder, 2026-12-09)
+
+1. **Why.** D-1485 fitted at 0.1 ft at every point, so the straight-piece traces of the proposed contours stayed as
+   corners (C16: 190 corners at offset 0, one arc). The founder wants fewer points to edit, a looser fit that takes arcs
+   through curves traced as short straight pieces, and no graded area cut off.
+2. **One behaviour, no Detail setting.** `boundaryShape` fits straight lines and arcs for Boundary (from features, from
+   the proposed grade) and Offset…: each line or arc keeps within 0.5 ft of the outline **on average** (the ground it
+   adds is at most 0.5 ft times its length) and 2.5 ft at any point, so a narrow dent (C16's outer contour has a V tick
+   about every 20 ft, 2 ft deep) is bridged.
+3. **Never inside.** The fit sits on or outside the outline (within 0.005 ft): a straight run drops only points inside
+   its chord (an outward-only Douglas–Peucker); an arc runs through its run's two ends and is the tightest circle that
+   holds every point of the run inside it on a bulge out, or outside it on a bend in (the pieces between points too),
+   so it adds the least ground; its middle is on the chord's outer side for a bulge, the inner for a bend in.
+4. **Still no wrong-way arcs.** Each arc's sweep must match the turn of the run it replaces (within 0.05 rad); radius
+   up to 5,000 ft, sweep up to 300°, at least 4 points; a span that ends on a dent's floor is looked past (8 more).
+5. **Found and fixed in the proof (both under D-1485's code too).** (a) polygon-clipping threw on C16's 5 ft inset (a
+   near-degenerate piece in its sweep), so Offset… −5 ft on C16 came back as the unchanged boundary; every shape is now
+   snapped to 1/1024 ft before it is clipped. (b) The inset bit a square at every corner, which cut past the true inset
+   at a slanted corner and left a staircase; it is now a band per edge and a round cap (16-gon) only at a corner that
+   turns into the shape. From features shrinks its gap-closing back with the same inset (D-1150), so that is exact too.
+6. Only new boundaries from those dialogs change; stored boundaries and their quantities stay as they are.
+7. **Proof asked:** C16 (Real bid A copy) and C-200 (P08 copy) at 0, +5, +10, −5 ft: points against D-1485's fit, arcs,
+   area and perimeter difference (area under about 0.5 %), the true outline left outside the fit, screenshots of C16 at
+   0 and +5; Calculate and Site Prep on the result.
+8. **Result:** app 96df571 (gates 0; quantity table passed 14:26:21 to 14:46:35 UTC), pushed. Measured on the saved
+   proposed lines with the app's own module, against D-1485's fit (corners, arcs in brackets): C16 0 ft 190 → 45 (24),
+   +5 92 → 48 (17), +10 110 → 53 (15), −5 191 → 75 (53) (D-1485's −5 was the unchanged boundary, item 5a); C-200 0 51 →
+   26 (5), +5 52 → 27 (5), +10 51 → 27 (5), −5 126 → 24 (8). Area against the outline +0.06 % to +0.37 % (C16 0 ft
+   +0.23 %, 321 SF); perimeter down to −4.0 % on C16 where the ticks are bridged. The outline is never more than
+   0.0046 ft outside the fit (0.01 to 0.23 SF in all). Throwaway fx.equip.20261209144832, Real bid A copy 771993ef
+   (14:49:13 to 14:50:29 UTC, original unchanged): C16 Boundary from the proposed grade stored 45 corners and 24 arcs
+   at 0, 48 and 17 at +5; Offset… −5 on that gave 38 and 26. Calculate ok: 34,359.1 BCY cut, 3.25 CCY fill, Site Prep
+   strip on the whole boundary (139,132.41 SF, 2,576.5 CY at 0.5 ft); coverage 97.3 % with the partial-coverage warning
+   (the copy's existing-grade spots reach 135,316 SF, short of the 138,812 SF outline itself, so D-1485's fit would read
+   97.5 % at most). Seen, not changed: the cut-and-fill overlay's thin wedge at the pond's inner corner (in D-1485's
+   screenshot too), and the result's uncovered breakdown missing (its clip threw). Purged 15:09:42 to 15:10:08. App
+   save: 14:17:15 UTC (boundaryFrom.ts, one file). Report, screenshots and scripts in morning-report-2026-12-07/d1486/
+   (out of git).
