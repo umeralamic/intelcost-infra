@@ -7,6 +7,13 @@
 #   docker compose logs -f api        watch the api
 #   docker compose down -v            reset to clean
 #
+# After a reboot or a Docker start (D-1482): the normal services come back by themselves (restart: unless-stopped);
+# beat is started by hand (`docker compose up -d beat`). The extras never start on their own; ask for them by profile:
+#   docker compose --profile realtime up -d api-b app-b      the second window (api 8010, app 5174)
+#   docker compose --profile prod up -d app-prod             the app's production build (port 5175)
+#   ./fx-suite.sh up                                         the fx stack (never a bare --profile fx up, D-1051)
+#   docker compose --profile realtime --profile prod stop    stop them again
+#
 # Data is deliberately NOT persisted. A named volume for Postgres would hide the
 # migration bugs a customer meets on a fresh install.
 
@@ -53,6 +60,8 @@ name: intelcost-bench
 
 services:
   postgres:
+    # Back on a Docker or machine start, and again after an exit (D-1482).
+    restart: unless-stopped
     image: postgres:18
     environment:
       POSTGRES_USER: intelcost
@@ -61,12 +70,18 @@ services:
     ports:
       - "5433:5432"   # 5433 so it never fights a local Postgres on 5432
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U intelcost -d intelcost"]
+      # A real query over TCP (D-1482): a server still starting up or recovering after a hard stop answers
+      # pg_isready on its socket before it takes queries, and the api would lose that race.
+      test: ["CMD-SHELL", "PGPASSWORD=intelcost psql -h 127.0.0.1 -U intelcost -d intelcost -tAc 'select 1' | grep -q 1"]
       interval: 3s
       timeout: 3s
       retries: 20
+      start_period: 60s
+      start_interval: 2s
 
   redis:
+    # Back on a Docker or machine start, and again after an exit (D-1482).
+    restart: unless-stopped
     image: redis:8-alpine
     ports:
       - "6380:6379"
@@ -77,6 +92,8 @@ services:
       retries: 20
 
   minio:
+    # Back on a Docker or machine start, and again after an exit (D-1482).
+    restart: unless-stopped
     # Docker Hub no longer serves minio/minio; quay.io is the official home.
     image: quay.io/minio/minio:latest
     command: server /data --console-address ":9001"
@@ -93,6 +110,8 @@ services:
       retries: 20
 
   mailhog:
+    # Back on a Docker or machine start, and again after an exit (D-1482).
+    restart: unless-stopped
     image: mailhog/mailhog:latest
     ports:
       - "1025:1025"   # SMTP
@@ -101,6 +120,8 @@ services:
       driver: none    # MailHog logs every connection at debug volume
 
   api:
+    # Back on a Docker or machine start, and again after an exit (D-1482).
+    restart: unless-stopped
     build:
       context: ../intelcost-app-fastapi
       # The dev stage carries ruff and mypy, so the api gates run in here:
@@ -235,6 +256,8 @@ services:
         condition: service_healthy
 
   worker:
+    # Back on a Docker or machine start, and again after an exit (D-1482).
+    restart: unless-stopped
     build:
       context: ../intelcost-app-fastapi
     # watchfiles gives celery 10 s to stop warm (--sigint-timeout 10), the same as compose's own
@@ -352,6 +375,8 @@ services:
         condition: service_started
 
   app:
+    # Back on a Docker or machine start, and again after an exit (D-1482).
+    restart: unless-stopped
     build:
       context: ../intelcost-app-react
       target: dev
@@ -440,6 +465,7 @@ services:
   api-b:
     extends: api
     profiles: ["realtime"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     command: ["watchfiles", "--filter", "python", "--sigint-timeout", "10", "uvicorn main:app --host 0.0.0.0 --port 8000 --workers ${API_PROCESSES:-3} --proxy-headers --timeout-graceful-shutdown 5", "/srv/app", "/srv/main.py"]
     ports: !override
       - "8010:8000"
@@ -447,6 +473,7 @@ services:
   app-b:
     extends: app
     profiles: ["realtime"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     environment:
       VITE_API_URL: http://localhost:8010
     ports: !override
@@ -464,6 +491,7 @@ services:
   api-clone:
     extends: api
     profiles: ["clone"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     # The bench api's own image (the code is mounted): never a build of its own.
     build: !reset null
     image: intelcost-bench-api
@@ -511,6 +539,7 @@ services:
   api-fx:
     extends: api
     profiles: ["fx"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     command: >
       sh -c 'c="uvicorn main:app --host 0.0.0.0 --port 8000 --workers ${API_PROCESSES:-3} --proxy-headers --timeout-graceful-shutdown 5 --timeout-worker-healthcheck 30";
       (python -m app.core.at_head || alembic upgrade head) || exit 1;
@@ -540,6 +569,7 @@ services:
   api-fx-b:
     extends: api-fx
     profiles: ["fx"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     command: >
       sh -c 'c="uvicorn main:app --host 0.0.0.0 --port 8000 --workers ${API_PROCESSES:-3} --proxy-headers --timeout-graceful-shutdown 5 --timeout-worker-healthcheck 30";
       if [ "${FX_WATCH:-0}" = 0 ]; then exec $$c; fi; exec watchfiles --filter python --sigint-timeout 10 "$$c" /srv/app /srv/main.py'
@@ -554,6 +584,7 @@ services:
   worker-fx:
     extends: worker
     profiles: ["fx"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     env_file: !override
       - path: ../intelcost-app-fastapi/.env
     environment: *fx-env
@@ -568,6 +599,7 @@ services:
   worker-fx-previews:
     extends: worker
     profiles: ["fx"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     env_file: !override
       - path: ../intelcost-app-fastapi/.env
     environment: *fx-env
@@ -581,6 +613,7 @@ services:
   worker-fx-ocr:
     extends: worker
     profiles: ["fx"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     env_file: !override
       - path: ../intelcost-app-fastapi/.env
     environment: *fx-env
@@ -596,6 +629,7 @@ services:
   beat-fx:
     extends: beat
     profiles: ["fx"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     env_file: !override
       - path: ../intelcost-app-fastapi/.env
     environment: *fx-env
@@ -606,6 +640,7 @@ services:
   app-fx:
     extends: app
     profiles: ["fx"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     environment:
       VITE_API_URL: http://localhost:8020
     ports: !override
@@ -617,6 +652,7 @@ services:
   app-fx-b:
     extends: app
     profiles: ["fx"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     environment:
       VITE_API_URL: http://localhost:8030
     ports: !override
@@ -630,6 +666,7 @@ services:
   # `./fx-suite.sh prod` stops the dev pair first.
   app-fx-prod:
     profiles: ["fx-prod"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     build:
       context: ../intelcost-app-react
       target: prod
@@ -641,6 +678,7 @@ services:
 
   app-fx-b-prod:
     profiles: ["fx-prod"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     build:
       context: ../intelcost-app-react
       target: prod
@@ -654,6 +692,7 @@ services:
   browser-fx:
     extends: browser
     profiles: ["fx"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     volumes: !override
       - ./fx-suite/browser:/drive/scripts
       - ../intelcost-app-react/src:/src/app:ro
@@ -683,6 +722,7 @@ services:
   #     node scripts/f5-s11.mjs
   app-prod:
     profiles: ["prod"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     build:
       context: ../intelcost-app-react
       target: prod
@@ -705,6 +745,8 @@ services:
   # Checkout works on a fresh bench. Its control routes (/_fake/...) drive payment failures,
   # cancellations and replays; see fakes/stripe/server.py.
   stripe-fake:
+    # Back on a Docker or machine start, and again after an exit (D-1482).
+    restart: unless-stopped
     image: python:3.14-slim
     environment:
       STRIPE_FAKE_WEBHOOK_SECRET: "${STRIPE_WEBHOOK_SECRET:-whsec_bench_fake}"
@@ -722,6 +764,7 @@ services:
   stripe-fake-fx:
     extends: stripe-fake
     profiles: ["fx"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     environment:
       STRIPE_FAKE_WEBHOOK_URL: http://api-fx:8000/api/stripe/webhook
       STRIPE_FAKE_PUBLIC_URL: http://localhost:12112
@@ -735,6 +778,7 @@ services:
     extends:
       service: worker
     profiles: ["clone"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     build: !reset null
     image: intelcost-bench-worker
     pull_policy: never
@@ -760,6 +804,7 @@ services:
   stripe-fake-clone:
     extends: stripe-fake
     profiles: ["clone"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     environment:
       STRIPE_FAKE_WEBHOOK_URL: http://api-clone:8000/api/stripe/webhook
       STRIPE_FAKE_PUBLIC_URL: http://localhost:12113
@@ -776,6 +821,7 @@ services:
   # What it claims is set by environment. See fakes/maxmind/server.py.
   maxmind-fake:
     profiles: ["fakes"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     image: python:3.14-slim
     environment:
       FAKE_COUNTRY: "${FAKE_COUNTRY:-US}"
@@ -798,6 +844,7 @@ services:
   # app bundle is compiled against localhost:8000 — see browser/README.md.
   browser:
     profiles: ["browser"]
+    restart: "no"   # only when asked (D-1482): never on a Docker or machine start
     build:
       context: ./browser
     extra_hosts:

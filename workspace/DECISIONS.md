@@ -41339,3 +41339,37 @@ drops the hook would then only warn in the console, and the dots would quietly g
      race with Postgres and stayed down from 04:11:20 to 04:53:59 (started again, not recreated: the stuck-api exception
      of hard rule 11). With four polling dev servers on the same folders, the app serves each file in 6 to 12 s, and the
      QT's sign-in page timed out at 30 s (exit 1, 0 FAIL rows). Stopping the extra services is the founder's call.
+
+### D-1482 — The bench after a reboot: only the normal services start, the api waits for its database (the founder, 2026-12-09)
+
+**Why.** After the reboot of 2026-12-09 (03:51 UTC) the whole bench was started at about 04:10, the extra services too,
+and the api lost its race with Postgres and stayed down 42 minutes (D-1481 4). Four polling dev servers on the same
+folders made the app serve each file in 6 to 12 s.
+
+1. **The extras stopped now** (founder check first, none of them in use): api-b, app-b (profile `realtime`), app-prod
+   (`prod`), the fx stack (`fx`, `fx-prod`).
+2. **Only asked for.** The extras keep their profiles (a plain `docker compose up -d` leaves them out) and say
+   `restart: "no"` explicitly (a Docker or machine start leaves them stopped). The normal services (postgres, redis, minio,
+   mailhog, stripe-fake, api, worker, worker-pages, worker-previews, worker-ocr, app, marketing) get
+   `restart: unless-stopped`, so a Docker start brings back exactly them. beat stays as it is, started by hand (its 03:00
+   purge is the founder's call).
+3. **The api waits for its database.** `depends_on` with `service_healthy` (already there) now reads a stricter
+   Postgres health check: a real query over TCP (`psql -h 127.0.0.1 ... -c 'select 1'`) with a start period, so a
+   database still starting up or recovering is not "healthy". A Docker start ignores `depends_on`, so the api's
+   `unless-stopped` also restarts it until its database answers.
+4. **No recreate of anything holding data.** Postgres and MinIO keep their data in anonymous volumes: the running
+   containers get the restart policy with `docker update`, not a recreate; the new health check reaches Postgres at its
+   next recreate (compose keeps anonymous volumes across one). Bench only: nothing on staging changes.
+5. **Proof:** Docker restarted (founder check first): only the normal services come up, and the api answers.
+6. **Result (2026-12-09).** The extras stopped 06:17:09 to 06:17:24 UTC (none had served a request in 30 minutes); the app's
+   pages then came in 1 to 5 s instead of 6 to 12, and the full QT passed (qt-599a05a29b5f, 06:18 to 06:46), so D-1481's
+   gate was committed (infra 78d2aba). `docker-compose.yml`: `restart: unless-stopped` on postgres, redis, minio, mailhog,
+   stripe-fake, api, worker (and so worker-pages, worker-previews, worker-ocr), app (marketing had it); `restart: "no"`
+   on all 20 profiled services; Postgres's health check a real query over TCP with a 60 s start period; a how-to in the
+   file's header. The running containers got the policy with `docker update` (nothing recreated). **Docker restarted**
+   (`docker desktop restart`, 06:48:35; engine up 06:49:42): exactly the 12 normal services came up, every extra stayed
+   stopped, the api answered at 06:50:07 with no restart and no database error, `/health` all ok. Postgres had stopped
+   cleanly, so this start did not need the api's retry; after a hard stop, `unless-stopped` restarts the api until its
+   database answers. beat stayed down as designed and was started again by hand at 06:50:43 (it was running before).
+   The containers' compose labels now differ from the file, so the next `docker compose up -d` recreates the normal
+   services once (compose keeps Postgres's and MinIO's anonymous volumes across it).
