@@ -41259,3 +41259,56 @@ the tab after long deep-zoom use, levelling off.
    main-thread build already lost it, so it is in the PDF redraw, not the filter or the worker. Report:
    `morning-report-2026-12-07/f52/REPORT_F52_round5.md`. The founder chooses: fix the dots first, ship with the switch off,
    or park F52. Clean-up (step 5) held for the fix round.
+
+### D-1480 — Round-cap dots drawn in every pdf.js render, then F52 shipped with it (the founder, 2026-12-08)
+
+**Why.** Round 5 (D-1479 6) found F52's sharp view without C-100's stipple. The founder found the cause in the PDF: the
+stipple is about 10,700 zero-length segments (`x y m x y l S`) stroked with round caps. The PDF spec paints such a
+degenerate subpath as a filled dot, and poppler (our tiles and fit images) draws it, but Chrome's canvas drops zero-length
+segments, so every pdf.js render loses the dots: the main sheet at rest, F52's pass, Highlight changes, print and Auto
+Count's raster.
+
+1. **One fix, at the operator list.** Each chunk of a page's operator list reaches pdf.js's main thread
+   (`PDFPageProxy._renderPageChunk`) before either renderer draws it, the page's canvas or pdf.js's rendering worker. A
+   wrapper there (`features/takeoff/pdf/roundCapDots.ts`, installed by `openSheetPdf`) tracks the line cap and width
+   through the list (save/restore, forms, groups, annotations, `gs` LC/LW). In every stroked path with a round cap, it
+   gives a degenerate subpath (one point, or all its points the same) a length of 2 % of the line width, so the round
+   caps draw the dot. Butt and square caps are left as now (the spec paints nothing for them). pdf.js's minimum line
+   width, transform, colour, alpha and patterns then apply unchanged. Render intents only: `getOperatorList()` (snapping,
+   tracing, the symbol walk, the GPS reader) is untouched. No edit in node_modules; if a pdf.js upgrade removes the hook,
+   the wrapper warns once and renders as before.
+2. **A regression check, at the founder's request (an exception to D-70 for this one case).** `scripts/check-round-cap-dots.mjs`
+   (node, no test runner) builds a tiny PDF in memory (no binary in git, D-1259): zero-length segments with round, butt and
+   square caps, a cap restored by `Q`, a round cap from an ExtGState, a closed single point and a width of 0. It checks
+   that the rewrite gives only the round-cap ones a length and that pdf.js still has the hook. Run by hand after a pdf.js
+   upgrade (`npm run check:round-dots`); not a gate.
+3. **Checks.** C-100 at rest (100, 244, 477 %, DPR 1.5 and 2) against the tiles; F52's overlay of C-100 at 477 %;
+   Highlight changes; Auto Count, Auto Trace and snapping on C-100 and the QT sheets; C-100's draw time before and after;
+   a content check of pdf.js against the tiles per 64 px block on every sheet of the test project and P08's copy, at 244 %,
+   DPR 1.5. Anything else pdf.js loses that cannot be fixed this round: stop and report.
+4. **Then F52** (round 5's build plus this fix): memory (3 runs, 20 cycles, DPR 1.5 and 2, against round 5) and frames;
+   if they hold, the ship step of D-1479 4 and the clean-up of D-1479 5.
+5. **Result (2026-12-09): shipped, F52 and the fix together, app 7723cbf pushed.**
+   - **Content check (pdf.js against the tiles, 64 px blocks, 244 %, DPR 1.5):** without the fix C-100 had 72 blocks
+     flagged (1.83 %), all stipple; with it, 0 flagged on all 29 sheets of the test project and all 29 of P08's copy. No
+     other content lost.
+   - **C-100 at rest:** the parking area and the sidewalk hatch dotted at 100, 244 and 477 % (DPR 1.5 and 2), as the tiles;
+     about 4 to 5 % of the view's pixels changed. Draw time (`canvas:sharp-after-zoom`, median of 3, 100/244/477 %):
+     DPR 1.5 219/129/158 ms before, 235/186/139 after; DPR 2 186/162/140 before, 221/150/168 after.
+   - **F52's overlay of C-100 at 477 %:** dots present and sharp. **Highlight changes** (C-100 over C-300): the dots blue
+     (added) where only C-100 has them, grey where both do; no new red, no false change.
+   - **Snapping and Auto Trace on C-100:** identical (10,805 snap segments, 35,347 trace subpaths), as designed (they read
+     `getOperatorList()`). QT's Auto Count rows: unchanged (they use no pdf.js). **Auto Count image mode on C-100** (the
+     circled keynote "2" in the stipple, searched on C-100): the same 3 places found before and after; raw candidates 24
+     → 35, and the two places other than the source score 0.75 and 0.70 instead of 1, because the template box now holds
+     the stipple dots the sheet really has around the source keynote and the other two keynotes do not sit in stipple.
+   - **Memory, 20 cycles (MB at cycle 20):** DPR 1.5 862/860/856 against round 5's 854; DPR 2 925/899/922 against 914.
+   - **Frames:** p95 16.7 to 16.8 ms in every pan at 477 %. At DPR 2, the first pan at 800 % had 5 or 6 frames over 33 ms
+     (worst 83 ms) in 2 of 3 runs; round 5's build (no fix) had the same, from the same code (the overlay tile decoder,
+     `createImageBitmap` and the paper-clearing `getImageData`, from before F52), on a 477 % pan in 1 of 2 runs; the base
+     build's single 800 % pan had none. Not the fix; left to F52b, which moves that work off the main thread.
+   - **Gates** (lint, typecheck, build) 0; **QT** passed (stamp qt-2cadbda3f754); **browser check** on the bench (F52 on,
+     sharp at 477 and 800 %, dots drawn) and on the same tree built with `VITE_OVERLAY_SHARP=0` (tiles only, as before);
+     `npm run check:round-dots` passes in the repo.
+   - **Windows (UTC, 2026-12-09):** the app's ten files saved at 02:07:00 to 02:07:01 (the dev server reloaded); the QT
+     from about 02:23 to 02:50 (app and api saves refused by the lock).
