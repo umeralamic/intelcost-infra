@@ -41312,3 +41312,30 @@ Count's raster.
      `npm run check:round-dots` passes in the repo.
    - **Windows (UTC, 2026-12-09):** the app's ten files saved at 02:07:00 to 02:07:01 (the dev server reloaded); the QT
      from about 02:23 to 02:50 (app and api saves refused by the lock).
+
+### D-1481 — The round-cap dot check becomes an app gate; F52 noted for staging; stipple-blind Auto Count to the backlog (the founder, 2026-12-09)
+
+**Why.** D-1480 2 left `npm run check:round-dots` as a check run by hand after a pdf.js upgrade. A pdf.js upgrade that
+drops the hook would then only warn in the console, and the dots would quietly go missing again.
+
+1. **A gate.** `gate-commit.sh app` runs `npm run check:round-dots` as the gate `round_dots`, right after `data_files` and
+   before lint (about a second; it loads only pdf.js and `roundCapDots.ts`). `gate-push.sh app` runs the same gates through
+   `--verify-head`, so a commit and a push both refuse a tree where the check fails. D-1480 2's "not a gate" is superseded;
+   the exception to D-70 stays this one check. The change to `gate-commit.sh` voids older pass stamps (D-1400). Proof: a
+   deliberate run in a scratch copy (the app at HEAD, pdf.js with `_renderPageChunk` renamed) that the gate refuses.
+2. **NOTE_FOR_ABDULLAH:** F52 and the round-cap dot fix approved for staging; no new migrations; the switch is build-time
+   (`VITE_OVERLAY_SHARP=0` and a rebuild turns F52 off); testers will see dot stipple on sheets at rest, as the PDF draws it.
+3. **Backlog:** Auto Count image mode to ignore fine stipple dots when matching templates (C-100's other two keynotes fell
+   to 0.70 and 0.75 with the dot fix), measured on a dense-stipple sheet.
+4. **Result (2026-12-09).**
+   - **The gate:** `gate round_dots npm run check:round-dots`, first of the app gates. Refused in a scratch copy (the app at
+     7723cbf, pdf.js with `_renderPageChunk` renamed): 3 checks FAIL, `round_dots` exit 1, "REFUSED: gate round_dots
+     exited 1: no pass stamp, no commit", no stamp written (log: `morning-report-2026-12-07/f52/D-1481-gate-refusal.log`).
+     Passed on the real app: `data_files=0 round_dots=0 lint=0 typecheck=0 build=0` on 7723cbf and on f050bb9.
+   - **App f050bb9 pushed** (7723cbf..f050bb9): the check's comments say it is a gate now.
+   - **NOTE_FOR_ABDULLAH** (`intelcost-infra/morning-report-2026-12-08/`, on disk) and **F53** in Planned: done.
+   - **Held: the infra commit of `gate-commit.sh` and the infra push.** The machine rebooted at 03:51 UTC; at about 04:10
+     every bench service started, the ones kept stopped too (api-b, app-b, app-prod, the fx stack). The bench api lost its
+     race with Postgres and stayed down from 04:11:20 to 04:53:59 (started again, not recreated: the stuck-api exception
+     of hard rule 11). With four polling dev servers on the same folders, the app serves each file in 6 to 12 s, and the
+     QT's sign-in page timed out at 30 s (exit 1, 0 FAIL rows). Stopping the extra services is the founder's call.
