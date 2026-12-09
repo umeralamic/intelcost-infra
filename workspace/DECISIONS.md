@@ -41523,3 +41523,28 @@ folders made the app serve each file in 6 to 12 s.
    stops at the boundary at the pond's inner corner. Purged 16:38:38 to 16:39:04. App saves: 15:35:34, 15:35:49, about
    15:36:00 (types.ts), 15:36:30 to 15:36:50 (VolumePanel, reportDoc, CoverageLayer), about 15:46:55 (type fix), 16:33:40 and
    16:33:55 (the 1 SF floor). Report and screenshots in morning-report-2026-12-07/d1487/ (out of git).
+6. **Sweep (the founder, 2026-12-09).** P08, Real bid A and Real bid B: every calculated sheet with a boundary, before and
+   after this decision's code, on throwaway copies (Real bid B added to copy_sources for the sweep and removed after).
+   No change anywhere: the exact cut replaced the clipper on no triangle; cut, fill, coverage, warnings and regions the same
+   to the cent. Report in morning-report-2026-12-07/d1487-sweep/ (out of git).
+
+### D-1488 — On a sheet graded only inside its features, the coverage % is measured as its warning and shading are (the founder, 2026-12-09)
+
+1. **Why.** The D-1487 sweep found Real bid A C12 and C13 (proposed grade of spots only, so graded only inside the
+   features, D-1151) reading "Coverage 51.8 %" and "61.9 % of the boundary" while only 620 SF and 1,964 SF were shaded as
+   missing. The saved coverage was the covered area over the whole boundary; the partial-coverage warning (D-1151) and the
+   shaded breakdown (D-1159) count the ground outside the features as reached, since the grade there is the existing
+   ground by design.
+2. **Rule.** The engine returns one coverage: (covered + the boundary's ground outside the features, when the grade stops at
+   them) over the boundary, at most 1. The warning fires from it, and the saved result, the panel, the report and the
+   workbook show it, so 1 − coverage of the boundary is the SF shaded as missing. A sheet graded over its whole boundary
+   (any proposed contour, or "Grade only inside features" off) adds nothing: its coverage is unchanged.
+3. **A saved result keeps its coverage** until its next Calculate.
+4. **Result.** Gates 0; quantity table passed (about 20:17 to 20:44:51 UTC). Offline, each sweep copy's saved inputs through
+   the app's own model (before, after): Real bid A C12 51.845 % to 99.528 % (620 SF missing, as shaded), C13 61.876 % to
+   86.480 % (1,964 SF, as shaded; its warning already read 86 %), C16 94.887 % unchanged (7,333 SF), Real bid B C09 74.410 %
+   unchanged (10,734 SF), P08 C-200 98.117 % unchanged (3,605 SF); cut and fill unchanged on all five; on every sheet
+   1 − coverage of the boundary equals the shaded SF. Browser: throwaway fx.equip.20261209204518, Real bid A copy a7b8786e
+   (20:45:42 to 20:46:54 UTC, original unchanged), Calculate on C12, C13, C16: the panel reads 99.5 %, 86.4 % and 94.8 %
+   (saved 99.528, 86.480, 94.887), cut and fill as before. Purged 20:50:39 to 20:51:04. App save: 20:16:10 to 20:16:11
+   (three files in one command). Report in morning-report-2026-12-07/d1488/ (out of git).
