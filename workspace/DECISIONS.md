@@ -41388,3 +41388,18 @@ folders made the app serve each file in 6 to 12 s.
    project c2bdd220, copied 07:37 to 07:38 UTC): the toolbar reads Scale, Viewport, Dimension; Snapshot and Dock are off
    by default, a browser holding older settings gets them hidden once, and showing them again sticks; the count shows on
    hover on all 8 counted rows; the As drawn bar reads "Opacity … Color [swatch]". App save window 07:35:14 UTC.
+   Pushed on the founder's word: app a1386eb, infra 04aece5.
+
+### D-1484 — Nothing on a sheet row is covered on hover (the founder, 2026-12-09)
+
+1. The bookmark star and the "in site" tag go the count's way (D-1483 3): at rest they sit in the row as before; on hover
+   or keyboard focus they step aside and the hover strip carries them, after the count and before the ruler and eye, so
+   each shows once and none is covered.
+2. The strip's copies are marked `data-bookmarked-hover` and `data-in-site-hover`; the resting ones keep their marks.
+3. Smoke on a throwaway copy, gates, then push app and infra mirror without asking again (the founder's word).
+4. **Result:** app saves 08:21:2x to 08:21:45 UTC (between the first and last of three saves the app did not compile,
+   about 20 s). Smoke on throwaway fx.equip.20261209082253's P08 copy (project 7f76da72, copied 08:23:23 to 08:24:41 UTC,
+   original unchanged): V-100 and C-100 bookmarked from the row menu; C-100 made "in site" by a one-sheet site
+   ("Smoke site", the site endpoint a stitch starts with). At rest each shows in the row; on hover the resting copy is
+   hidden and the strip's count, star and "in site" are each the topmost element at their centre. Throwaway purged.
+   Gates 0 throughout; quantity table passed 08:40:43 to 09:00:42 UTC. App 6f1e6ef pushed.
