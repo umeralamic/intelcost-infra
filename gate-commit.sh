@@ -8,7 +8,9 @@
 #                                                           commit; what a push needs after a merge, cherry-pick,
 #                                                           revert or rebase; gate-push.sh calls it)
 #
-# app: npm run lint, npm run typecheck, npm run build (host). api: ruff check ., ruff format --check ., mypy app and
+# app: npm run check:round-dots (D-1481: pdf.js still has the hook the round-cap dot fix uses, and the fix still draws
+# the dots; a pdf.js upgrade that drops it is refused, not only warned), npm run lint, npm run typecheck, npm run build
+# (host). api: ruff check ., ruff format --check ., mypy app and
 # alembic heads = exactly one head, in the bench api container after its own founder-active quiet (poetry on the
 # host instead, when it exists). Each gate runs with pipefail and its exit code is read; the first non-zero stops.
 #
@@ -315,6 +317,7 @@ elif [ "$repo_kind" = market ]; then
   gate lint npm run lint
   gate build npm run build
 elif [ "$repo_kind" = app ]; then
+  gate round_dots npm run check:round-dots
   gate lint npm run lint
   gate typecheck npm run typecheck
   gate build npm run build
