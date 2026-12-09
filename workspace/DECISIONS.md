@@ -41373,3 +41373,18 @@ folders made the app serve each file in 6 to 12 s.
    database answers. beat stayed down as designed and was started again by hand at 06:50:43 (it was running before).
    The containers' compose labels now differ from the file, so the next `docker compose up -d` recreates the normal
    services once (compose keeps Postgres's and MinIO's anonymous volumes across it).
+
+### D-1483 — Four toolbar and panel touches (the founder, 2026-12-09)
+
+1. **Toolbar:** the Scale group reads Scale, Viewport, Dimension (Viewport beside Scale; Dimension last).
+2. **As drawn bar:** the colour swatch gets its name: "Color" before it, as "Opacity" before its slider.
+3. **Sheets panel:** the green count of items measured on a sheet shows on hover too. The hover strip (ruler, eye) is
+   drawn over the row's end with the row's fill and covered the count on rows whose end was narrower at rest (no scale,
+   markups shown). The count now sits at the strip's start on hover, and the resting one steps aside, so it shows once.
+4. **Snapshot and Dock hidden by default**, shown again from Settings > Toolbar. Settings live in each browser: a
+   browser with saved settings gets them hidden once (`toolbar.hiddenOnce` records it), and a person who shows them again
+   keeps them.
+5. **Result:** app a1386eb (gates 0 throughout). Smoke on a throwaway's P08 copy (fx.equip.20261209073552,
+   project c2bdd220, copied 07:37 to 07:38 UTC): the toolbar reads Scale, Viewport, Dimension; Snapshot and Dock are off
+   by default, a browser holding older settings gets them hidden once, and showing them again sticks; the count shows on
+   hover on all 8 counted rows; the As drawn bar reads "Opacity … Color [swatch]". App save window 07:35:14 UTC.
