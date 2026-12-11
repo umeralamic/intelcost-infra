@@ -41569,3 +41569,23 @@ folders made the app serve each file in 6 to 12 s.
    its right (so drawn above it). Select: a click on the Linear, and 1 px off it, picks the Linear (it had picked the Area);
    1 px outside the Area's edge, on it, and inside, the Area. Purged 00:22:39 to 00:23:02. App saves: 23:34:39 (geometry.ts,
    the new helper first) and 23:34:52 (hit.ts). Screenshot in morning-report-2026-12-07/d1489/ (out of git).
+
+### D-1490 — Wheel zoom off the sheet holds the sheet's nearest point; at or below the fit the sheet is centred (the founder, 2026-12-11)
+
+1. **Why.** The wheel zoom held still the canvas point under the cursor, unclamped (legacy's anchored pan), even on the
+   grey canvas around the sheet. Zooming in there pushed the sheet away from the cursor and off the view; zooming out
+   pulled it towards the cursor and left it there, below the fit too, half off the canvas. Measured on a throwaway G-001
+   copy at 14 %: the cursor 120 px above the sheet, three wheel pairs in moved the sheet's top 269, 323, 401, 515 px; twelve
+   ticks out near the canvas's foot left it at 10 % with most of it below the canvas.
+2. **Rule.** (a) The wheel holds the point of the sheet nearest the cursor: the point under it on the sheet (unchanged),
+   the nearest point of the sheet's edge off it. (b) At or below the fit zoom (within half a percent), the sheet is
+   centred, through the gesture and at its landing, whatever the zoom came from (wheel, button, key). Above the fit,
+   nothing else changes: no pan is clamped.
+3. **Result.** Gates 0 (via gate-commit); quantity table passed (13:18 to 13:43 UTC, stamp qt-599a05a29b5f). Browser:
+   throwaway fx.equip.20261211130615, P08 copy eb4ca008 (original unchanged), G-001 at its fit 14 %. Cursor 120 px above the
+   sheet, six wheel ticks in to 44 %: the sheet's top held at 269 px (it had gone to 515). Fourteen ticks out with the cursor
+   near the canvas's foot: eased to the centre and landed centred at 10 % ([471, 350], the canvas's middle; it had parked
+   at [471, 813], mostly off the canvas), no frame's step larger than a zoom-in's own. Four more out: still centred. On the
+   sheet, three ticks in and out at (500, 400): the page point under the cursor held (0.1867, 0.2439 before and after).
+   Purged 13:45:54 UTC. App saves 13:16:03, 13:16:17, 13:17:55 and 13:18:09 UTC (each a whole working change, the app
+   compiling throughout).
