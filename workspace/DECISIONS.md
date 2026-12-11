@@ -41548,3 +41548,24 @@ folders made the app serve each file in 6 to 12 s.
    (20:45:42 to 20:46:54 UTC, original unchanged), Calculate on C12, C13, C16: the panel reads 99.5 %, 86.4 % and 94.8 %
    (saved 99.528, 86.480, 94.887), cut and fill as before. Purged 20:50:39 to 20:51:04. App save: 20:16:10 to 20:16:11
    (three files in one command). Report in morning-report-2026-12-07/d1488/ (out of git).
+
+### D-1489 — Overlapping pick bands: the line nearest the click wins (the founder, 2026-12-10)
+
+1. **Why.** A Linear drawn just outside an Area's perimeter could not be picked: a click on it selected the Area. An
+   Area is hit inside it or within 0.008 of the page from its edge (D-61, legacy's tolerance), outside the edge too, and
+   the hit test returns the topmost shape first; with the Area drawn above the Linear, the Area's edge band took every
+   click on the Linear lying within it.
+2. **Rule.** A click that reaches a shape only by its line (a Linear run, an Area's edge from outside it, a deduct's
+   outline) does not end the pick: the shapes beneath are still tested, and of every shape reached by its line, the one
+   whose line is nearest the click wins (ties to the topmost). A click inside an Area's positive ends the pick: the Area,
+   unless a line above it already reached the click and lies nearer than the Area's own edge. A count mark ends it as
+   before (a line above it already reached wins, as the topmost did). Nothing else changes: an Area is still picked
+   inside it and within the band of its edge where no nearer line lies; draw order (D-1298) still decides between
+   interiors. Offline, an Area with a Linear 0.004 outside its edge, either above the other: a click on the Linear, or
+   nearer it, picks the Linear; on the Area's edge, nearer it or just inside, the Area; deep inside, the Area; on a count
+   mark, the mark, as before.
+3. **Result.** Gates 0; quantity table passed (23:47:22 to 00:17:46 UTC). Browser: throwaway fx.equip.20261211001818, P08
+   copy ad5f5e67 (00:18:45 to 00:19:58 UTC, original unchanged), G-001 at 1" = 20', 14 %: a Linear drawn, then an Area 4 px to
+   its right (so drawn above it). Select: a click on the Linear, and 1 px off it, picks the Linear (it had picked the Area);
+   1 px outside the Area's edge, on it, and inside, the Area. Purged 00:22:39 to 00:23:02. App saves: 23:34:39 (geometry.ts,
+   the new helper first) and 23:34:52 (hit.ts). Screenshot in morning-report-2026-12-07/d1489/ (out of git).
