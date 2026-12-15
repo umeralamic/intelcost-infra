@@ -122,6 +122,9 @@ services:
   api:
     # Back on a Docker or machine start, and again after an exit (D-1482).
     restart: unless-stopped
+    # Public resolvers for S3 (D-1495): Docker Desktop's forwarder dropped bucket lookups now and then, failing
+    # jobs and quantity tables. Service names (postgres, redis) still resolve through Docker's own DNS.
+    dns: [1.1.1.1, 8.8.8.8]
     build:
       context: ../intelcost-app-fastapi
       # The dev stage carries ruff and mypy, so the api gates run in here:
@@ -258,6 +261,8 @@ services:
   worker:
     # Back on a Docker or machine start, and again after an exit (D-1482).
     restart: unless-stopped
+    # As the api's (D-1495); worker-pages, worker-previews and worker-ocr extend this service and inherit it.
+    dns: [1.1.1.1, 8.8.8.8]
     build:
       context: ../intelcost-app-fastapi
     # watchfiles gives celery 10 s to stop warm (--sigint-timeout 10), the same as compose's own

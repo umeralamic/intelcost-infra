@@ -41642,3 +41642,56 @@ folders made the app serve each file in 6 to 12 s.
    notice; C-200 before "Scale: 1" = 30'"; the cluster holds Zoom in, Zoom out, Zoom to fit, Zoom window. The percentage
    opened the zoom menu inside the window (bottom 892 of 900 px), 50% applied, Zoom in from the cluster read 63%, Zoom to
    fit 14%. Throwaway purged 11:11:28 UTC.
+
+### D-1494 — Cost components in the measurement dialog, a sixth kind "Other", and copies that keep them (the founder, 2026-12-15; F54)
+
+1. **Why.** A measurement's cost components could be added only from the Estimating tab or the Takeoff panel's
+   right-click menu, after the item existed. The measurement dialog had Sub-items but no costs. The component formula's
+   Insert menu offered no named dimensions, no This measurement values and no way to make a variable.
+2. **Rule.** (a) The Linear, Segment, Area and Count dialogs ("Name this … Measurement" and Properties) gain a
+   Cost Components section under Sub-items: one row per component (kind icon, name, quantity and unit, total) and a
+   **Create component** button. Each component is its own record and opens its own kind's dialog, one component per
+   dialog (not a grid like sub-items). Closed or open is kept per person, as Sub-items' is.
+   (b) Create component opens a kind picker: Labor, Material, Equipment, Subcontract, Disposal, Other, each with its
+   glyph and a line saying what it is for. The pick opens that kind's existing component dialog.
+   (c) A new component's quantity formula defaults to QTY, in the measurement's unit.
+   (d) In "Name this … Measurement" the components are drafts held on the measurement draft and written when Create
+   makes the item, on every creation path (first shape, Create with nothing drawn, Manual quantity, Auto Count),
+   once per item. Cancel discards them; the discard guard names them. Equipment's dialog says "The equipment spread
+   applies when you press Create." and the spread runs once the item is saved. In Properties a component is saved
+   when its own dialog saves.
+   (e) The component formula's Insert menu offers what the sub-items editor's does: Values, Derived (This
+   measurement), Dimensions (the named dimensions, the draft's in create mode), Variables, then **New variable…**,
+   the sub-items editor's form, inserting the new variable. One shared menu for both editors.
+   (f) A sixth kind, **Other** (permits, testing, survey, freight, allowances): quantity × unit price only. In the
+   api's kinds, the Estimating tab, the reports and the Excel export with the other five. No further kinds. The
+   kind column is text with no check constraint: no migration.
+   (g) Copying a measurement (the toolbar's Copy, Duplicate, and every path that duplicates an item) copies its cost
+   components as new records on the copy.
+   (h) The api refuses to delete a named dimension that a cost component's formula uses, as it does for a sub-item's.
+   (i) Proof in the quantity table: for each of the four tools, the section's total equals the Estimating tab's for
+   that item, with one component whose formula reads a dimension and one reading a new variable.
+   (j) Browser checks added by the founder: deleting a measurement removes its cost components (no orphans in the
+   Estimating tab), and Undo brings the measurement back with its components and the tab's total as before. The api
+   cascades the delete and the item snapshot (D-73) holds the components already: the checks prove it, and a gap
+   found is fixed in the block that finds it.
+3. **Plan.** Blocks A (shared Insert menu, New variable), B (Other), C (the section and the picker), D (drafts on
+   Create), E (copies), F (dimension guard), G (quantity table rows); about 16 h with the checks. Spec:
+   docs/tasks/cost_components_dialog_tasks.md.
+4. **Result.** Pending.
+
+### D-1495 — Every S3 client retries a transient network or DNS error: 3 tries, standard backoff (the founder, 2026-12-15)
+
+1. **Why.** Two quantity tables failed this morning on S3 lookups: the router's DNS dropped one lookup in four
+   (15 of 60 failed at 11:50 UTC). The founder moved Windows to 1.1.1.1 and 8.8.8.8: 60 of 60 from the host, the api
+   and a worker at 11:56 UTC, so the containers needed no restart and no compose `dns:` change. A failed lookup
+   should still not fail a job.
+2. **Rule.** Both clients in `core/storage.py` retry a connection or DNS error in botocore's standard mode (short
+   jittered backoff), at least 3 tries: the data-bucket client goes from 2 to 3; the uploads client, which had
+   botocore's default (legacy mode, 5 attempts), keeps 5 in standard mode rather than dropping to 3, which would
+   weaken it.
+   Honest limit: an outage longer than the backoff (both of this morning's ran past 30 s) still fails; the DNS fix is
+   what prevents those.
+3. **Proof.** A read through each client with the bucket's lookup forced to fail on the first try only: it succeeds
+   on the second, and the attempt count is 2.
+4. **Result.** Pending.
