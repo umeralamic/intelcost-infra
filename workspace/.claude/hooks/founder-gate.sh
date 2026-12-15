@@ -60,6 +60,20 @@ stamp="${INTELCOST_FOUNDER_STAMP:-$root/.private/founder-quiet.stamp}"
 locks="${INTELCOST_LOCKS:-$root/.locks}"
 pass="${INTELCOST_GATE_PASS:-$root/.private/gate-pass}"
 max_age=120
+grant="$root/.private/founder-grant.stamp"
+
+# D-1492: a grant comes only from the founder's own message (founder-grant.sh, a UserPromptSubmit hook). Any edit,
+# write or shell call that names the grant (its stamp, its hook, running the hook by hand) is refused.
+case "$input" in
+  *[Ff]ounder-[Gg]rant*)
+    mkdir -p "$root/.private" 2>/dev/null
+    printf '%s refused: a call naming the founder grant\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$root/.private/founder-gate.log" 2>/dev/null
+    printf '%s\n' "Blocked by D-1492: this call names the founder gate override (its stamp or its hook). Only the founder's own
+message saying \"override gate\" grants it, through the UserPromptSubmit hook; the session never makes, edits or
+removes a grant, and changing the grant hook is the founder's call." >&2
+    exit 2
+    ;;
+esac
 
 # Nothing names the app, the api, alembic, docker or a commit: not gated (the common case, decided without node).
 shopt -s nocasematch
@@ -244,28 +258,42 @@ nothing is killed)."
 fi
 
 now=$(date -u +%s)
+# D-1492: the founder's own message "override gate" (founder-grant.sh, a UserPromptSubmit hook) leaves an expiry in
+# the grant stamp. Until then a gated call passes without a quiet, the quiet stamp is not spent, and each pass is
+# logged. The QT lock above, the worker import check below and the commit and push gates still apply.
+granted=''
+if [ -f "$grant" ]; then
+  until_at=$(tr -dc '0-9' <"$grant" 2>/dev/null)
+  [ -n "$until_at" ] && [ "$now" -le "$until_at" ] && granted="$until_at"
+fi
 at=''
 [ -f "$stamp" ] && at=$(tr -dc '0-9' <"$stamp" 2>/dev/null)
-if [ -n "$at" ]; then
-  age=$((now - at))
-  if [ "$age" -ge -5 ] && [ "$age" -le "$max_age" ]; then
-    # D-1415 (the founder's D-1411 "Add"): before a save of api Python, the workers must still import with the new
-    # content. Refused, the stamp is not spent, so the corrected save goes through on the same quiet.
-    if [ -n "$import_check" ]; then
-      why=$(printf '%s' "$input" | node "$here/worker-import-check.js" 2>/dev/null)
-      if [ $? -ne 0 ]; then
-        refuse "${what}: the worker import check failed (${why:-no reason given})" \
-          "Blocked by D-1415 (the worker import check): ${what}.
+age=''
+[ -n "$at" ] && age=$((now - at))
+if [ -n "$granted" ] || { [ -n "$age" ] && [ "$age" -ge -5 ] && [ "$age" -le "$max_age" ]; }; then
+  # D-1415 (the founder's D-1411 "Add"): before a save of api Python, the workers must still import with the new
+  # content. Refused, the stamp is not spent, so the corrected save goes through on the same quiet.
+  if [ -n "$import_check" ]; then
+    why=$(printf '%s' "$input" | node "$here/worker-import-check.js" 2>/dev/null)
+    if [ $? -ne 0 ]; then
+      refuse "${what}: the worker import check failed (${why:-no reason given})" \
+        "Blocked by D-1415 (the worker import check): ${what}.
 With this content the workers' modules do not import, so every worker and beat would stop on the reload:
   ${why:-the check gave no reason}
 Fix the content and save again (the quiet stamp was not spent)."
-      fi
     fi
-    # D-1284: one quiet, one save. The stamp is spent here, so the next save in a batch runs
-    # founder-active again, and stops the batch if the founder became active.
-    rm -f "$stamp" 2>/dev/null
+  fi
+  if [ -n "$granted" ]; then
+    printf '%s passed under the founder override (until %s): %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      "$(date -u -d "@$granted" +%H:%M:%SZ 2>/dev/null || echo "$granted")" "$what" >>"$root/.private/founder-gate.log" 2>/dev/null
     exit 0
   fi
+  # D-1284: one quiet, one save. The stamp is spent here, so the next save in a batch runs
+  # founder-active again, and stops the batch if the founder became active.
+  rm -f "$stamp" 2>/dev/null
+  exit 0
+fi
+if [ -n "$age" ]; then
   state="${age} s old"
 else
   state="missing"
@@ -276,5 +304,6 @@ An app or api source save, a bench migration, or a docker exec / cp / run into o
 (D-1279) needs a \"quiet\" from founder-active at most ${max_age} s old (the stamp is ${state}). From
 intelcost-infra/ run:
   INTELCOST_GUARD_LIST=\"E:/Intelcost/.private/guard-list.json\" ./founder-active.sh
-Quiet (exit 0): retry within 2 minutes. Active or unknown: tell the founder and wait (D-1252, D-1254).
+Quiet (exit 0): retry within 2 minutes. Active or unknown: tell the founder and wait (D-1252, D-1254),
+unless he grants the override: his own message saying \"override gate\" lifts this for 30 minutes (D-1492).
 The rule (not this hook) asks the same quiet before an npm install in the app (D-1276)."

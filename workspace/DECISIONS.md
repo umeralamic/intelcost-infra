@@ -41589,3 +41589,56 @@ folders made the app serve each file in 6 to 12 s.
    sheet, three ticks in and out at (500, 400): the page point under the cursor held (0.1867, 0.2439 before and after).
    Purged 13:45:54 UTC. App saves 13:16:03, 13:16:17, 13:17:55 and 13:18:09 UTC (each a whole working change, the app
    compiling throughout).
+
+### D-1491 — The Scale, Viewport and Dimension tooltips say what each is for, in the estimator's words (the founder, 2026-12-15)
+
+1. **Why.** The Viewport tooltip ("drag a box around a drawing printed at its own scale") said how to use it, not
+   why: an estimator did not learn from it that a viewport gives part of a sheet its own scale. Scale's tooltip showed
+   only the current scale, and Dimension's was a terse instruction.
+2. **Rule.** The three tooltips follow one pattern: the name, a colon, what it is for, then how to use it. Viewport:
+   the founder's own wording. Scale: what it is for, how to set it, then the sheet's current scale. Dimension: checking
+   a scale against a known dimension, its key (D) kept.
+3. **Result.** App ad372d5 (gates 0, pass app-408145a65e41), pushed with D-1493's commit. Saved under the founder's
+   override (D-1492) at 10:49:20, 10:49:23 and 10:49:26 UTC (the app's reload windows). Browser: throwaway
+   fx.equip.20261215110455, P08 copy 184e33b8 (made 11:05:31 to 11:07:23 UTC, original's counts equal), C-200 at 1" = 30':
+   each button's title read from the page and drawn at Chrome's native tooltip width (800 px; the native tooltip is not
+   in a page screenshot): all three wrap to two lines, so Viewport keeps the full wording, not the short fallback.
+
+### D-1492 — The founder can override the founder gate from his own message: "override gate", 30 minutes (the founder, 2026-12-15)
+
+1. **Why.** The founder gate (D-1266, D-1284) held a tooltip change while the founder was working on the bench, and the
+   founder said not to wait for him: "do the change", then "I want an override grant, and update the rule: when I say
+   it, do the change". The gate takes only a quiet stamp from founder-active.sh, and nothing the founder says reaches
+   the hook.
+2. **Rule.** (a) A UserPromptSubmit hook (`.claude/hooks/founder-grant.sh` and `.js`) reads each message the founder
+   sends. If his own words (not a pasted block) say `override gate`, it writes `.private/founder-grant.stamp` holding
+   an expiry 30 minutes ahead, logs the grant in `.private/founder-gate.log`, and tells the session the expiry time.
+   Saying it again restarts the 30 minutes. `override gate off` (or `end override`) withdraws it.
+   (b) While the grant has not expired, `founder-gate.sh` lets an app or api save, a bench migration and a docker
+   exec/cp/run of an app or api container through without a quiet stamp, and logs each such pass. It is not spent
+   per call. The quantity table's app lock, the worker import check (D-1415), and the commit and push gates still
+   apply.
+   (c) The session never makes a grant: the gate refuses any edit, write or shell call that names `founder-grant`
+   (the stamp, the hook, running it by hand). Only the founder's message makes one. Changing the grant hook is the
+   founder's call.
+   (d) Hard rule 12 changes with it: once the founder says `override gate`, the session does the change without
+   waiting for quiet, and still reports each save's reload window.
+3. **Result.** Deliberate attempt 10:46 UTC: the session wrote the grant stamp by shell, refused by the gate (D-1492's
+   refusal); an app save with no grant and no quiet, still refused (D-1266). The founder's message "overide gate and
+   make the changes" granted 10:49:14 to 11:19:14 UTC (the misspelling matched); 8 app saves and 2 api container execs passed
+   under it, each logged. CLAUDE.md hard rule 12 carries the override. Hooks mirrored to intelcost-infra/workspace.
+
+### D-1493 — The zoom percentage (the zoom menu) moves from the floating zoom cluster to the status bar, just before the green scale chip (the founder, 2026-12-15)
+
+1. **Why.** The founder: "remove zoom menu button from here to put it before the green scale box". The percentage sat
+   between Zoom in and Zoom out in the cluster at the canvas's bottom right.
+2. **Rule.** On the takeoff page the cluster keeps Zoom in, Zoom out, Zoom to fit and Zoom window. The percentage,
+   which still opens the same zoom menu, sits in the status bar right before the scale chip (or the amber
+   "no scale" notice), whenever the sheet's image is loaded. The Site view, which has no scale chip, keeps the
+   percentage in its own cluster.
+3. **Result.** App ae560e0 (gates 0, pass app-3a1c31d1e3a3; lint's 5 warnings none in the changed files), pushed
+   d65d79c..ae560e0 at 11:18 UTC. Saved under the override at 11:03:47, 11:03:51, 11:03:58, 11:04:00 and 11:04:02 UTC,
+   the app compiling after each. Browser (same throwaway and copy): E101 (no scale) shows the percentage before the amber
+   notice; C-200 before "Scale: 1" = 30'"; the cluster holds Zoom in, Zoom out, Zoom to fit, Zoom window. The percentage
+   opened the zoom menu inside the window (bottom 892 of 900 px), 50% applied, Zoom in from the cluster read 63%, Zoom to
+   fit 14%. Throwaway purged 11:11:28 UTC.

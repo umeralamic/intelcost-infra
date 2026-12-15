@@ -112,7 +112,12 @@ No comparison against the legacy app before building a screen (D-1307): legacy i
      carrying an unrun migration must not reach it first.
    - **Look before saving:** before saving api or app source (a save reloads what the founder's browser uses), or
      restarting a service, run `./founder-active.sh` from `intelcost-infra/` (founder activity in the api log's
-     last 10 minutes). Active or unknown: tell the founder and wait instead of saving. **The same before an
+     last 10 minutes). Active or unknown: tell the founder and wait instead of saving. **The founder's override
+     (D-1492):** when the founder's own message says `override gate`, do the change without waiting for quiet. A
+     UserPromptSubmit hook reads his message (pasted blocks do not count) and grants the gate for 30 minutes (saying it
+     again restarts them; `override gate off` ends it). The QT lock, the worker import check and the commit and push
+     gates still apply, and the report still names each save's reload window. The session never makes, edits or removes
+     a grant: the gate refuses any call that names it. **The same before an
      `npm install` in the app and a `docker exec` or `docker cp` into a bench app or api container** (D-1276,
      D-1272 7, D-1279): an install reloads the app's dev server (a new dependency may need its image rebuilt), and a
      copy or command inside a running container can reach what it serves. The rule, not the hook, covers `npm install`.
