@@ -140,6 +140,7 @@ try {
     const comps = await import("/src/lib/estimate/components.ts");
     const alloc = await import("/src/lib/estimate/equipmentAllocation.ts");
     const envs = await import("/src/lib/estimate/componentEnv.ts");
+    const host = await import("/src/lib/estimate/equipment/host.ts");
     const workbook = await import("/src/lib/estimate/workbook.ts");
     const removal = await import("/src/lib/estimate/componentRemoval.ts");
     const bid = await import("/src/lib/estimate/bidSummary.ts");
@@ -561,6 +562,21 @@ try {
           return { matKey: fee.matKey, kind: fee.kind ?? "material", unit: fee.unit, tons: e.qty, total: e.total };
         }
         return {};
+      }
+      if (c.kind === "section") {
+        // F54 (D-1494): Properties' Cost Components section and the Estimating tab's leaf line, each as its screen calls
+        // the engine (ProjectTakeoff's propertiesCostSection, EstimatingView's leafCost), and the section's rows added.
+        const ctx = { items: envItems, scales: envs.sheetScales([envSheet]), vars: new Map(c.vars) };
+        const item = envItems.find((i) => i.uuid === c.host);
+        const unitWastage = new Map();
+        const env = envs.componentEnv(item.uuid, item.effective_quantity, ctx);
+        const evals = host.evaluateHost(c.components, env, { lib: null, spread: null, qtyUnit: item.unit });
+        const section = costing.asShown(costing.computeLineCost({ quantity: item.effective_quantity, unit: item.unit, input: undefined, unitWastage, multiplier: 1, components: evals, netQty: item.effective_quantity, rules: 1 })).itemCost;
+        const lineEnv = envs.componentEnv(item.uuid, item.effective_quantity, ctx);
+        const lineEvals = host.evaluateHost(c.components, lineEnv, { lib: null, spread: null, qtyUnit: item.unit, burden: undefined });
+        const estimating = costing.asShown(costing.computeLineCost({ quantity: item.effective_quantity, unit: item.unit, input: undefined, unitWastage, multiplier: 1, components: lineEvals, netQty: item.effective_quantity, equipmentAllocation: null, equipmentAllocationParts: undefined, burdenFallback: undefined, rules: 1 })).itemCost;
+        const rows = Math.round(evals.reduce((t, e) => t + e.total, 0) * 100) / 100;
+        return { section, estimating, rows };
       }
       if (c.kind === "env") {
         const ctx = { items: envItems, scales: envs.sheetScales([envSheet]), vars: new Map(c.vars) };

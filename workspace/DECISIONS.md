@@ -41678,7 +41678,18 @@ folders made the app serve each file in 6 to 12 s.
 3. **Plan.** Blocks A (shared Insert menu, New variable), B (Other), C (the section and the picker), D (drafts on
    Create), E (copies), F (dimension guard), G (quantity table rows); about 16 h with the checks. Spec:
    docs/tasks/cost_components_dialog_tasks.md.
-4. **Result.** Pending.
+4. **Result.** Built 2026-12-15, all seven blocks, no migration. App a82afd1 (A), 4fcaaa4 (B), 2b8886c (C), b92c445
+   (D, E); api 910f704 (B), beccbe6 (F); infra (G). Gates 0 on each; the quantity table passed after B, C, D–F and G
+   (`qt-638bd57ff74f`: 97 cost rows right to the cent, the four new ones section = Estimating for Linear 1,155,
+   Segment 570, Area 825.56, Count 450, each with a dimension formula and a variable formula). Browser, on a throwaway
+   copy: Other in the column, report and export; the section and picker in Properties; drafts written on Create;
+   Duplicate and Paste as new item copy the components; the api refuses deleting a used dimension (409, and the
+   dialog names the component); deleting a measurement leaves no orphan in Estimating, Undo restores it and the total
+   ($1,198.83 → $1,721.53); drawn Linear, Segment, Area and Count items with a dimension formula and a New variable
+   formula show the same total in the section and the Estimating tab ($500.00, $8,994.07, $317,798.38, $448.00).
+   Found and fixed in E: a duplicate's Properties listed no components until a reload (the lists are now refreshed).
+   Left as seen: a draft row shows "—" for quantity until Create; the paste-as-new dialog does not list the source's
+   components (they arrive on Create). Log: `intelcost-infra/morning-report-2026-12-15/RUN_LOG.md`.
 
 ### D-1495 — Every S3 client retries a transient network or DNS error: 3 tries, standard backoff (the founder, 2026-12-15)
 
@@ -41686,12 +41697,21 @@ folders made the app serve each file in 6 to 12 s.
    (15 of 60 failed at 11:50 UTC). The founder moved Windows to 1.1.1.1 and 8.8.8.8: 60 of 60 from the host, the api
    and a worker at 11:56 UTC, so the containers needed no restart and no compose `dns:` change. A failed lookup
    should still not fail a job.
-2. **Rule.** Both clients in `core/storage.py` retry a connection or DNS error in botocore's standard mode (short
-   jittered backoff), at least 3 tries: the data-bucket client goes from 2 to 3; the uploads client, which had
-   botocore's default (legacy mode, 5 attempts), keeps 5 in standard mode rather than dropping to 3, which would
-   weaken it.
+2. **Rule.** Both clients in `core/storage.py` state their retries as `total_max_attempts` (every try counted;
+   botocore's `max_attempts` counts only the retries) in standard mode (short jittered backoff, connection and DNS
+   errors retried): the uploads client 5 tries, the data client 3. **Found in the proof:** both already met "3 tries"
+   before this decision. The data client's `max_attempts: 2` was 3 tries in all; the uploads client's default was
+   legacy mode at 5 tries, which retries connection errors too. The change makes the policy explicit and moves the
+   uploads client to standard backoff; this morning's failures were outages longer than any retry window.
    Honest limit: an outage longer than the backoff (both of this morning's ran past 30 s) still fails; the DNS fix is
    what prevents those.
 3. **Proof.** A read through each client with the bucket's lookup forced to fail on the first try only: it succeeds
    on the second, and the attempt count is 2.
-4. **Result.** Pending.
+4. **Result.** Proof 12:48 UTC in the bench api (a script piped in, not kept): head_bucket on the uploads bucket and
+   list_objects_v2 on the data bucket, each host's first getaddrinfo raising gaierror −2: both 200 with
+   RetryAttempts 1, two lookups per host; config `{'total_max_attempts': 5, 'mode': 'standard'}` and
+   `{'total_max_attempts': 3, 'mode': 'standard'}`. (The first try at `max_attempts` 5 and 3 read back 6 and 4 total:
+   corrected before the commit.) Api gates 0 (pass api-74e08bccd816). Api saves about 12:43, 12:44:30 and 12:47:37 UTC: the
+   api was down to 12:43:58, 12:45:09 and 12:48:13 (reload windows). Bench DNS: api and workers given 1.1.1.1 and
+   8.8.8.8 in the compose (infra 91c4742, pushed); recreated 12:15:07, api back 12:16:10; 120 of 120 lookups clean in
+   each after.

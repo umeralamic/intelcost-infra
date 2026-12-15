@@ -57,7 +57,29 @@ export const ENV_ITEMS = [
   },
   { uuid: "rebar", name: "Rebar", type: "sf", effective_quantity: 100, parent_uuid: "slab", formula_qty: 100, is_reference: false, geometries: [], dimensions: [] },
   { uuid: "mesh", name: "Mesh", type: "sf", effective_quantity: 50, parent_uuid: "slab", formula_qty: 50, is_reference: false, geometries: [], dimensions: [] },
+  // F54 (D-1494): one measurement per tool, each with one named dimension, for the Cost Components section's rows.
+  ...[
+    ["f54-linear", "lf", "LF", 40, "Wall Height", 9, "FT"],
+    ["f54-segment", "lf", "LF", 25, "Depth", 2, "FT"],
+    ["f54-area", "sf", "SF", 200, "Thickness", 6, "IN"],
+    ["f54-count", "count", "EA", 12, "Height", 3, "FT"],
+  ].map(([uuid, type, unit, qty, name, value, dimUnit]) => ({
+    uuid,
+    name: uuid,
+    type,
+    unit,
+    effective_quantity: qty,
+    parent_uuid: null,
+    formula_qty: null,
+    is_reference: false,
+    geometries: [],
+    dimensions: [{ local_key: "d1", name, kind: "vertical", semantic_role: null, value, unit: dimUnit, raw: String(value), position: 0 }],
+  })),
 ];
+/** F54's variable, made from the formula's New variable… (D-1494). */
+const WASTE = "54545454-5454-5454-5454-545454545454";
+/** A crew of one at $40/h, so many units an hour. */
+const crewOf = (perHour) => component("labor", { crew: [{ role: "Laborer", count: 1, hourly_wage: 40 }], production_rate: perHour, production_basis: "units_per_hr", crew_day_hours: 8 });
 
 // Wall: 40 LF at 0.5 MH/LF, $40/h, $3/LF material, $100 subcontract.
 const WALL = rates({ unit_man_hours: 0.5, hourly_wage: 40, unit_material_cost: 3, subcontract_cost: 100 });
@@ -149,6 +171,50 @@ export const COST_CASES = [
     vars: [],
     components: [component("material", { qty_formula: "PARENT+[mesh]", unit_price: 1 })],
     expect: { totalMaterialCost: 250, itemCost: 250 },
+  },
+
+  // --- The Cost Components section (F54, D-1494): its total is the Estimating tab's -----------------
+  // Each row priced twice, as Properties' section prices the item and as the Estimating tab prices its leaf line,
+  // and the section's own rows added; all three equal the hand answer. Waste Factor (the new variable) is 1.1.
+  // Linear 40 LF, Wall Height 9 FT: labour 40 / 10 LF/h = 4 h × $40 = $160; material {Wall Height} × QTY = 360 at
+  // $2 = $720; other {Waste Factor} × 10 = 11 at $25 = $275. $1,155.
+  {
+    id: "f54-section-linear",
+    kind: "section",
+    host: "f54-linear",
+    vars: [[WASTE, 1.1]],
+    components: [crewOf(10), component("material", { qty_formula: "{dim:d1}*QTY", unit_price: 2 }), component("other", { qty_formula: `{var:${WASTE}}*10`, unit_price: 25 })],
+    expect: { section: 1155, estimating: 1155, rows: 1155 },
+  },
+  // Segment 25 LF, Depth 2 FT: labour 25 / 5 = 5 h × $40 = $200; material 2 × 25 = 50 at $3 = $150; other 1.1 × 20 =
+  // 22 at $10 = $220. $570.
+  {
+    id: "f54-section-segment",
+    kind: "section",
+    host: "f54-segment",
+    vars: [[WASTE, 1.1]],
+    components: [crewOf(5), component("material", { qty_formula: "{dim:d1}*QTY", unit_price: 3 }), component("other", { qty_formula: `{var:${WASTE}}*20`, unit_price: 10 })],
+    expect: { section: 570, estimating: 570, rows: 570 },
+  },
+  // Area 200 SF, Thickness 6 IN = 0.5 ft: labour 200 / 50 = 4 h × $40 = $160; material 200 × 0.5 / 27 = 3.7037 CY at
+  // $150 = $555.56; other 1.1 × 100 = 110 at $1 = $110. $825.56.
+  {
+    id: "f54-section-area",
+    kind: "section",
+    host: "f54-area",
+    vars: [[WASTE, 1.1]],
+    components: [crewOf(50), component("material", { qty_formula: "QTY*{dim:d1}/27", unit_price: 150 }), component("other", { qty_formula: `{var:${WASTE}}*100`, unit_price: 1 })],
+    expect: { section: 825.56, estimating: 825.56, rows: 825.56 },
+  },
+  // Count 12 EA, Height 3 FT: labour 12 / 2 = 6 h × $40 = $240; material 3 × 12 = 36 at $4 = $144; other 1.1 × 12 =
+  // 13.2 at $5 = $66. $450.
+  {
+    id: "f54-section-count",
+    kind: "section",
+    host: "f54-count",
+    vars: [[WASTE, 1.1]],
+    components: [crewOf(2), component("material", { qty_formula: "{dim:d1}*QTY", unit_price: 4 }), component("other", { qty_formula: `{var:${WASTE}}*QTY`, unit_price: 5 })],
+    expect: { section: 450, estimating: 450, rows: 450 },
   },
 
   // --- Seed from… an assembly (D-243): a seeded sub-item costs what the assembly's does --
