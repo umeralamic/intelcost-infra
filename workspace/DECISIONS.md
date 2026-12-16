@@ -41715,3 +41715,23 @@ folders made the app serve each file in 6 to 12 s.
    api was down to 12:43:58, 12:45:09 and 12:48:13 (reload windows). Bench DNS: api and workers given 1.1.1.1 and
    8.8.8.8 in the compose (infra 91c4742, pushed); recreated 12:15:07, api back 12:16:10; 120 of 120 lookups clean in
    each after.
+
+### D-1496 — Draft cost components show their live quantity and total; a new Other in the dialog starts at 1 LS (the founder, 2026-12-15; F54 follow-up)
+
+1. **Why.** In "Name this … Measurement" (D-1494 d) a draft component's row read "—", and Other defaulted to QTY in the
+   measurement's unit, so a permit on an Area item read in SF.
+2. **Rule.** (a) A draft row shows its own quantity and total, and the section its Total Item Cost, the values the
+   item will have after Create. The item's quantity is what the api will compute: for a run already drawn (the
+   post-draw dialog), the run measured at its scale (the viewport's when it sits in one) with the dialog's height, pitch,
+   volume and result unit as typed. For Auto Count, the marks. A typed manual quantity wins. The unit follows the
+   api's `unit_for`. The drawn run is the draft host's shape, so Derived values read it too. The dialog opened before
+   anything is drawn has no shape yet: QTY is 0 there (or the manual quantity), and the rows show 0 and $0.00.
+   Equipment shows its rate without the spread, which still applies on Create.
+   (b) Create component › Other, in the measurement dialog (create and Properties), starts with quantity formula `1`
+   and unit LS. The other kinds keep QTY in the measurement's unit. The person can type QTY. An Other added from the
+   Estimating tab or a right-click is unchanged.
+   (c) The paste-as-new dialog stays as it is.
+3. **Proof.** Gates. The quantity table: no input of it changes (the dialog and the page compose existing engine
+   calls). Browser, on a throwaway: a post-draw Linear run with a height, a draft Material on `{Height} * QTY` and an
+   Other, rows equal to Properties' after Create; an Auto Count draft; Other at 1 LS.
+4. **Result.** Pending.
