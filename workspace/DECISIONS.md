@@ -41734,4 +41734,16 @@ folders made the app serve each file in 6 to 12 s.
 3. **Proof.** Gates. The quantity table: no input of it changes (the dialog and the page compose existing engine
    calls). Browser, on a throwaway: a post-draw Linear run with a height, a draft Material on `{Height} * QTY` and an
    Other, rows equal to Properties' after Create; an Auto Count draft; Other at 1 LS.
-4. **Result.** Pending.
+4. **Result.** Built 2026-12-16, app 5896afc (pushed). Gates 0 (`app-ed406d76ce86`); the quantity table passed
+   (`qt-638bd57ff74f`, 97 cost rows right). Browser on a throwaway copy of P08 (8338cd5e, sheet P101), the draft
+   against Properties after Create:
+   - Post-draw run of 83.28 LF with Height 10': Block `{Height} * QTY` at $2 is 832.78 LF, $1,665.57. Permit (Other)
+     started at `1` LS, $250.00. Total $1,915.57 in the dialog and in Properties.
+   - Before drawing: 0 LF. Manual Quantity 50 LF: Block 500 LF, $1,000.00, the same after Create.
+   - Post-draw run of 83.28 LF converted to area with Height 8': Material 666.23 SF, $666.23, the same after Create.
+     The item reads 666.23 SF.
+   - Properties › Create component › Other: formula `1`, unit LS.
+   Not driven: Auto Count's create. Its quantity (the marks) was already used; only its pricing is new. A zero amount
+   reads "—" as everywhere in the app (`fmtMoney`), so a row before drawing shows "0 LF" and "—". Seen: in create
+   mode, a dimension read only by a draft component still says "not used". The quantity table's key did not change
+   (none of its inputs moved), so its stamp is the same as the last run's; it ran in full.
