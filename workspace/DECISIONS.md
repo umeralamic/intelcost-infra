@@ -41747,3 +41747,25 @@ folders made the app serve each file in 6 to 12 s.
    reads "—" as everywhere in the app (`fmtMoney`), so a row before drawing shows "0 LF" and "—". Seen: in create
    mode, a dimension read only by a draft component still says "not used". The quantity table's key did not change
    (none of its inputs moved), so its stamp is the same as the last run's; it ran in full.
+
+### D-1497 — Other starts at 1 LS everywhere; a dimension a draft reads shows as used (the founder, 2026-12-16; F54 follow-up)
+
+1. **Why.** D-1496 (b) set 1 LS for Other only in the measurement dialog; the Estimating tab, a right-click and an
+   assembly template still started it at QTY in the item's unit. In "Name this … Measurement", a dimension read only by
+   a draft component or a draft sub-item said "not used", and could be deleted from under the draft.
+2. **Rule.** (a) A new Other cost component starts with quantity formula `1` and unit LS wherever it is made
+   (`blankDraft`): the Estimating tab, a right-click, Properties, the naming dialog, an assembly template. The person can
+   type QTY. The other kinds are unchanged. (b) In create mode the dialog counts the draft components' quantity and
+   duration formulas and the draft sub-items' formulas as readers of its dimensions, as Properties counts the saved
+   ones (D-1494 F): the chip reads "used by N", and deleting, clearing or zeroing such a dimension is refused with the
+   same message.
+3. **Proof.** Gates. The quantity table (no input changes). Browser, on a throwaway: Other at 1 LS from the Estimating
+   tab and a right-click; a draft on `{Height}` marks Height used; Auto Count's create with a draft component, its
+   quantity and total in the dialog equal to Properties' after Create.
+4. **Result.** Built 2026-12-17, app a168054 (pushed). Gates 0 (`app-f1dae9c05118`); the quantity table passed
+   (`qt-638bd57ff74f`, exit 0, no failure lines; its inputs did not change). Browser on a throwaway copy of P08
+   (a0252f28, sheet P101): Auto Count on room tag 108 found 20 matches; Create (20) opened the naming dialog at
+   20 EA. Height 4', Material `{Height} * QTY` at $3 read 80 EA $240.00 and the chip "used by 1"; Remove Height was
+   refused ("It's used by: Material (cost component)"). Other started at `1` LS, at $50 read $50.00; Total Item Cost
+   $290.00. After Create, Properties read the same rows and total, Height "used by 1". Other from the takeoff
+   right-click and from the Estimating tab's right-click both started at `1`, "= 1 LS".
