@@ -41840,3 +41840,20 @@ folders made the app serve each file in 6 to 12 s.
    turned 90°, scale 1/8" = 1'-0", Linear armed, the cursor at 600,655, 46 px above the canvas's bottom edge): four rounds
    of four wheel ticks, 9% to 99%, held the point within 1.9 px in total (1,038 px before); a 2 px move after them glided
    the sheet 98 px, as before.
+
+### D-1501 — Off the sheet, the wheel holds the grey point under the cursor, as it does on the sheet (the founder, 2026-12-17; supersedes D-1490 2 (a))
+
+1. **Why.** The founder: "zoom outside the sheet should be same, no shift sheet". D-1490 (a) held the sheet's nearest
+   edge point when the cursor was off the sheet, so the point under the cursor did not stay under it. Measured on a
+   throwaway (e101-page25, fit 13%): the cursor 40 px under the sheet, six ticks in, held the sheet's bottom edge at 658 px
+   while the cursor stayed at 698. Asked, the founder chose the grey point held (over the edge held with no slide).
+2. **Rule.** The wheel holds the canvas point under the cursor wherever the cursor is, on the sheet or off it: zooming
+   in off the sheet, the sheet moves away from the cursor; zooming out, it moves towards it. D-1490 2 (b) stands: at or
+   below the fit the sheet is centred, and zooming out from under twice the fit eases it there, on the sheet and off it
+   alike.
+3. **Proof.** Gates; the quantity table; browser on a throwaway: the cursor on the grey below, left of and above the
+   sheet, rounds of the wheel in hold that grey point within a pixel or two; on the sheet unchanged.
+4. **Result.** Built 2026-12-17 (`SheetCanvas.tsx`: the off-sheet clamp removed). Gates 0 (`app-70053378f792`); the
+   quantity table passed (`qt-638bd57ff74f`). Browser on a throwaway (fx zoom2, e101-page25 at its fit): three rounds of
+   three wheel ticks to 48% with the cursor on the grey 5 px left of, 30 px below and 30 px above the sheet held that grey
+   point within 1.5, 3.3 and 2.3 px in total (about 1 px a landing, as on the sheet's own 2.2 px). App save 10:46:31 UTC.
