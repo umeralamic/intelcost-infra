@@ -33,6 +33,7 @@ import { WATER_CASES, checkWater, runWater } from "./lib/water-cases.mjs";
 import { DEWATER_CASES, checkDewater, runDewater } from "./lib/dewater-cases.mjs";
 import { WEATHER_CASES, checkWeather, runWeather } from "./lib/weather-cases.mjs";
 import { LEGEND_CASES, checkLegend, runLegend } from "./lib/legend-cases.mjs";
+import { FRAMING_CASES, checkFraming, runFraming } from "./lib/framing-cases.mjs";
 import { VIEWPORT_BOX_CASES, VIEWPORT_CASES, VIEWPORT_CROP_CASES, VIEWPORT_GPS_CASES, VIEWPORT_SUB_CASES, checkViewports, runViewports } from "./lib/viewport-cases.mjs";
 
 const HERE = "/drive/scripts";
@@ -48,6 +49,8 @@ if (process.env.GEN === "1") {
   await writeFile(`${QT}/fxsystem.json`, JSON.stringify(FORMULA_SYSTEM_CASES));
   // D-1412: the viewport rows for the api's engine (drives/qt-viewports-d1412.py pure).
   await writeFile(`${QT}/viewports.json`, JSON.stringify({ cases: VIEWPORT_CASES, boxes: VIEWPORT_BOX_CASES, crops: VIEWPORT_CROP_CASES, gps: VIEWPORT_GPS_CASES, subs: VIEWPORT_SUB_CASES }));
+  // D-1503 (F55): the framing rows for the api's engine (drives/qt-framing-d1503.py).
+  await writeFile(`${QT}/framing.json`, JSON.stringify(FRAMING_CASES));
   // D-642: each row carries its base row's shapes.
   await writeFile(`${QT}/scaleundo.json`, JSON.stringify(SCALE_UNDO_CASES.map((c) => ({ ...CASES.find((r) => r.id === c.base), ...c }))));
   console.log(`GEN ${CASES.length} cases, ${REGISTER_CASES.length} registration rows`);
@@ -61,6 +64,7 @@ const pythonSite = new Map(JSON.parse(await readFile(`${QT}/site-py.json`, "utf8
 const pythonSub = new Map(JSON.parse(await readFile(`${QT}/subitems-py.json`, "utf8")).map((r) => [r.id, r.value]));
 const pythonScale = new Map(JSON.parse(await readFile(`${QT}/scaleundo-py.json`, "utf8")).map((r) => [r.id, r.value]));
 const pythonFx = new Map(JSON.parse(await readFile(`${QT}/fxsystem-py.json`, "utf8")).map((r) => [r.id, r.value]));
+const pythonFraming = JSON.parse(await readFile(`${QT}/framing-py.json`, "utf8"));
 const pythonViewports = JSON.parse(await readFile(`${QT}/viewports-py.json`, "utf8"));
 const pythonSeed = Object.fromEntries(JSON.parse(await readFile(`${QT}/seed-py.json`, "utf8")).map((r) => [r.id, r.value]));
 const browser = await openBrowser();
@@ -72,6 +76,7 @@ let dewaterAnswers;
 let weatherAnswers;
 let legendAnswers;
 let viewportAnswers;
+let framingAnswers;
 let earth;
 let reg;
 let site;
@@ -134,6 +139,8 @@ try {
   legendAnswers = await runLegend(page);
   // D-1412: which viewport each shape takes and the item measured with each shape at its own scale.
   viewportAnswers = await runViewports(page);
+  // D-1503 (F55): the framing members each row's settings put in its sections, grouped and priced.
+  framingAnswers = await runFraming(page);
   // The cost rows: F9's money through the app's own lib/estimate.
   costs = await page.evaluate(async ([cases, envItems, envSheet, seedCopies]) => {
     const costing = await import("/src/lib/estimate/costing.ts");
@@ -3558,6 +3565,7 @@ checkDewater(dewaterAnswers, wrong);
 checkWeather(weatherAnswers, wrong);
 checkLegend(legendAnswers, wrong);
 checkViewports(viewportAnswers, pythonViewports, wrong);
+checkFraming(framingAnswers, pythonFraming, wrong, disagree);
 
 const worked = CASES.filter((c) => c.expect !== undefined).length;
 if (disagree.length || wrong.length) {
@@ -3574,4 +3582,5 @@ console.log(`weather and pay items (D-1331): ${WEATHER_CASES.length} rows, all r
 console.log(`legend rows (D-1405): ${LEGEND_CASES.length} sheets, every kind drawn has its row, all right`);
 console.log(`viewport rows (D-1412): ${VIEWPORT_CASES.length} shapes and items and ${VIEWPORT_BOX_CASES.length} boxes, both engines equal and right`);
 console.log(`viewport rows (D-1417): ${VIEWPORT_CROP_CASES.length} crop scales and ${VIEWPORT_GPS_CASES.length} GPS Export left-out shapes, both engines equal and right`);
+console.log(`framing rows (D-1503): ${FRAMING_CASES.length} rows, both engines equal and right`);
 console.log(`viewport rows (D-1427): ${VIEWPORT_SUB_CASES.length} sub-item previews at each shape's own scale, equal to the stored engine and right`);

@@ -205,6 +205,8 @@ docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table.py subitems" <$QT/subitems.json >$QT/subitems-py.json || { echo "FAIL  the api's formula engine did not read the sub-item rows"; exit 1; }
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table.py fxsystem" <$QT/fxsystem.json >$QT/fxsystem-py.json || { echo "FAIL  the api's formula system did not read the Phase E rows"; exit 1; }
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table.py scaleundo" <$QT/scaleundo.json >$QT/scaleundo-py.json || { echo "FAIL  the api did not store the scale undo rows"; exit 1; }
+# D-1503 (F55): the framing rows through the api's own framing.py, compared by the browser's second pass.
+docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-framing-d1503.py" <$QT/framing.json >$QT/framing-py.json || { echo "FAIL  the api's framing engine did not read its rows"; exit 1; }
 # D-1412 (viewports Run A): the viewport rows through the api's own viewport.py, compared by the browser's second pass.
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-viewports-d1412.py pure" <$QT/viewports.json >$QT/viewports-py.json || { echo "FAIL  the api's viewport engine did not read its rows"; exit 1; }
 # The wage roles a determination lists (D-753 option C): the api's wage engine against the hand-worked rows.
