@@ -41820,3 +41820,23 @@ folders made the app serve each file in 6 to 12 s.
    pointer); while adding they take none (`AutoCountOverlay` `passive`). Esc while adding stopped waiting and kept the
    panel; the × took it back to 4. Two different printed tags still make one item each (D-287 3: "2 items, one per tag:
    6 8 · 12 4"); two looks of one tag make one item.
+
+### D-1500 — The wheel zooms where the cursor is, even in Auto Scroll's edge band (the founder, 2026-12-17)
+
+1. **Why.** The founder zoomed in on a title block at the sheet's bottom left, and the zoom went elsewhere. With a
+   measure tool armed, Auto Scroll's glide (F7-S11) moves the sheet towards an edge while the cursor rests within the
+   edge band (48 px). A title block on a fitted sheet sits in that band, so the sheet slid during the zoom and after it,
+   and also overwrote the gesture's frame. Measured on a throwaway with Linear armed and the cursor 46 px above the
+   canvas's bottom edge: the point under the cursor moved up 159, 398, 690 and then 1,038 px over four rounds of the
+   wheel. With Select it held within 1 px, rotated or not.
+2. **Rule.** A wheel stops the glide. The glide starts again only on a pointer move made after the wheel has been idle
+   for its gesture's settle (`WHEEL_IDLE_MS` plus the landing). It never moves the view while a wheel gesture is live.
+   Its own delay counts again from that move. Drawing near an edge glides as before.
+3. **Proof.** Gates; the quantity table; browser on a throwaway: Linear armed, the cursor resting in the bottom band on
+   the title block, four rounds of the wheel hold the point within a pixel or two; a move into the band afterwards
+   glides as before.
+4. **Result.** Built 2026-12-17 (`SheetCanvas.tsx`: `wheelGlideRef`, `WHEEL_GLIDE_REST_MS` 400). Gates 0
+   (`app-0f06bf5989f8`); the quantity table passed (`qt-638bd57ff74f`). Browser on a throwaway (fx zoom, sheet e101-page25
+   turned 90°, scale 1/8" = 1'-0", Linear armed, the cursor at 600,655, 46 px above the canvas's bottom edge): four rounds
+   of four wheel ticks, 9% to 99%, held the point within 1.9 px in total (1,038 px before); a 2 px move after them glided
+   the sheet 98 px, as before.
