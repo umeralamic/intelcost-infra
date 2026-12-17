@@ -41769,3 +41769,28 @@ folders made the app serve each file in 6 to 12 s.
    refused ("It's used by: Material (cost component)"). Other started at `1` LS, at $50 read $50.00; Total Item Cost
    $290.00. After Create, Properties read the same rows and total, Height "used by 1". Other from the takeoff
    right-click and from the Estimating tab's right-click both started at `1`, "= 1 LS".
+
+### D-1498 — Auto Count's panel looks like the other panels; its crops are sharp and not cut; the bell opens in the takeoff header (the founder, 2026-12-17)
+
+1. **Why.** The Auto Count panel had a plain header and a light shadow, unlike the floating panels and dialogs
+   (D-1219, D-1220, D-1221). Its selection preview and match cards were cut from the sheet's fit image, which is too
+   coarse for a symbol-sized crop (blurry), and clipped to the selection itself, so a line leaving the box was cut at
+   the frame. The bell's list opened inside the takeoff header, whose `overflow-hidden` hid it: the count showed, a
+   click showed nothing.
+2. **Rule.** (a) The panel's header is the floating panels' one: the section headers' fill, the grip, the title,
+   the gear, the bold close; the panel carries `shadow-floating` on every edge. (b) A crop is drawn from the sheet's
+   own PDF (the Copy as Image path, `captureRegion`) at its frame's size in device pixels, one render at a time and
+   only once on screen; the fit image stands in until it lands. Its window is the box with a 30% margin, widened to
+   the frame's proportions, with the sheet around it. (c) The bell's list opens in a portal, fixed under the bell,
+   so no header clips it; it closes on an outside click, Escape, a pick or a resize.
+3. **Proof.** Gates; the quantity table (no input changes); browser on a throwaway: the panel's header and shadow,
+   a sharp preview and sharp cards, the line past the box shown; the bell's list open in the takeoff header and on
+   Home.
+4. **Result.** Built 2026-12-17, app 356a4f7 (committed, not pushed). Gates 0 (`app-bfd4336968ab`); the quantity
+   table passed (`qt-638bd57ff74f`) on its second run: the first failed one row, BLS packed calls, on a dropped
+   connection to the data bucket (S3 answered again at once; nothing of this change reads it). Browser on a throwaway
+   copy of P08 (ee7a5342, sheet P101): Auto Count on hexagon tag 12 (4 matches); the header banded with the grip and
+   the bold close; `shadow-floating` on every edge; the gear's settings open 1 px under the header; the preview and the
+   cards drawn sharp from the PDF, the tag's leader line and the linework around it running to the frame's edge. The
+   bell's list opened in the takeoff header, on top, and closed on an outside click and on Escape. Not driven: a notice
+   picked from the list (the throwaway had none).
