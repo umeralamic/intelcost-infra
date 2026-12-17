@@ -41794,3 +41794,29 @@ folders made the app serve each file in 6 to 12 s.
    cards drawn sharp from the PDF, the tag's leader line and the linework around it running to the frame's edge. The
    bell's list opened in the takeoff header, on top, and closed on an outside click and on Escape. Not driven: a notice
    picked from the list (the throwaway had none).
+
+### D-1499 — Auto Count: four cards to a row, the settings beside square selections, and more than one selection (the founder, 2026-12-17)
+
+1. **Why.** At 300 px the match grid held three cards. The selection preview ran the whole width as a wide crop.
+   A symbol drawn more than one way (turned, mirrored, a different leader) needed a second Auto Count run and a
+   second item.
+2. **Rule.** (a) The panel is 440 px wide; the grid holds four cards to a row. (b) Its top is two columns: Mode,
+   Search pages, Layers, Rotation search and Sensitivity on the left; on the right the selections, each a square crop
+   of the symbol (the box with a 10% margin, widened to a square), the first one first. (c) "+ Add selection" waits
+   for the next box drawn on the sheet (Select; Esc or Cancel stops waiting); that box is another look of the same
+   symbol and shows as a square under the first, with its own remove ×. A crop clicked goes to where it was boxed.
+   (d) Every selection is scanned in turn with the same settings and pages; their matches are reviewed as one set
+   (an added selection's ids carry its index; the review's overlap rule keeps the best of an overlapping pair, and each
+   selection's own match counts as its own), so Create makes one count item. Adding or removing a selection scans
+   again from the start, and the checks made by hand on the last scan are not kept. An added selection with no
+   linework adds nothing.
+3. **Proof.** Gates; the quantity table; browser on a throwaway: four cards a row, the square selection, an added
+   selection under it, the matches of both in one grid and one Create, remove ×, Esc while adding.
+4. **Result.** Built 2026-12-17, app c032f4b (committed, not pushed). Gates 0 (`app-d6e912c5a085`); the quantity table
+   passed (`qt-638bd57ff74f`). Browser on a throwaway copy of P08 (bcdc9f26, sheet P101): the panel 440 px, the grid four
+   columns; the "12" hexagon tag boxed found 4; "+ Add selection" then the "6" tag boxed added a second square under the
+   first ("Selections (2)") and one grid of 12, Create (12), the naming dialog's host 12 EA. The first try showed a fault,
+   fixed before the proof: a drag that started on a match's box ticked that match instead of drawing (the boxes took the
+   pointer); while adding they take none (`AutoCountOverlay` `passive`). Esc while adding stopped waiting and kept the
+   panel; the × took it back to 4. Two different printed tags still make one item each (D-287 3: "2 items, one per tag:
+   6 8 · 12 4"); two looks of one tag make one item.
