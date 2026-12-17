@@ -41857,3 +41857,22 @@ folders made the app serve each file in 6 to 12 s.
    quantity table passed (`qt-638bd57ff74f`). Browser on a throwaway (fx zoom2, e101-page25 at its fit): three rounds of
    three wheel ticks to 48% with the cursor on the grey 5 px left of, 30 px below and 30 px above the sheet held that grey
    point within 1.5, 3.3 and 2.3 px in total (about 1 px a landing, as on the sheet's own 2.2 px). App save 10:46:31 UTC.
+
+### D-1502 — The wheel holds the point under the cursor at every zoom, a small sheet too (the founder, 2026-12-17; supersedes D-1490 2 (b))
+
+1. **Why.** The founder: "when the sheet is in the canvas or is small, the zoom is shifting the sheet, i want it to work
+   in the same way as it works when the sheet is large and zoomed ... it moves the whole sheet, rather than zooming in
+   from the same spot". D-1490 (b) centred the sheet at or below the fit, and zooming out from under twice the fit eased
+   it towards the centre, so near the fit the wheel moved the whole sheet instead of holding the cursor's point.
+2. **Rule.** The wheel holds the point under the cursor at every zoom, above the fit, at it and below it, on the sheet
+   and off it (D-1501): no centring, no easing. Fit (the button, the key, opening a sheet) still shows the whole sheet
+   centred. A button or key zoom holds the middle of the view, as before, now below the fit too.
+3. **Proof.** Gates; the quantity table; browser on a throwaway: from the fit, the wheel in and out at a corner of the
+   sheet and on the grey holds that point within a pixel or two, below the fit too; Fit centres the sheet.
+4. **Result.** Built 2026-12-17 (`SheetCanvas.tsx`: the centring at or below the fit and the ease towards it removed).
+   Gates 0 (`app-3da17c22ea36`); the quantity table passed on its second run (`qt-638bd57ff74f`; the first failed only
+   its account-deletion step, S3 unreachable, EndpointConnectionError). App save 15:18:12 UTC, made after five minutes of
+   the founder's quiet. Browser on a throwaway (fx zoom3, e101-page25 at its fit): two ticks a round, the point under the
+   cursor held from the fit in at the bottom-left corner to 31% (0.9 px), out below the fit to 10% at the bottom-left and
+   top-right corners (0.3 and 0.5 px), back in from 10% to 45% at the top right (2.6 px), on the grey left of the sheet to
+   31% (1.4 px); Fit put the sheet back exactly where it was first fitted.
