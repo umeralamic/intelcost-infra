@@ -1,7 +1,9 @@
 # F55 — Framing members
 
-Status: **specced, not started** (the founder, 2026-12-17). Nothing is built until the founder answers the open
-questions (§8) and says go. Estimate: **Phase 1 about 31 h** with the checks; **Phase 2 about 18 h** (§7).
+Status: **Phase 1 being built** (the founder, 2026-12-17: Q1 to Q7 answered and five changes, D-1503). Estimate:
+**Phase 1 about 33 h** with the checks; **Phase 2 about 18 h** (§7), not started.
+
+**Out of scope:** ridges, hips and valleys. A sloped roof is drawn as one section per roof plane.
 
 ## Problem
 
@@ -66,16 +68,16 @@ in the api), the dialog section, the canvas member layer, the regeneration servi
 |---|---|---|---|
 | Description | typed | — | e.g. "2x10 #2 SYP joist", "Roof truss", "18K5 steel joist" |
 | Size | typed | — | Reads as **nominal lumber** when it is `T x W` with both from 1 to 16 (`2x10`, `2 x 10`, `2×10`): board feet = T × W ÷ 12 per LF. Anything else (`18K5`, `TJI 230 11-7/8"`): no board feet |
-| Sloped | checkbox | off | Shows Pitch (rise/12) and Overhang |
+| Sloped | checkbox | off | Shows Pitch (rise/12) and Overhang, and the note "Draw each roof plane as its own section (one per slope)." Ridges, hips and valleys are not worked out |
 | Pitch | rise/12 | — | Stored in the item's pitch fields; the slope factor √(1 + (rise/12)²) applies along the member direction only |
 | Overhang | ft-in | 0 | Plan (horizontal) distance past the polygon at one end of each member; × the slope factor |
 | Spacing O.C. | 12, 16, 19.2, 24, 32, or typed (in) | 16 | |
 | Direction | two clicks · horizontal · vertical · parallel to a picked side · first segment | first segment | Per section; re-oriented later by the handle (§3.4) |
 | Start | at edge · offset (in) | at edge | Where the first member sits, from the start edge |
-| Length rounding | none · up to the next ft · up to the next 2 ft | next 2 ft | See Q1 |
+| Length rounding | none · up to the next ft · up to the next 2 ft | next 2 ft when Size reads as lumber, else none | Always up (Q1). The default follows Size until the person picks one |
 | Bearing / extra per end | in | 0 | Added to **both** ends |
-| Min length | ft-in | none | See Q5 |
-| Cut-from stock length | ft | none | Phase 1: pieces per stock = ⌊stock ÷ length⌋ within one length group; the optimiser across groups is Phase 2 |
+| Min length | ft-in | none | A shorter piece is bought at the minimum (Q5) |
+| Cut-from stock length | ft | none | Each component then counts **stock pieces to buy**: ⌊stock ÷ length⌋ cut pieces a stock piece, within one length group (16 @ 7' from 14' stock = 8 EA @ 14'), named with the stock length. The sheet's labels still show the cut length. A member longer than the stock is bought at its own length. The optimiser across groups is Phase 2 |
 | Rim / band from perimeter | on · off | off | See §3.3 and Q2 |
 | Waste % | number | 0 | Rounds **up to whole pieces** in every pricing mode; LF and BF follow the pieces |
 | Component name | template with [Description] [Length] [Count] | `[Description] [Length]` | e.g. "2x10 #2 SYP joist 14'". Rows are matched by `auto_key`, never by name, so [Count] can change freely |
@@ -105,8 +107,9 @@ All in real-world feet, in the section's own frame: **u** along the members (the
    **two headers**, one at each side across u, length = the opening's width across u. Each × the doubling's plies.
    They are components `framing:trimmer:<length>` and `framing:header:<length>`. Trimmers are **added** to the
    regular members (Q3).
-7. **Quantity in the pricing mode.** pieces = ⌈n × (1 + waste)⌉. Per piece: pieces EA. Per LF: pieces × L, in LF.
-   Per MBF: pieces × L × T × W ÷ 12 ÷ 1000, in MBF.
+7. **Quantity in the pricing mode.** pieces = ⌈n × (1 + waste)⌉. With a stock length K ≥ L: bought = ⌈pieces ÷
+   ⌊K ÷ L⌋⌉ at length K; otherwise bought = pieces at length L. Per piece: bought EA. Per LF: bought × its length, in
+   LF. Per MBF: bought × its length × T × W ÷ 12 ÷ 1000, in MBF.
 
 ### 3.4 On the sheet
 
@@ -127,9 +130,16 @@ All in real-world feet, in the section's own frame: **u** along the members (the
   quantity is kept and shows "Framing now has 18 EA: Apply"; a deleted generated row is not recreated (Restore offers
   it back); a group no longer produced is removed when untouched, kept and marked "No longer in framing" when edited.
 - **Price lookup:** `mat_key` = `framing:<description, folded to lower case, spaces collapsed>:<size>` plus
-  `:<length ft>` in per-piece mode. Resolved project → workspace → IntelCost's release. **Exact match only**, no fuzzy
+  `:<length ft>` in per-piece mode, `:lf` per LF, `:mbf` per MBF (D-1504: a price is never read in another unit). Resolved project → workspace → IntelCost's release. **Exact match only**, no fuzzy
   matching. No match: "Missing price", counted in Needs attention, the line "Incomplete". A typed 0 is a price
   ("Confirm none").
+- **"Save as workspace price"** on each framing component reading "Missing price" (and on one whose price was typed
+  on it): it saves the price, typed there or in its small form, as the workspace's price for that key, so the same
+  description, size and length resolves on the next project. Saving it fills every project waiting on the key
+  (D-927's fill). It needs the workspace library capability, as Settings › Material prices does; without it the
+  button is not shown.
+- **The Takeoff panel row** of a framing item shows the pieces as a second line under its SF, e.g. "16 EA · 224 LF"
+  (all pieces, waste and stock included, and their LF).
 - **Other components** (Labor, Equipment … F54) are added by hand as usual and never touched by regeneration
   (`auto_key` null).
 - **Formula values** in the Insert menu's Values, a "Framing" group: `MEMBERS_EA` (all pieces, waste included),
@@ -143,8 +153,8 @@ All in real-world feet, in the section's own frame: **u** along the members (the
 | A | Decision logged; the migration; the settings schema; copies and snapshots carry it | api: alembic (one file), `features/takeoff/models.py` (`framing`), `schemas.py` (`FramingSettings`, validated: spacing > 0, doubling enum, MBF only for lumber), `service.py` create/update, `snapshot.py`, duplicate and paste paths | A framing item round-trips its settings; Duplicate, Paste as new item and Undo keep them; a non-framing item is unchanged | 3 h |
 | B | The framing engine, twice | app: `lib/takeoff/framing/{members,lumber,groups}.ts` (pure, no React); api: `features/takeoff/framing.py` | Both engines give the same pieces for every §6 row, to 1/1000 ft | 6 h |
 | C | Units and the quantity-table rows | app `lib/takeoff/units/registry.ts`, api `features/takeoff/units.py` (BF, MBF); infra `browser/lib/framing-cases.mjs`, `quantity-table.sh`, api `drives/quantity-table.py framing` | The §6 rows pass in both engines against the hand-worked answers | 2 h |
-| D | Regeneration and pricing | api: `features/takeoff/framing_sync.py` (new; F38's `line_sync` pattern), called from the item and geometry write paths; `features/materials/service.py` resolution; Needs attention count | Changing spacing rewrites the groups; a typed price survives; a deleted group stays deleted; no match reads "Missing price" and is counted | 5 h |
-| E | The tool and the dialog | app: `draw.ts` / `Toolbar.tsx` (the caret entry), `MeasurementDialog.tsx` (Framing section; Sub-items hidden), `ProjectTakeoff.tsx` (create path, Properties) | Framing members draws a polygon, the dialog saves every field, Properties edits them, Sloped shows Pitch and Overhang, MBF hidden for `18K5` | 5 h |
+| D | Regeneration and pricing | api: `features/takeoff/framing_sync.py` (new; F38's `line_sync` pattern), called from the item and geometry write paths; `features/materials/service.py` resolution; Needs attention count | Changing spacing rewrites the groups; a typed price survives; a deleted group stays deleted; no match reads "Missing price" and is counted; "Save as workspace price" prices the key in another project of the workspace | 6 h |
+| E | The tool, the dialog, the panel row | app: `draw.ts` / `Toolbar.tsx` (the caret entry), `MeasurementDialog.tsx` (Framing section; Sub-items hidden; the roof-plane note), `ProjectTakeoff.tsx` (create path, Properties), the Takeoff panel row | Framing members draws a polygon, the dialog saves every field, Properties edits them, Sloped shows Pitch, Overhang and the note, MBF hidden and rounding none for `18K5`; the panel row reads "16 EA · 224 LF" under its SF | 6 h |
 | F | The sheet | app: a framing layer in `features/takeoff/components/SheetCanvas.tsx` (or its markup layer), the direction handle, the right-click picks, "Add opening" | Members and labels match the components; dragging the handle turns them and regenerates; an opening cuts members and adds headers and trimmers | 6 h |
 | G | Formula values | app `FormulaInsert.tsx`, `lib/takeoff/subItems/env.ts`; api `features/takeoff/formula.py` | A Labor component's formula `MEMBERS_EA * 0.25` prices the same in the dialog and the Estimating tab | 2 h |
 | H | Browser checks and close-out | — | §5 passes on a throwaway; FEATURES, MANAGER, the mirror | 2 h |
@@ -159,6 +169,10 @@ After each block: the gates, the quantity table, one browser check on a throwawa
 - The direction handle turned 90°: the members run the other way and the components follow; Undo puts both back.
 - Delete the measurement: no component is left in the Estimating tab; Undo restores all of them.
 - An unpriced group: "Missing price" on the row, Needs attention counts it, the bid summary reads "Incomplete".
+- "Save as workspace price" on it: the row is priced, and a framing item of the same description, size and length in a
+  second project of the workspace is priced from it.
+- A stock length of 14' on 7' members: the component reads 8 EA @ 14', the sheet's labels 7'.
+- The Takeoff panel row: "16 EA · 224 LF" under the SF.
 - A second user and a view-only seat: the framing section is read-only, as Properties is today.
 
 ## 6. Quantity-table rows (worked by hand)
@@ -172,15 +186,16 @@ Conventions: Start at edge; bearing 0; waste 0; rim off; Min length none, unless
 | 1r | Row 1 with rim on | **+ 2 rim @ 20'** (the two 20' edges; the 14' edges carry the end members) |
 | 2 | Sloped 6/12, overhang 1'-0", plan run 12' along the members, 20' across at 24" O.C., rounding next 2 ft | Factor √1.25 = 1.118034; (12 + 1) × 1.118034 = 14.534' → **11 pieces @ 16'** (raw 14.534'); 0..216 in (10) + 240 in |
 | 2n | Row 2, rounding none | **11 @ 14.534'** |
-| 3 | "Roof truss", 30' span, 40' across at 24" O.C., rounding none, per piece at $185.00 | 0..456 in (20) + 480 in → **21 @ 30.00'**; 21 × $185.00 = **$3,885.00** |
-| 4 | "18K5 steel joist", 25' span, bearing 4" each end, 48' across at 48" (typed) O.C., rounding none, per LF at $14.50 | L = 25' + 8" = 25.6667'; 0..528 in (12) + 576 in → **13 pieces**; 13 × 25.6667 = 333.667 LF × $14.50 = **$4,838.17**. MBF not offered (Size does not read as lumber) |
+| 3 | "Roof truss", no size, 30' span, 40' across at 24" O.C., rounding left at its default, per piece at $185.00 | No size reads as lumber, so the default is **none** (D-1503 2). 0..456 in (20) + 480 in → **21 @ 30.00'**; 21 × $185.00 = **$3,885.00** |
+| 4 | "18K5 steel joist", size 18K5, 25' span, bearing 4" each end, 48' across at 48" (typed) O.C., rounding left at its default, per LF at $14.50 | 18K5 is not lumber: rounding **none**. L = 25' + 8" = 25.6667'; 0..528 in (12) + 576 in → **13 pieces**; 13 × 25.6667 = 333.667 LF × $14.50 = **$4,838.17**. MBF not offered |
 | 5 | L-shape: [0,20] × [0,10] ∪ [0,10] × [10,20] ft, members vertical, 16" O.C., rounding next 2 ft | Stations 0..112 in (8) span 20'; 128..224 in (7) + 240 in span 10' → **8 @ 20' and 8 @ 10'**, two components; 240 LF |
 | 6 | Row 1 with a 3' × 10' opening: 3' across (x 84 to 120 in), 10' along (y 2' to 12'), doubling double | Stations 96 and 112 in cross it → each cut into 2' + 2'. **14 @ 14'** (members), **4 @ 2'** (the tails, their own group), **trimmers 4 @ 14'** (2 sides × 2 plies), **headers 4 @ 4'** (2 sides × 2 plies; 3' rounded to the next 2 ft) |
 | 7 | Row 1, "2x10 #2 SYP joist", size 2x10, waste 10 %, per piece at $25.00 vs per MBF at $900.00 | Pieces ⌈16 × 1.10⌉ = 18. Per piece: 18 × $25.00 = **$450.00**. Per MBF: 18 × 14' = 252 LF × 2 × 10 ÷ 12 = 420 BF = 0.420 MBF × $900.00 = **$378.00** |
 | 8 | Row 1 with no price at any level | The component reads **"Missing price"** (total null, never $0.00); Needs attention counts 1; the line reads "Incomplete" |
+| 9 | 20' × 7' rectangle, size 2x8, members 7' long (spaced across 20'), 16" O.C., rounding next ft, stock 14', per piece at $16.00 | 16 cut pieces @ 7'; ⌊14 ÷ 7⌋ = 2 a stock piece → **8 EA @ 14'** (labels 7'); 8 × $16.00 = **$128.00**; per LF it would be 112 LF |
 
-Rows 1 to 6 run through both engines (pieces and lengths). Rows 3, 4, 7 and 8 also run through the api's costing
-(totals to the cent).
+Rows 1 to 6 and 9 run through both engines (pieces and lengths). Rows 3, 4, 7, 8 and 9 also run through the api's
+costing (totals to the cent).
 
 ## 7. Phase 2 (estimate only, not specced)
 
@@ -191,17 +206,21 @@ Rows 1 to 6 run through both engines (pieces and lengths). Rows 3, 4, 7 and 8 al
 | Cut-from-stock optimiser | First-fit decreasing across every group and the rim, headers and trimmers; the offcuts reported | 5 h |
 | Per-member override | Right-click a member: set its length, or delete it. Stored by station (the member's distance along v from the start edge) in the section's `shape_meta`, so regeneration keeps it; a station no longer produced is dropped and named | 6 h |
 
-## 8. Open questions (the founder's)
+## 8. The founder's answers (D-1503)
 
-| Q | Question | Proposed |
+| Q | Question | Answer |
 |---|---|---|
-| Q1 | "Nearest 2 ft": round to the nearest even foot, or **up** to the next? Lumber is bought up, so a 14.53' rafter needs a 16' | Up |
-| Q2 | Rim: only the edges the members end on, or the whole perimeter? | The edges they end on; the side edges carry the first and last member |
-| Q3 | Trimmers: added beside the regular members, or replacing the members at the opening's sides? | Added |
-| Q4 | Overhang: measured horizontally (then × slope) or along the slope? | Horizontally |
-| Q5 | Min length: a shorter piece bought at the minimum, or dropped (a sliver at a corner)? | Bought at the minimum |
-| Q6 | The no-price wording: "Missing price" (what materials say today) or "Price needed"? | "Missing price", one wording everywhere |
-| Q7 | A member at a re-entrant corner of an L (where the shorter leg ends), or only the stations? | Only the stations in Phase 1 |
+| Q1 | "Nearest 2 ft": round to the nearest even foot, or up to the next? | **Up** |
+| Q2 | Rim: only the edges the members end on, or the whole perimeter? | **The edges they end on** |
+| Q3 | Trimmers: added beside the regular members, or replacing the members at the opening's sides? | **Added** |
+| Q4 | Overhang: measured horizontally (then × slope) or along the slope? | **Horizontally** |
+| Q5 | Min length: a shorter piece bought at the minimum, or dropped? | **Bought at the minimum** |
+| Q6 | The no-price wording | **"Missing price"** |
+| Q7 | A member at a re-entrant corner of an L | **Not in Phase 1** |
+
+The five changes with the answers: cut-from stock counts stock pieces (row 9); rounding defaults to "next 2 ft" only
+for lumber; the roof-plane note and ridges, hips and valleys out of scope; "Save as workspace price"; the Takeoff
+panel's second line.
 
 ## 9. Risks
 

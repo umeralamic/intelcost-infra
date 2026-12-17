@@ -41876,3 +41876,30 @@ folders made the app serve each file in 6 to 12 s.
    cursor held from the fit in at the bottom-left corner to 31% (0.9 px), out below the fit to 10% at the bottom-left and
    top-right corners (0.3 and 0.5 px), back in from 10% to 45% at the top right (2.6 px), on the grey left of the sheet to
    31% (1.4 px); Fit put the sheet back exactly where it was first fitted.
+
+### D-1503 — F55 Framing members: the founder's answers and five changes; Phase 1 built block by block (the founder, 2026-12-17)
+
+1. **Answers.** Q1 rounding goes up · Q2 the rim is the edges the members end on · Q3 trimmers are added · Q4 overhang
+   is horizontal · Q5 a short piece is bought at the minimum · Q6 "Missing price" · Q7 no member at a re-entrant corner
+   in Phase 1.
+2. **Changes.** (1) Cut-from stock: each component counts stock pieces to buy (16 @ 7' from 14' stock = 8 EA @ 14'),
+   named with the stock length; the sheet's labels keep the cut length; a QT row for it. (2) Rounding defaults to "up to
+   the next 2 ft" only when Size reads as lumber, else none (§6 rows 3 and 4 re-checked: both none). (3) Sloped shows
+   "Draw each roof plane as its own section (one per slope)"; ridges, hips and valleys are out of scope. (4) "Save as
+   workspace price" on each Missing-price framing component, so the same description, size and length resolves on the
+   next project. (5) The Takeoff panel row of a framing item shows its pieces as a second line ("16 EA · 224 LF").
+3. **How.** Phase 1 (`docs/tasks/framing_members_tasks.md`, about 33 h) block by block, each with the gates, the
+   quantity table and a throwaway browser check, reported per block; pushed when Phase 1 passes. Phase 2 not started.
+
+### D-1504 — F55 build details: the price key carries the pricing unit; the QT rows run through their own drive (2026-12-17, under D-1503)
+
+1. **The price key carries the pricing unit.** `mat_key` is `framing:<description folded>:<size>` plus `:<length ft>` per
+   piece, `:lf` per LF and `:mbf` per MBF. Without it a per-LF and a per-MBF component of the same description and size
+   share one key, and a workspace price saved per LF would price an MBF component (D-927's fill reads the key only).
+   Spec §3.5 amended to say so.
+2. **The QT rows** (spec §6, Block C) run through `drives/qt-framing-d1503.py` rather than a mode of
+   `drives/quantity-table.py`, as the newer rows do (D-1412). Rows 1 to 7 and 9 run through both engines' layout and
+   priced quantity (EA, LF or MBF) and their money to the cent; row 8 (Missing price) is the api's costing and is
+   checked with the components in Block D's browser check.
+3. **BF and MBF** are a new dimension, `board` (base BF, MBF = 1000), in both unit registries and both formula engines'
+   noun tables; not added to the sub-item dialog's unit list (`unitOptionsFor` shows a stored one).
