@@ -1,6 +1,6 @@
 # F55 — Framing members
 
-Status: **Phase 1 being built** (the founder, 2026-12-17: Q1 to Q7 answered and five changes, D-1503). Estimate:
+Status: **Phase 1 ✅ Live** (built 2026-12-17, blocks A to H, D-1503, D-1504, D-1505; the founder's answers D-1503). Estimate:
 **Phase 1 about 33 h** with the checks; **Phase 2 about 18 h** (§7), not started.
 
 **Out of scope:** ridges, hips and valleys. A sloped roof is drawn as one section per roof plane.

@@ -41903,3 +41903,26 @@ folders made the app serve each file in 6 to 12 s.
    checked with the components in Block D's browser check.
 3. **BF and MBF** are a new dimension, `board` (base BF, MBF = 1000), in both unit registries and both formula engines'
    noun tables; not added to the sub-item dialog's unit list (`unitOptionsFor` shows a stored one).
+
+### D-1505 — F55 Phase 1 finish: the sheet's picks and labels, PITCH, no sub-items; what Phase 1 leaves out (2026-12-17, under D-1503)
+
+1. **Members run** (the section's right-click menu): Horizontal, Vertical, Along this side (the side right-clicked) and
+   Along the first segment (clears `framing_dir`). Horizontal and vertical are the page's own axes, not the screen's on a
+   turned sheet. The spec's "two clicks" direction is not a pick in Phase 1; the handle covers it.
+2. **The handle** keeps the full angle, not the angle mod 180: the members' stations start from the side opposite the
+   arrow, so the half it points along is a choice (turning it 180° starts the spacing from the other edge). It snaps
+   within 5° to horizontal, vertical and each side; unsnapped it stores a tenth of a degree.
+3. **Labels:** none on a piece under 44 px on screen, none within 16 px of one already placed (zoomed out, every few
+   members carry one). Trimmers and headers are drawn heavier by their plies, not as parallel lines.
+4. **PITCH** is the rise per 12 that the item's slope factor stands for, 12 √(f² − 1), on any item with a slope factor,
+   framing or not; refused with "PITCH needs a pitch on this item" otherwise. FRAMING_BF's refusal reads "needs a lumber
+   size such as 2x10" in both engines.
+5. **No sub-items on a framing item:** "Create sub-item" is not in its menu, as the dialog's Sub-items section is hidden.
+6. **"Save as workspace price"** sits on the Estimating tab's component rows (beside the row's button, never inside it);
+   the measurement dialog's component list does not carry it in Phase 1.
+7. **Checked by code, not driven:** a second user's and a view-only seat's read-only framing section (the dialog's
+   fieldset and `canMeasure` already gate it), and a second project priced by the saved key (the same resolution
+   `resolve_many` gives in the first project's next item, D-1503 Block D).
+8. **Found, not changed (F38, before F55):** typing a price on a generated component sets `price_source` "typed" but
+   leaves the old `price_basis`, so the row still reads "Workspace price · typed by …" over the typed figure
+   (`estimate/components.py` `note_user_fields`). On MANAGER's Planned board.
