@@ -42147,3 +42147,28 @@ The founder's list after D-1505:
 3. **Stored.** Everyone and the caller keep D-1233's `collaboration_prefs.others_in_panels` (true / false), so Takeoff
    Settings › Collaboration still says the same. Another person is the panel's own choice for the open page, not stored:
    a reload is back to the stored one.
+
+### D-1516 — F55: short pieces packed on their exact length with a saw cut; api worker stalls recorded (the founder, 2026-12-18; amends D-1514 1)
+
+1. **Exact lengths.** A piece whose cut length ((plan + overhang) x slope + bearing) is shorter than the minimum length
+   is not rounded: it is cut from a board at that exact length, which its sheet label shows. Rounding applies to what is
+   bought (the board, at the minimum; a piece at or above the minimum, as before). Both engines (`cutLength` /
+   `cut_length`).
+2. **A saw cut per cut.** Packing allows 1/8" (`KERF_FT`) for each cut: a cut between each two pieces on a board, and
+   one more after the last unless the pieces fill the board exactly (`fitsBoard` / `fits_board`). 2.6' pieces with an 8'
+   minimum: three to a board (7.8' + 3 cuts = 7.83'). 5' + 3' no longer share an 8' board (the cut between them leaves
+   one 1/8" short); 4.9' + 3' do. The D-1514 smoke case (3.3' pieces, rounded to the foot before) still packs two to a
+   board, 5 boards, 40 LF; its components now say "cut to 3.3' x2".
+3. **Api worker deaths (2026-12-17 05:45, 05:46, 14:27; 2026-12-18 21:19, 21:20 UTC).** Each was uvicorn's own
+   supervisor: with `--workers`, it pings each worker and SIGKILLs one that does not answer within
+   `timeout_worker_healthcheck` (default 5 s), then starts another; the worker's answering thread needs Python's GIL, so
+   a worker misses the ping only when its GIL is held for 5 s by one call or the whole VM stalls. Not memory: the
+   container has no limit, OOMKilled false, the VM's kernel log clean, the workers idle. The requests in flight on the
+   killed worker were lost (a takeoff save, two page reads, retried by the app). Which code held it is not in the logs:
+   the loop watch (D-869) is off on the bench, and as a Python thread it could not have reported during a GIL hold.
+   **Recorded from now on:** `loop_watch.start_stall_dump` re-arms `faulthandler.dump_traceback_later` every second from
+   the event loop; a loop held 4 s (`STALL_DUMP_S`, under the 5 s kill) writes every thread's stack to stderr from
+   faulthandler's C thread, which needs no GIL. Always on, every environment.
+4. **Staging.** The api's Dockerfile runs the same `uvicorn --workers 3` with the 5 s default on a 2-vCPU box: it can
+   happen there. Proposed to Abdullah (NOTE_FOR_ABDULLAH), not changed here: `--timeout-worker-healthcheck 30` in the
+   CMD, so a worker held a few seconds finishes its requests instead of losing them; a hung one is still replaced.

@@ -251,12 +251,13 @@ const EXACT = { ...JOIST, rounding: "none", min_length_ft: 8 };
 FRAMING_CASES.push(
   // 16 members of 3': two to an 8' board, 8 boards.
   { id: "framing-pack-3ft", sections: [{ ring: rect(20, 3), angleDeg: 90 }], framing: EXACT, expect: { groups: [["member", 8, 8, 8, 8, [3, 3]]], lf: 64 } },
-  // 16 of 5' and 16 of 3' (two sections): each 5' opens a board, each 3' fills one (5 + 3 = 8): 16 boards.
+  // 16 of 4.9' and 16 of 3' (two sections): each 4.9' opens a board, each 3' fills one (4.9 + 3 + 2 cuts <= 8; D-1516:
+  // 5 + 3 no longer fits with the cut between): 16 boards.
   {
     id: "framing-pack-mixed",
-    sections: [{ ring: rect(20, 5), angleDeg: 90 }, { ring: rect(20, 3), angleDeg: 90 }],
+    sections: [{ ring: rect(20, 4.9), angleDeg: 90 }, { ring: rect(20, 3), angleDeg: 90 }],
     framing: EXACT,
-    expect: { groups: [["member", 8, 16, 16, 8, [5, 3]]], lf: 128 },
+    expect: { groups: [["member", 8, 16, 16, 8, [4.9, 3]]], lf: 128 },
   },
   // 15 of 3' (18.67' wide): 7 boards of two and one of one.
   {
@@ -269,6 +270,40 @@ FRAMING_CASES.push(
   { id: "framing-pack-long", sections: [{ ring: rect(20, 10), angleDeg: 90 }], framing: EXACT, expect: { groups: [["member", 10, 16, 16, 10]], lf: 160 } },
   // Cut from 16' stock: 8 boards of 8', two to a stock piece, 4 bought.
   { id: "framing-pack-stock", sections: [{ ring: rect(20, 3), angleDeg: 90 }], framing: { ...EXACT, stock_ft: 16 }, expect: { groups: [["member", 8, 8, 4, 16, [3, 3]]], lf: 64 } },
+);
+
+// D-1516: short pieces packed on their exact cut length, a 1/8" saw cut for each cut (one between each two pieces, one
+// after the last unless they fill the board exactly); rounding is the board's.
+FRAMING_CASES.push(
+  // 16 of 2.6': three to an 8' board (7.8' + 3 cuts = 7.83'), 5 boards and one of one.
+  {
+    id: "framing-pack-kerf",
+    sections: [{ ring: rect(20, 2.6), angleDeg: 90 }],
+    framing: EXACT,
+    expect: { groups: [["member", 8, 1, 1, 8, [2.6]], ["member", 8, 5, 5, 8, [2.6, 2.6, 2.6]]], lf: 48 },
+  },
+  // The same with rounding up to the next 2 ft: the pieces stay 2.6' (rounded they were 4', two to a board).
+  {
+    id: "framing-pack-kerf-rounded",
+    sections: [{ ring: rect(20, 2.6), angleDeg: 90 }],
+    framing: { ...JOIST, min_length_ft: 8 },
+    expect: { groups: [["member", 8, 1, 1, 8, [2.6]], ["member", 8, 5, 5, 8, [2.6, 2.6, 2.6]]], lf: 48 },
+  },
+  // 5' + 3' = 8' exactly, but the cut between them takes 1/8": they no longer share (16 boards of 5', 8 of 3' x2).
+  {
+    id: "framing-pack-kerf-tight",
+    sections: [{ ring: rect(20, 5), angleDeg: 90 }, { ring: rect(20, 3), angleDeg: 90 }],
+    framing: EXACT,
+    expect: { groups: [["member", 8, 8, 8, 8, [3, 3]], ["member", 8, 16, 16, 8, [5]]], lf: 192 },
+  },
+  // The D-1514 smoke: a 3.3' x 10' area, members across it, rounding to the foot, minimum 8': 9 pieces of 3.3' (4' when
+  // rounded), two to a board as before: 4 boards and one of one, 40 LF.
+  {
+    id: "framing-pack-smoke-d1514",
+    sections: [{ ring: rect(3.3, 10), angleDeg: 0 }],
+    framing: { ...JOIST, rounding: "ft", min_length_ft: 8 },
+    expect: { groups: [["member", 8, 1, 1, 8, [3.3]], ["member", 8, 4, 4, 8, [3.3, 3.3]]], lf: 40 },
+  },
 );
 
 // D-1514 doubles: one more copy of the nearest member's run, a thickness over (1 1/2" for a 2x).
