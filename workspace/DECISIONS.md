@@ -42091,3 +42091,12 @@ The founder's list after D-1505:
 3. **QT rows, both engines:** D-1510's split + opening row now cuts its two 28' trimmers at 12' (12' + 16', doubled; LF
    unchanged); a new row splits through an opening at y = 17 (the members beside it 18' + 12', the two cut at the opening
    untouched, trimmers 18' + 12' doubled, headers whole); a cleared section with a split line, drawn again, splits at 12'.
+
+### D-1512 — F55: the section bar sits at the canvas's top-left (the founder, 2026-12-18; amends D-1510 6)
+
+1. **Selecting any framing area** (an Area item with framing settings, any Direction) shows its bar, **Draw member** (Redraw
+   member), **Clear members** and **Split members**, with "Draw a member to lay out framing" while it waits, in a small
+   panel at the **canvas's top-left corner**, fixed on screen: it does not move with pan, zoom or the section's place
+   (before: on the area's top-left, D-1509's pinning). The same place for every framing area, for consistency.
+2. An unselected section waiting for its member still says "Draw a member to lay out framing" at its own top-left.
+3. Clear members is enabled only while the section has a layout (its split lines stay through a Clear, D-1511).
