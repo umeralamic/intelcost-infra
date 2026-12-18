@@ -42078,3 +42078,16 @@ The founder's list after D-1505:
 10. **QT rows, both engines:** a drawn line with a station 1" from an edge (it goes) and 6" (it stays); a 28' member split
     at 12'; a split line at 30°; split + opening; two split lines; Clear → no members and no components (Draw a member
     and Horizontal items); Undo of Clear (the stored drawn row again); split lines kept through Vertical and through 24".
+
+### D-1511 — F55: Split members cuts trimmers too; Clear members keeps the split lines (the founder, 2026-12-18; amends D-1510 7 and 8)
+
+1. **Trimmers are split.** An opening's trimmers run with the members, so a split line cuts each one it crosses exactly as
+   it cuts a member: each piece with its own bearing at both ends, minimum and rounding, only the last piece taking the
+   overhang, times the plies. Headers and rim stay unsplit. Both engines (`_opening` / `opening` take the section's split
+   lines).
+2. **Clear members keeps the split lines** (they mark beams and bearing): it writes `framing_cleared: true` and removes
+   `framing_line` and `framing_dir` only. A cleared section lays out nothing; the member drawn again after it is split by
+   the same lines. Only right-click **Delete split line** (or Delete on a picked line) removes one. Undo is unchanged.
+3. **QT rows, both engines:** D-1510's split + opening row now cuts its two 28' trimmers at 12' (12' + 16', doubled; LF
+   unchanged); a new row splits through an opening at y = 17 (the members beside it 18' + 12', the two cut at the opening
+   untouched, trimmers 18' + 12' doubled, headers whole); a cleared section with a split line, drawn again, splits at 12'.

@@ -107,8 +107,8 @@ All in real-world feet, in the section's own frame: **u** along the members (the
    a notch gives two runs on one station). Plan length P.
    **Split lines (D-1510, `shape_meta.framing_splits`):** a run crossed by a split line is cut there; each piece is its
    own P (steps 3 to 4 per piece: bearing at both ends, minimum, rounding). Only the last piece (greatest u) takes the
-   overhang. Members only: trimmers, headers and rim are not split. A cleared section (`framing_cleared`) has no
-   stations at all until a member is drawn.
+   overhang. Members and trimmers (D-1511: they run with the members); headers and rim are not split. A cleared section
+   (`framing_cleared`) has no stations at all until a member is drawn; it keeps its split lines (D-1511).
 3. **Length.** L = (P + overhang) × slope factor + 2 × bearing. Then Min length (Q5), then rounding.
 4. **Groups.** Pieces of equal rounded length are one group: **one Material component**, `auto_key`
    `framing:member:<length in inches>`.

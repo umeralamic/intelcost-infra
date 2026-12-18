@@ -186,14 +186,27 @@ FRAMING_CASES.push(
     },
   },
   // Split at y = 12 with an opening x 7..10, y 14..20: the members at x = 8 and 9.33 are 0..14 and 20..28, the first
-  // cut at 12 (12 + 2 + 8); the other 14 are 12 + 16; two trimmers of 28' and two headers of 3' (4'), doubled.
+  // cut at 12 (12 + 2 + 8); the other 14 are 12 + 16; the two trimmers (x = 7 and 10, 0..28) cut at 12 too (D-1511:
+  // 12 + 16 each) and two headers of 3' (4'), doubled.
   {
     id: "framing-split-opening",
     sections: [{ ...SPLIT_FLOOR, openings: [[[7, 14], [10, 14], [10, 20], [7, 20]]], splits: [[[-1, 12], [21, 12]]] }],
     framing: { ...JOIST, doubling: "double" },
     expect: {
-      groups: [["member", 16, 14, 14, 16], ["member", 12, 16, 16, 12], ["member", 8, 2, 2, 8], ["member", 2, 2, 2, 2], ["trimmer", 28, 4, 4, 28], ["header", 4, 4, 4, 4]],
-      lf: 224 + 192 + 16 + 4 + 112 + 16,
+      groups: [["member", 16, 14, 14, 16], ["member", 12, 16, 16, 12], ["member", 8, 2, 2, 8], ["member", 2, 2, 2, 2], ["trimmer", 16, 4, 4, 16], ["trimmer", 12, 4, 4, 12], ["header", 4, 4, 4, 4]],
+      lf: 224 + 192 + 16 + 4 + 64 + 48 + 16,
+    },
+  },
+  // D-1511: a split through the opening, y = 17. The members at x = 8 and 9.33 stop at the opening (0..14 and 20..28),
+  // so the line misses them: 14 and 8. The other 14 are 17 + 11 (18 and 12 at the next 2 ft). The trimmers run the
+  // full 28' beside the opening and are cut there too: 18 + 12 each, doubled; the headers stay whole (3', 4').
+  {
+    id: "framing-split-trimmers",
+    sections: [{ ...SPLIT_FLOOR, openings: [[[7, 14], [10, 14], [10, 20], [7, 20]]], splits: [[[-1, 17], [21, 17]]] }],
+    framing: { ...JOIST, doubling: "double" },
+    expect: {
+      groups: [["member", 18, 14, 14, 18], ["member", 14, 2, 2, 14], ["member", 12, 14, 14, 12], ["member", 8, 2, 2, 8], ["trimmer", 18, 4, 4, 18], ["trimmer", 12, 4, 4, 12], ["header", 4, 4, 4, 4]],
+      lf: 252 + 28 + 168 + 16 + 72 + 48 + 16,
     },
   },
   // Two split lines, y = 10 and y = 20: 10 + 10 + 8.
@@ -214,7 +227,14 @@ const SPLIT_12 = [[-1 / 20, 12 / 28], [21 / 20, 12 / 28]];
 FRAMING_CASES.push(
   { id: "framing-clear", ...metaFloor({ framing_line: OFF_CENTRE_LINE, framing_cleared: true }, "draw"), framing: JOIST, expect: { groups: [], lf: 0 } },
   { id: "framing-clear-horizontal", ...metaFloor({ framing_cleared: true, framing_splits: [SPLIT_12] }, "horizontal"), framing: JOIST, expect: { groups: [], lf: 0 } },
-  { id: "framing-clear-undo", ...metaFloor({ framing_line: OFF_CENTRE_LINE }, "draw"), framing: JOIST, expect: { groups: [["member", 14, 16, 16, 14]], lf: 224 } },
+  // D-1511: Clear keeps the split lines; the member drawn again after it (framing_cleared gone) is split at 12 as before.
+  {
+    id: "framing-clear-redraw-keeps-splits",
+    ...metaFloor({ framing_line: [[10.5 / 20, 0], [10.5 / 20, 1 / 28]], framing_splits: [SPLIT_12] }, "draw", 20, 28),
+    framing: JOIST,
+    expect: { groups: [["member", 16, 16, 16, 16], ["member", 12, 16, 16, 12]], lf: 448 },
+  },
+  { id: "framing-clear-undo",...metaFloor({ framing_line: OFF_CENTRE_LINE }, "draw"), framing: JOIST, expect: { groups: [["member", 14, 16, 16, 14]], lf: 224 } },
   // Split lines are stored with the section: at Vertical, then at 24" (11 members), each still 12 + 16.
   { id: "framing-meta-split", ...metaFloor({ framing_splits: [SPLIT_12] }, "vertical", 20, 28), framing: JOIST, expect: { groups: [["member", 16, 16, 16, 16], ["member", 12, 16, 16, 12]], lf: 448 } },
   {
