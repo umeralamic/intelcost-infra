@@ -115,23 +115,115 @@ for (const c of [...FRAMING_CASES]) {
   });
 }
 // Off-centre: the 20' x 14' floor, members down the page through x = 10.5. Stations at x = 10.5 ± k x 16" strictly
-// inside (k = -7..7: x = 1.1667 .. 19.8333, 15 members) and one at each edge (x = 0, x = 20): 17 members, 14' each.
+// inside (k = -7..7: x = 1.1667 .. 19.8333, 15 members) and one at each edge (x = 0, x = 20); x = 19.8333 is 2" from
+// the edge member at x = 20 and goes (D-1510): 16 members, 14' each.
 FRAMING_CASES.push({
   id: "framing-drawn-off-centre",
   sections: [{ ring: rect(20, 14), line: [[10.5, 0], [10.5, 1]] }],
   framing: JOIST,
-  expect: { groups: [["member", 14, 17, 17, 14]], lf: 238 },
+  expect: { groups: [["member", 14, 16, 16, 14]], lf: 224 },
 });
 // At 30 degrees: the same floor turned 30 degrees, the line 0.5' in from its first long side and along it. In the
-// section's own frame: stations 0.5 + k x 16" strictly inside 0..14 (k = 0..10, 11 members) and the two edges,
-// 13 members, 20' each (rounded up to the next 2 ft: 20).
+// section's own frame: stations 0.5 + k x 16" strictly inside 0..14 (k = 0..10, 11 members) and the two edges;
+// 13.8333 is 2" from the edge at 14 and goes (D-1510): 12 members, 20' each (rounded up to the next 2 ft: 20).
 const turn30 = ([x, y]) => [x * Math.cos(Math.PI / 6) - y * Math.sin(Math.PI / 6), x * Math.sin(Math.PI / 6) + y * Math.cos(Math.PI / 6)];
 FRAMING_CASES.push({
   id: "framing-drawn-30deg",
   sections: [{ ring: rect(20, 14).map(turn30), line: [turn30([0, 0.5]), turn30([1, 0.5])] }],
   framing: JOIST,
-  expect: { groups: [["member", 20, 13, 13, 20]], lf: 260 },
+  expect: { groups: [["member", 20, 12, 12, 20]], lf: 240 },
 });
+
+// D-1510: a station closer than 4" to an edge member goes; the edge member stays. The 20' x 14' floor, members down
+// the page. A line 1" in from x = 0: that station goes, x = 1/12 + k x 16" for k = 1..14 (to 18.75) and the two edges,
+// 16 members. A line 6" in: it stays, x = 0.5 + k x 16" for k = 0..14 (to 19.1667) and the two edges, 17 members.
+FRAMING_CASES.push(
+  {
+    id: "framing-gap-1in",
+    sections: [{ ring: rect(20, 14), line: [[1 / 12, 0], [1 / 12, 1]] }],
+    framing: JOIST,
+    expect: { groups: [["member", 14, 16, 16, 14]], lf: 224 },
+  },
+  {
+    id: "framing-gap-6in",
+    sections: [{ ring: rect(20, 14), line: [[0.5, 0], [0.5, 1]] }],
+    framing: JOIST,
+    expect: { groups: [["member", 14, 17, 17, 14]], lf: 238 },
+  },
+);
+
+// D-1510 split lines: every member crossing one is cut there into pieces, each with its own bearing, minimum and
+// rounding. A 20' x 28' floor, members down the page (28' each, 16 of them at 16").
+const SPLIT_FLOOR = { ring: rect(20, 28), angleDeg: 90 };
+const TAN30 = Math.tan(Math.PI / 6);
+FRAMING_CASES.push(
+  // Split at y = 12: every 28' member is a 12' and a 16'.
+  {
+    id: "framing-split-28-at-12",
+    sections: [{ ...SPLIT_FLOOR, splits: [[[-1, 12], [21, 12]]] }],
+    framing: JOIST,
+    expect: { groups: [["member", 16, 16, 16, 16], ["member", 12, 16, 16, 12]], lf: 448 },
+  },
+  // At 30 degrees, y = 10 + x tan 30: the member at x is cut at that y, both pieces rounded up to the next 2 ft
+  // (x = 0: 10 + 18; x = 17.33: 20.007 so 22, and 7.993 so 8; ...). Worked by hand: 22 x3, 20 x2, 18 x6, 16 x5,
+  // 14 x5, 12 x5, 10 x3, 8 x3; 478 LF.
+  {
+    id: "framing-split-30deg",
+    sections: [{ ...SPLIT_FLOOR, splits: [[[-2, 10 - 2 * TAN30], [22, 10 + 22 * TAN30]]] }],
+    framing: JOIST,
+    expect: {
+      groups: [
+        ["member", 22, 3, 3, 22],
+        ["member", 20, 2, 2, 20],
+        ["member", 18, 6, 6, 18],
+        ["member", 16, 5, 5, 16],
+        ["member", 14, 5, 5, 14],
+        ["member", 12, 5, 5, 12],
+        ["member", 10, 3, 3, 10],
+        ["member", 8, 3, 3, 8],
+      ],
+      lf: 478,
+    },
+  },
+  // Split at y = 12 with an opening x 7..10, y 14..20: the members at x = 8 and 9.33 are 0..14 and 20..28, the first
+  // cut at 12 (12 + 2 + 8); the other 14 are 12 + 16; two trimmers of 28' and two headers of 3' (4'), doubled.
+  {
+    id: "framing-split-opening",
+    sections: [{ ...SPLIT_FLOOR, openings: [[[7, 14], [10, 14], [10, 20], [7, 20]]], splits: [[[-1, 12], [21, 12]]] }],
+    framing: { ...JOIST, doubling: "double" },
+    expect: {
+      groups: [["member", 16, 14, 14, 16], ["member", 12, 16, 16, 12], ["member", 8, 2, 2, 8], ["member", 2, 2, 2, 2], ["trimmer", 28, 4, 4, 28], ["header", 4, 4, 4, 4]],
+      lf: 224 + 192 + 16 + 4 + 112 + 16,
+    },
+  },
+  // Two split lines, y = 10 and y = 20: 10 + 10 + 8.
+  {
+    id: "framing-split-two",
+    sections: [{ ...SPLIT_FLOOR, splits: [[[-1, 10], [21, 10]], [[-1, 20], [21, 20]]] }],
+    framing: JOIST,
+    expect: { groups: [["member", 10, 32, 32, 10], ["member", 8, 16, 16, 8]], lf: 448 },
+  },
+);
+
+// D-1510 as stored: each section read from its shape_meta (page 0..1, the page `page` feet across and down) with the
+// item's Direction, by the app's `sectionFrom` and the api's `section_from`. Clear sets `framing_cleared`: no members,
+// no components, whatever the Direction. Its Undo is the shape_meta as it was: the drawn rows' answer again.
+const metaFloor = (meta, direction, w = 20, h = 14) => ({ direction, sections: [{ ring: rect(w, h), page: [w, h], meta }] });
+const OFF_CENTRE_LINE = [[10.5 / 20, 0], [10.5 / 20, 1 / 14]];
+const SPLIT_12 = [[-1 / 20, 12 / 28], [21 / 20, 12 / 28]];
+FRAMING_CASES.push(
+  { id: "framing-clear", ...metaFloor({ framing_line: OFF_CENTRE_LINE, framing_cleared: true }, "draw"), framing: JOIST, expect: { groups: [], lf: 0 } },
+  { id: "framing-clear-horizontal", ...metaFloor({ framing_cleared: true, framing_splits: [SPLIT_12] }, "horizontal"), framing: JOIST, expect: { groups: [], lf: 0 } },
+  { id: "framing-clear-undo", ...metaFloor({ framing_line: OFF_CENTRE_LINE }, "draw"), framing: JOIST, expect: { groups: [["member", 14, 16, 16, 14]], lf: 224 } },
+  // Split lines are stored with the section: at Vertical, then at 24" (11 members), each still 12 + 16.
+  { id: "framing-meta-split", ...metaFloor({ framing_splits: [SPLIT_12] }, "vertical", 20, 28), framing: JOIST, expect: { groups: [["member", 16, 16, 16, 16], ["member", 12, 16, 16, 12]], lf: 448 } },
+  {
+    id: "framing-meta-split-24in",
+    ...metaFloor({ framing_splits: [SPLIT_12] }, "vertical", 20, 28),
+    framing: { ...JOIST, spacing_in: 24 },
+    expect: { groups: [["member", 16, 11, 11, 16], ["member", 12, 11, 11, 12]], lf: 308 },
+  },
+);
 
 export async function runFraming(page) {
   return page.evaluate(async (cases) => {
@@ -139,7 +231,12 @@ export async function runFraming(page) {
     return cases.map((c) => {
       try {
         const s = f.settingsOf(c.framing, c.pitch ?? null);
-        const pieces = f.layout(c.sections, s);
+        // D-1510: a row with a Direction reads each section from its shape_meta, as the sheet does.
+        const sections =
+          c.direction === undefined
+            ? c.sections
+            : c.sections.map((x) => f.sectionFrom(x.ring, x.openings ?? [], x.meta, c.direction, (px, py) => [px * x.page[0], py * x.page[1]])).filter(Boolean);
+        const pieces = f.layout(sections, s);
         const groups = f.groups(pieces, s);
         const totals = f.totals(groups, pieces);
         const priced = groups.map((g) => f.priced(g, c.framing.pricing ?? "piece"));

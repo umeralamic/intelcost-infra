@@ -4,7 +4,8 @@
 
 The cases of `browser/lib/framing-cases.mjs` through the api's own `app/features/takeoff/framing.py`: each row's
 sections laid out, grouped, totalled and priced in its pricing mode. The browser compares them with the app's
-`src/lib/takeoff/framing` and with the answers worked by hand. Pure: nothing is read or written.
+`src/lib/takeoff/framing` and with the answers worked by hand. A row with a `direction` (D-1510) gives each section as
+its shape_meta stores it, read by `section_from`. Pure: nothing is read or written.
 """
 
 import json
@@ -17,16 +18,35 @@ def row(case: dict[str, Any]) -> dict[str, Any]:
 
     try:
         s = f.settings_of(case["framing"], case.get("pitch"))
-        sections = [
-            f.Section(
-                ring=[tuple(p) for p in sec["ring"]],
-                openings=[[tuple(p) for p in hole] for hole in sec.get("openings") or []],
-                angle_deg=sec.get("angleDeg"),
-                # D-1508: a drawn member, its two ends in feet.
-                line=(tuple(sec["line"][0]), tuple(sec["line"][1])) if sec.get("line") else None,
-            )
-            for sec in case["sections"]
-        ]
+        if "direction" in case:
+            # D-1510: each section read from its shape_meta, as the api's sync reads it.
+            sections = [
+                made
+                for sec in case["sections"]
+                for made in [
+                    f.section_from(
+                        [tuple(p) for p in sec["ring"]],
+                        [[tuple(p) for p in hole] for hole in sec.get("openings") or []],
+                        sec["meta"],
+                        case["direction"],
+                        lambda x, y, w=sec["page"][0], h=sec["page"][1]: (x * w, y * h),
+                    )
+                ]
+                if made is not None
+            ]
+        else:
+            sections = [
+                f.Section(
+                    ring=[tuple(p) for p in sec["ring"]],
+                    openings=[[tuple(p) for p in hole] for hole in sec.get("openings") or []],
+                    angle_deg=sec.get("angleDeg"),
+                    # D-1508: a drawn member, its two ends in feet.
+                    line=(tuple(sec["line"][0]), tuple(sec["line"][1])) if sec.get("line") else None,
+                    # D-1510: split lines, each two ends in feet.
+                    splits=[(tuple(a), tuple(b)) for a, b in sec.get("splits") or []],
+                )
+                for sec in case["sections"]
+            ]
         pieces = f.layout(sections, s)
         groups = f.groups(pieces, s)
         totals = f.totals(groups, pieces)

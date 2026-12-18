@@ -42031,3 +42031,50 @@ The founder's list after D-1505:
    part of the page on screen (4 px from its edges, the whole button kept inside) while any of the section's bounding
    box is on screen; when none is, it hides. It follows every pan and zoom (the view's own move signal, no React render
    per frame). The right-click **Draw member** stays as it is.
+
+### D-1510 — F55: fixes, a simpler Framing section, and the section bar with Clear and Split members (the founder, 2026-12-18; under D-1508)
+
+**A. Fixes.**
+1. **Unticking Sloped** turns Apply a Slope Factor off and clears its pitch, so an empty pitch no longer blocks Create.
+2. **A new Direction in Properties**, when some of the item's sections have a drawn member (`framing_line`) or their own
+   Members run pick (`framing_dir`), asks: **Re-lay all sections** (those are removed, with `framing_cleared`; split lines
+   stay) or **Only sections without a drawn member** (they keep theirs); Back returns to Properties. The item's fields and
+   the sections' shape_meta are one history step: Undo writes both back.
+3. **Close stations:** a station closer than 4" to the first or last member is dropped; the first and last members stay
+   (both engines, every layout: a drawn member's and the edge rule's). The §6 rows and their drawn-edge twins are
+   unchanged; D-1508's off-centre row is now 16 members (x = 19.833 is 2" from the edge), its 30° row 12 members.
+
+**B. The Framing section (create and Properties).**
+4. **Main:** Description, Size, Direction, Spacing, Waste %, Sloped (it shows Pitch, the item's own pitch entry, and
+   Overhang) and Rim / band. **More options**, closed, its state kept on this device (`intelcost.framing.more`): Round
+   lengths, Bearing each end, Minimum length, Cut from stock, Openings: trimmers and headers, Priced, Component names,
+   Show length labels; the same defaults. **Start is removed** from the dialog (an item that stored an offset keeps it).
+5. **Direction:** "Click points (draw a member)" (the default; its hint: "After Create, select the area and click Draw
+   member, then two points along one member."), Horizontal, Vertical, Along the longest side; an item from before D-1508
+   still shows "As before". **Spacing:** 12", 16" (default), 19.2", 24", 32", 48", Other… (typed inches); a stored value
+   not in the list shows as Other. **Round lengths:** "Auto (next 2 ft for lumber, exact otherwise)", with "Now: …"
+   under it. "Not read as lumber: no board feet" shows only once Size has text.
+
+**C. The section bar.**
+6. **Shown only on the selected framing section**, at its top-left and kept inside the visible part of it (D-1509's
+   pinning): **Draw member** (Redraw member when it has one), **Clear members**, **Split members**. No regenerate:
+   totals follow every change. An unselected section waiting for a member keeps its words, "Draw a member to lay out
+   framing" (no button).
+7. **Clear members** writes `framing_cleared: true` and removes `framing_line`, `framing_dir` and `framing_splits`:
+   the section waits for a drawn member whatever the item's Direction (it counts in `framing_totals.undrawn`, Needs
+   attention lists it) and its components go with its members (F38's rules: an edited one stays, marked gone). One
+   history step: Undo writes the shape_meta back and the api makes the members and components again. Drawing a member or
+   a Members run pick removes `framing_cleared`.
+8. **Split members:** two clicks draw a line (snapped as a drawn member is); every member crossing it is cut there into
+   two pieces, each with its own bearing at both ends, minimum length and rounding (28' cut at 12' is a 12' and a 16').
+   Only members are split (not trimmers, headers or rim). On a sloped section only the last piece of a member (its
+   greater end along the members) takes the overhang. Stored per section as `framing_splits`, a list of lines with two
+   ends in the page's 0..1 frame each, so they stay through spacing and Direction changes and every regeneration; any
+   number per section. On the selected section a split line is picked by a click (Delete removes it, Escape lets go) and
+   its right-click offers **Delete split line**; each add or delete is one history step. Components regenerate with typed
+   prices kept as now.
+9. **One reading in both engines:** `section_from` (api, `features/takeoff/framing.py`) and `sectionFrom` (app,
+   `lib/takeoff/framing/members.ts`) read a section from its shape_meta and the item's Direction; the api's sync uses it.
+10. **QT rows, both engines:** a drawn line with a station 1" from an edge (it goes) and 6" (it stays); a 28' member split
+    at 12'; a split line at 30°; split + opening; two split lines; Clear → no members and no components (Draw a member
+    and Horizontal items); Undo of Clear (the stored drawn row again); split lines kept through Vertical and through 24".

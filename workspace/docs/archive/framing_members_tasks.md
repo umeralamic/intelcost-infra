@@ -64,6 +64,11 @@ in the api), the dialog section, the canvas member layer, the regeneration servi
 
 ### 3.2 The Framing section (create and Properties)
 
+**Since D-1510:** the main fields are Description, Size, Direction, Spacing, Waste %, Sloped (Pitch and Overhang) and
+Rim; the rest sit under **More options** (closed, remembered on the device). Start is gone from the dialog. Direction's
+first choice reads "Click points (draw a member)"; Spacing is a list (12", 16", 19.2", 24", 32", 48", Other…); Round
+lengths' default reads "Auto (next 2 ft for lumber, exact otherwise)". Unticking Sloped clears the slope factor.
+
 | Field | Values | Default | Notes |
 |---|---|---|---|
 | Description | typed | — | e.g. "2x10 #2 SYP joist", "Roof truss", "18K5 steel joist" |
@@ -97,8 +102,13 @@ All in real-world feet, in the section's own frame: **u** along the members (the
    **With a drawn member (D-1508):** the members' angle is the line's and v₀ is the line's station; members at
    v₀ + kS for every whole k strictly inside the polygon (more than EPS from both edges), plus one at the least and one
    at the greatest v. The Start setting does not apply. A line on the least v gives exactly the rule above.
+   **Close stations (D-1510):** a station closer than 4" to the first or last member is dropped; those two stay.
 2. **Pieces.** Each station line is clipped by the polygon minus its openings. Each inside run is one piece (an L or
    a notch gives two runs on one station). Plan length P.
+   **Split lines (D-1510, `shape_meta.framing_splits`):** a run crossed by a split line is cut there; each piece is its
+   own P (steps 3 to 4 per piece: bearing at both ends, minimum, rounding). Only the last piece (greatest u) takes the
+   overhang. Members only: trimmers, headers and rim are not split. A cleared section (`framing_cleared`) has no
+   stations at all until a member is drawn.
 3. **Length.** L = (P + overhang) × slope factor + 2 × bearing. Then Min length (Q5), then rounding.
 4. **Groups.** Pieces of equal rounded length are one group: **one Material component**, `auto_key`
    `framing:member:<length in inches>`.
