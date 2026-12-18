@@ -41926,3 +41926,37 @@ folders made the app serve each file in 6 to 12 s.
 8. **Found, not changed (F38, before F55):** typing a price on a generated component sets `price_source` "typed" but
    leaves the old `price_basis`, so the row still reads "Workspace price · typed by …" over the typed figure
    (`estimate/components.py` `note_user_fields`). On MANAGER's Planned board.
+
+### D-1506 — F55 follow-ups: the price-source labels, the Area caret's dot, the two browser checks, the staging note (the founder, 2026-12-17)
+
+The founder's list after D-1505:
+
+1. **Browser check, Save as workspace price:** a framing price saved on one throwaway project; a new framing item with
+   the same size, length and description on a second throwaway project resolves it (no Missing price).
+2. **Browser check, a deleted framing component stays deleted:** after a spacing change it is not made again, and
+   Restore offers it back.
+3. **The price-source label, everywhere it shows (framing and Calculate rows; closes D-1505 8):**
+   - typed on the item: **"Typed on this item · <name>, <date>"**. `note_user_fields` now writes it (and `price_date`)
+     when a save changes a generated component's price; it takes the saving person's name. A row typed before this
+     change keeps its stored words until it is next typed or recalculated, so the app shows "Typed on this item" over
+     any "typed" row whose stored words are another source's.
+   - saved for the workspace: **"Workspace price · <name>, <date>"** (was "Workspace price · typed by <name> · <date>").
+     A quote keeps "Workspace price · Quote, <supplier> · <date>"; a project price reads "Project price · <name>, <date>"
+     the same way.
+   - from a release: **"IntelCost price · <release>"** first, then what already followed it (the area, the grade, the
+     order size, which the order-size note reads from the label, D-1091).
+   - Not changed: a typed tip fee keeps D-1210's "Tip fee $10/TON (set on this project)"; a dump site keeps "Dump site,
+     <name> · …" (D-1123 reads it).
+4. **The Area caret's dot marks Framing members** when that is the active Area mode.
+5. **NOTE_FOR_ABDULLAH:** the next promotion carries one migration, `d1503a7f5501` (`takeoff_item.framing` and
+   `framing_totals`, JSONB, nullable, schema only), after staging's head `d1463b4f2a90`, and F55, app and api deployed
+   together, with the work in D-1487 to D-1497.
+6. **Found while checking, and fixed (2026-12-18):**
+   - **Restore brought a framing component back only at the item's next change.** It cleared the dismissal and waited
+     for "the next Calculate", which a framing item never has. `components.restore_dismissed` now lays out again, in
+     the same transaction, each framing item it restored, and the route publishes `estimate.line.changed` for each;
+     the Estimating tab that clicked Restore reads the components and costs afresh.
+   - **Point 4 was the menu's highlight, not its dot.** The dot already marked Framing members; the menu opened
+     highlighted on its first row (Point to Point), which read as the mark. The shared menu (`components/ui/context-menu.tsx`)
+     now opens highlighted on its current row when it has one (with D-1429's scroll to it), so every menu that marks a
+     current choice opens on it.
