@@ -42133,3 +42133,17 @@ The founder's list after D-1505:
 3. **Doubles are cleared on re-layout** (the founder's choice): Draw / Redraw member, a Members run pick, Clear members,
    and a Properties change of Direction, Spacing or Start remove the section's `framing_doubles` in the same history
    step. Split lines and openings keep them.
+
+### D-1515 — Takeoff panel: a person picker in place of Show all (the founder, 2026-12-18; amends D-1233)
+
+1. **The picker.** The Takeoff panel's Show all checkbox becomes a dropdown: **Everyone**, then each person with work on
+   the project (an item or a folder they made, from the workspace roster; the caller always listed, marked "(you)"), by
+   full name. Chosen, the trigger names the person short: the first name whole and the next name's first letter with a
+   dot ("Umer Alam" reads "Umer A."); a single name stays whole; no name on the account reads the email's part before @.
+2. **What a person's work is.** As D-1233 for the caller (items they made or drew a shape of, their sub-items, their
+   folders, their typed cost rows). For another person: what they made (the api says who made a row, not who drew each
+   shape of it). A row whose maker the api has not said shows under the caller only. Folders holding anything shown, and
+   the closed folders, stay. Rows only: no quantity, estimate line, export or the plans change.
+3. **Stored.** Everyone and the caller keep D-1233's `collaboration_prefs.others_in_panels` (true / false), so Takeoff
+   Settings › Collaboration still says the same. Another person is the panel's own choice for the open page, not stored:
+   a reload is back to the stored one.
