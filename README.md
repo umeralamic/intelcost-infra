@@ -308,6 +308,27 @@ The hook refuses a plain `git commit` in the app or api repo unless such a stamp
 the staged tree, and refuses `-a`, `-i`, `-o` and a pathspec there. An infra commit that stages a QT input needs the QT
 pass stamp for exactly the staged files (`./qt-key.sh --index`); other infra commits are not gated.
 
+**App source goes in only through `./app-apply.sh` (D-1507).** One file or many, every change to the app's source
+(`src/`, `public/`, `index.html`, `package.json`, the vite, tailwind and postcss configs, `tsconfig*.json`) is prepared
+in a stage folder outside the app, at app-relative paths (`<stage>/src/lib/x.ts`; a `.remove` file lists deletions),
+checked in a scratch copy, then copied in one step, so the founder's dev server never serves an app that does not
+compile between two saves (D-1484, broken again on 2026-12-18 05:34:53–05:35:07 UTC):
+
+```bash
+./app-apply.sh check <stage>   # the app's working tree copied to a scratch folder (node_modules linked, tsc build info
+                               # kept in the copy), the stage laid over it, tsc -b --noEmit and eslint on the staged
+                               # files; both 0: a pass keyed to these staged files over the app as it is. Writes nothing
+                               # into the app. About 4 minutes (the whole app's typecheck).
+INTELCOST_GUARD_LIST="E:/Intelcost/.private/guard-list.json" ./founder-active.sh
+./app-apply.sh apply <stage>   # with a pass at most 30 min old for exactly this stage over exactly the app as it is
+                               # now: every staged file copied in at once, the .remove paths deleted, the UTC time printed
+```
+
+The founder-gate hook refuses an editor save (Edit, Write, MultiEdit, NotebookEdit) of app source and a shell write
+into it, whatever the quiet stamp or the founder's override grant says, and gates `app-apply.sh apply` as a save (a fresh
+quiet or the grant, no QT on the app lock). An app change made since the check (a pull, another session) voids the pass:
+check again. api source is unchanged: editor saves with D-1415's worker import check.
+
 **Pushes of the app and api go through `./gate-push.sh` (D-1373):**
 
 ```bash

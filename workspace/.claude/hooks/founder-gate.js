@@ -31,6 +31,10 @@
 // save (Write, Edit, MultiEdit) of a .py file under intelcost-app-fastapi/app/ (the shell half runs
 // worker-import-check.js on it after a valid quiet), and `IMPORTSHELL\t<path>` for a shell write into one (refused:
 // its content cannot be read before it lands).
+//
+// D-1507: `APPDIRECT\t<path>` for an editor save of app source and `APPSHELL\t<path>` for a shell write into it; the
+// shell half refuses both, whatever the quiet stamp or the founder's grant. App source goes in only through
+// `intelcost-infra/app-apply.sh apply <stage>`, which this gates as a save (appApply below).
 
 const path = require("path").posix;
 
@@ -91,11 +95,13 @@ function decide(call) {
     if (!f) return "";
     const p = resolve(cwd, f);
     if (/^(Edit|Write|MultiEdit)$/.test(tool) && API_PY.test(p)) imports.push(`IMPORT\t${f}`);
+    // D-1507: app source goes in only through intelcost-infra/app-apply.sh (refused by the shell half).
+    if (APP.test(p)) imports.push(`APPDIRECT\t${f}`);
     return gated(p) ? `a save to ${f}` : "";
   }
   if (/^(Bash|PowerShell)$/.test(tool)) {
     const cmd = String(t.command ?? "");
-    return migration(cmd) || dockerInto(cmd) || writes(cmd, cwd) || "";
+    return migration(cmd) || dockerInto(cmd) || appApply(cmd) || writes(cmd, cwd) || "";
   }
   return "";
 }
@@ -306,6 +312,7 @@ function writes(cmd, cwd) {
         if (!tg || tg.startsWith("&") || tg.startsWith("$")) continue;
         if (gated(resolve(base, tg))) {
           if (API_PY.test(resolve(base, tg))) imports.push(`IMPORTSHELL\t${tg}`);
+          if (APP.test(resolve(base, tg))) imports.push(`APPSHELL\t${tg}`);
           return `a save to ${tg}`;
         }
       }
@@ -323,8 +330,21 @@ function writes(cmd, cwd) {
     for (const r of cmd.matchAll(re))
       if (gated(resolve(base, r[1]))) {
         if (API_PY.test(resolve(base, r[1]))) imports.push(`IMPORTSHELL\t${r[1]}`);
+        if (APP.test(resolve(base, r[1]))) imports.push(`APPSHELL\t${r[1]}`);
         return `a save to ${r[1]}`;
       }
+  return "";
+}
+
+// D-1507: `app-apply.sh apply <stage>` copies staged files into the app in one step: gated as a save (a fresh quiet or
+// the founder's grant, no quantity table on the app lock). `check` writes nothing into the app and passes.
+function appApply(cmd) {
+  for (const line of stripHeredocs(cmd))
+    for (const seg of splitSegments(line)) {
+      const w = words(seg);
+      const i = w.findIndex((x) => /(^|[\\/])app-apply\.sh$/i.test(x));
+      if (i >= 0 && w.slice(i + 1).some((x) => x.toLowerCase() === "apply")) return "an app save through app-apply.sh apply";
+    }
   return "";
 }
 

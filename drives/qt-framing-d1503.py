@@ -22,6 +22,8 @@ def row(case: dict[str, Any]) -> dict[str, Any]:
                 ring=[tuple(p) for p in sec["ring"]],
                 openings=[[tuple(p) for p in hole] for hole in sec.get("openings") or []],
                 angle_deg=sec.get("angleDeg"),
+                # D-1508: a drawn member, its two ends in feet.
+                line=(tuple(sec["line"][0]), tuple(sec["line"][1])) if sec.get("line") else None,
             )
             for sec in case["sections"]
         ]

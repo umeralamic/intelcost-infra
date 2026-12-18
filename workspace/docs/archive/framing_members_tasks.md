@@ -72,7 +72,7 @@ in the api), the dialog section, the canvas member layer, the regeneration servi
 | Pitch | rise/12 | — | Stored in the item's pitch fields; the slope factor √(1 + (rise/12)²) applies along the member direction only |
 | Overhang | ft-in | 0 | Plan (horizontal) distance past the polygon at one end of each member; × the slope factor |
 | Spacing O.C. | 12, 16, 19.2, 24, 32, or typed (in) | 16 | |
-| Direction | two clicks · horizontal · vertical · parallel to a picked side · first segment | first segment | Per section; re-oriented later by the handle (§3.4) |
+| Direction | draw a member · horizontal · vertical · along the longest side (D-1508; was two clicks · horizontal · vertical · parallel to a picked side · first segment) | draw a member (an item from before D-1508: first segment) | Per section: a drawn member or a Members run pick on the section wins; re-oriented later by the handle (§3.4) |
 | Start | at edge · offset (in) | at edge | Where the first member sits, from the start edge |
 | Length rounding | none · up to the next ft · up to the next 2 ft | next 2 ft when Size reads as lumber, else none | Always up (Q1). The default follows Size until the person picks one |
 | Bearing / extra per end | in | 0 | Added to **both** ends |
@@ -94,6 +94,9 @@ All in real-world feet, in the section's own frame: **u** along the members (the
 1. **Stations.** v₀ = the polygon's least v (+ the Start offset). Members at v₀, v₀ + S, v₀ + 2S … while below the
    polygon's greatest v, **plus one at the greatest v**. For a rectangle W across at spacing S that is ⌈W ÷ S⌉ + 1
    (W ÷ S + 1 when it divides).
+   **With a drawn member (D-1508):** the members' angle is the line's and v₀ is the line's station; members at
+   v₀ + kS for every whole k strictly inside the polygon (more than EPS from both edges), plus one at the least and one
+   at the greatest v. The Start setting does not apply. A line on the least v gives exactly the rule above.
 2. **Pieces.** Each station line is clipped by the polygon minus its openings. Each inside run is one piece (an L or
    a notch gives two runs on one station). Plan length P.
 3. **Length.** L = (P + overhang) × slope factor + 2 × bearing. Then Min length (Q5), then rounding.

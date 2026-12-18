@@ -101,6 +101,38 @@ export const FRAMING_CASES = [
   },
 ];
 
+// D-1508: a drawn member sets the direction and one member's station; the others at ± k × spacing strictly inside the
+// section, and one at each edge. Every row above with the members down the page (90°), drawn again with the line on
+// the old start edge (the section's greatest x, which is its least v at 90°), must give the same answer.
+const greatestX = (sections) => Math.max(...sections.flatMap((s) => s.ring.map((p) => p[0])));
+for (const c of [...FRAMING_CASES]) {
+  if (!c.sections.every((s) => s.angleDeg === 90)) continue;
+  const x = greatestX(c.sections);
+  FRAMING_CASES.push({
+    ...c,
+    id: `${c.id}-drawn-edge`,
+    sections: c.sections.map(({ angleDeg: _angle, ...s }) => ({ ...s, line: [[x, 0], [x, 1]] })),
+  });
+}
+// Off-centre: the 20' x 14' floor, members down the page through x = 10.5. Stations at x = 10.5 ± k x 16" strictly
+// inside (k = -7..7: x = 1.1667 .. 19.8333, 15 members) and one at each edge (x = 0, x = 20): 17 members, 14' each.
+FRAMING_CASES.push({
+  id: "framing-drawn-off-centre",
+  sections: [{ ring: rect(20, 14), line: [[10.5, 0], [10.5, 1]] }],
+  framing: JOIST,
+  expect: { groups: [["member", 14, 17, 17, 14]], lf: 238 },
+});
+// At 30 degrees: the same floor turned 30 degrees, the line 0.5' in from its first long side and along it. In the
+// section's own frame: stations 0.5 + k x 16" strictly inside 0..14 (k = 0..10, 11 members) and the two edges,
+// 13 members, 20' each (rounded up to the next 2 ft: 20).
+const turn30 = ([x, y]) => [x * Math.cos(Math.PI / 6) - y * Math.sin(Math.PI / 6), x * Math.sin(Math.PI / 6) + y * Math.cos(Math.PI / 6)];
+FRAMING_CASES.push({
+  id: "framing-drawn-30deg",
+  sections: [{ ring: rect(20, 14).map(turn30), line: [turn30([0, 0.5]), turn30([1, 0.5])] }],
+  framing: JOIST,
+  expect: { groups: [["member", 20, 13, 13, 20]], lf: 260 },
+});
+
 export async function runFraming(page) {
   return page.evaluate(async (cases) => {
     const f = await import("/src/lib/takeoff/framing/index.ts");

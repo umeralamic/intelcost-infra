@@ -41960,3 +41960,63 @@ The founder's list after D-1505:
      highlighted on its first row (Point to Point), which read as the mark. The shared menu (`components/ui/context-menu.tsx`)
      now opens highlighted on its current row when it has one (with D-1429's scroll to it), so every menu that marks a
      current choice opens on it.
+
+### D-1507 — "Restore removed rows (N)"; every app source change goes in through app-apply.sh, typechecked in a scratch copy first (the founder, 2026-12-18)
+
+1. **Restore's label** on the Estimating tab's Setup list is **"Restore removed rows (N)"** (was "Restore Calculate's
+   components (N)"); the api's answer says "<n> removed rows restored". It brings back a framing item's rows at once and
+   a Calculate row at the next Calculate (D-1506 6).
+2. **Why:** on 2026-12-18 the app was broken 05:34:53–05:35:07 UTC, a save calling `typedBasis` before the next save
+   added it: the D-1484 rule (2026-12-09) broken again, because it relied on the session ordering its saves.
+3. **The rule, mechanical:** every change to app source (`src/`, `public/`, `index.html`, `package.json`, the vite,
+   tailwind and postcss configs, `tsconfig*.json`), one file or many, is prepared in a stage folder outside the app
+   (files at their app-relative paths; `.remove` lists deletions) and goes in through `intelcost-infra/app-apply.sh`:
+   - `./app-apply.sh check <stage>`: copies the app's working tree (git's tracked and untracked files) to a scratch
+     folder with the app's node_modules linked, lays the stage over it, runs `tsc -b --noEmit` and eslint on the staged
+     files there, and on exit 0 for both records a pass keyed to the staged files and the app's working tree as they are.
+     It never writes into the app. The scratch folder goes (its node_modules link is unlinked first, the link's target
+     never deleted).
+   - `./app-apply.sh apply <stage>`: only with a pass for exactly these staged files over exactly the app as it is now
+     (at most 30 minutes old), copies every staged file into the app in one step and deletes the `.remove` paths, then
+     prints the UTC time (the reload). A change to the app or the stage since the check: refused, check again.
+4. **Enforced by the founder-gate hook:** an editor save (Edit, Write, MultiEdit, NotebookEdit) of app source and a
+   shell write into it (redirect, cp, tee, an inline write) are **refused, whatever the quiet stamp or the founder's
+   override grant** (D-1492 lifts the wait for quiet, not this), with a message naming app-apply.sh. `app-apply.sh apply`
+   is gated as a save: a quiet at most 120 s old (or the founder's grant) and no quantity table holding the app lock.
+   git commands that rewrite the app's tree (checkout, pull, stash, merge) stay gated as before. The api is unchanged: its
+   saves keep D-1415's worker import check.
+5. Written down in `intelcost-infra/README.md` (the gates' section) and the memory rule; the hook change is mirrored in
+   `intelcost-infra/workspace/.claude/hooks/` and its new refusals were tried deliberately once each.
+
+### D-1508 — F55: framing is laid out by drawing a member (the founder, 2026-12-18; under D-1503)
+
+1. **A closed framing section lays out nothing until a member is drawn.** It shows a small **Draw member** button at its
+   top-left on the sheet, with "Draw a member to lay out framing", and the section's right-click menu has **Draw
+   member**. Two clicks draw the member (snapped within 5° to horizontal, vertical and the section's sides, as the
+   handle snaps). The line sets the direction **and** the layout position: it is one member's station, the others at
+   ± k × spacing across the whole section, each clipped to the section minus its openings; then the components are made
+   as before. Escape cancels.
+2. **Stored per section** (point 5: each section of an item has its own) as `shape_meta.framing_line`, its two ends in
+   the page's 0..1 frame (as vertices are), written with the vertices in one call (invariant 2), one history step.
+   A drawn line replaces `framing_dir`; a shortcut (Horizontal, Vertical, Along this side) writes `framing_dir` and
+   removes the line.
+3. **The rule with a drawn line** (both engines, step for step): the members' angle is the line's; v0 is the line's
+   station across them; the stations are v0 + k × spacing for every whole k strictly inside the section (more than EPS
+   from both edges), plus one member at each edge (the section's least and greatest v, read just inside). The Start
+   setting (edge or offset) does not apply to a drawn section. With the line on the old start edge the stations are
+   exactly the old rule's (least, least + k × spacing, greatest), so §6's rows are unchanged.
+4. **The dialog's new Direction field:** **Draw a member** (the default for every new framing item), Horizontal,
+   Vertical, Along the longest side. The last three lay every section out at once (no line needed). "Along the first
+   segment" and "two clicks" are gone as choices; the right-click "Members run" keeps Horizontal, Vertical and Along this
+   side, and **Redraw member** draws the line again. The handle turns a drawn line about its middle (the members keep
+   running through it).
+5. **Not drawn yet:** a section of a "Draw a member" item with no line and no `framing_dir` has no members and makes no
+   components; the sheet shows the button and its words; Needs attention lists "Draw a member to lay out framing:
+   <item> (<n> sections)". `framing_totals.undrawn` carries the count.
+6. **Items made before this keep their layout.** An item whose framing has no `direction` (made before D-1508: one on the
+   bench, the founder's, in the 3D test shared copy, 2026-12-18 06:44 UTC) reads as before (its `framing_dir`, else its
+   first segment), and its dialog shows that as "As before (along the first segment)" until another direction is
+   picked. No stored row is rewritten.
+7. **Undo** of a drawn or redrawn line restores the section's previous `shape_meta`; the api lays it out again from it,
+   and the components follow (person's edits kept, F38).
+8. QT rows in both engines: a line at 30°, a line off-centre, a line on the old start edge equal to the §6 rows.

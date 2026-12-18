@@ -78,7 +78,7 @@ esac
 # Nothing names the app, the api, alembic, docker or a commit: not gated (the common case, decided without node).
 shopt -s nocasematch
 case "$input" in
-  *intelcost-app-*|*alembic*|*docker*|*commit*|*push*) ;;
+  *intelcost-app-*|*app-apply*|*alembic*|*docker*|*commit*|*push*) ;;
   *) exit 0 ;;
 esac
 shopt -u nocasematch
@@ -150,6 +150,18 @@ if [ -n "$commits" ]; then
         "Blocked by D-1415 (the worker import check): a shell write into $kind, api Python the workers may import.
 Its new content cannot be read before it lands, so it cannot be checked. Save api Python with the editor tools
 (Write, Edit), which the check reads: it compiles the file and checks every app import to and from it first."
+    fi
+    # D-1507: app source goes in only through intelcost-infra/app-apply.sh, typechecked in a scratch copy first.
+    # Refused whatever the quiet stamp or the founder's override says: it is not a question of quiet.
+    if [ "$tag" = APPDIRECT ] || [ "$tag" = APPSHELL ]; then
+      refuse "a direct save into app source ($kind)" \
+        "Blocked by D-1507: a direct save into app source ($kind). Every app source change, one file or many, is
+prepared in a stage folder outside the app (files at their app-relative paths, e.g. <stage>/src/lib/x.ts; a .remove
+file lists deletions) and goes in through intelcost-infra/app-apply.sh:
+  ./app-apply.sh check <stage>     typecheck and lint it in a scratch copy of the app (writes nothing into the app)
+  INTELCOST_GUARD_LIST=\"E:/Intelcost/.private/guard-list.json\" ./founder-active.sh
+  ./app-apply.sh apply <stage>     copy every staged file into the app in one step
+So the founder's dev server never serves an app that does not compile between two saves."
     fi
     [ "$tag" = IMPORT ] && import_check="$kind"
     if [ "$tag" = COMMITBAD ]; then

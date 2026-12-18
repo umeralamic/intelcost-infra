@@ -134,6 +134,9 @@ No comparison against the legacy app before building a screen (D-1307): legacy i
      nothing more, and wait for quiet to finish the batch (never leave it half-applied once the founder is quiet
      again). A save's own reload can make the founder's open tab send requests (a remount, a stale mark), so the
      next save in a batch can wait up to 5 minutes; plan batches as few, whole-file saves.
+   - **App source only through `intelcost-infra/app-apply.sh` (D-1507):** stage the files outside the app, `check`
+     (a scratch-copy typecheck and lint), then `apply` (one-step copy, gated as a save). The hook refuses every direct
+     editor or shell save into app source, even under the founder's override. README, "App source goes in only through".
    - **Check it came back:** after an api source save, confirm the api answers again
      (`curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/docs` gives 200). A save that lands while the
      api is still reloading can leave it down with only `watchfiles` running (2026-11-13, 16:26 to 16:31 UTC).
