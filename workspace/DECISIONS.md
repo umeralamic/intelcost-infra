@@ -42020,3 +42020,14 @@ The founder's list after D-1505:
 7. **Undo** of a drawn or redrawn line restores the section's previous `shape_meta`; the api lays it out again from it,
    and the components follow (person's edits kept, F38).
 8. QT rows in both engines: a line at 30°, a line off-centre, a line on the old start edge equal to the §6 rows.
+
+### D-1509 — F55: the Draw member button stays on screen (the founder, 2026-12-18; under D-1508)
+
+1. **Found on the bench build** (app f0c13d8, served by the bench dev server): a new framing item defaults to Draw a
+   member, a new section shows the button and its words at its top-left, and its right-click menu has **Draw member**.
+   But the button sat at the section's top-left in the page's frame, so zoomed in with that corner off screen it was off
+   screen too (zoomed to a section's lower right: the button at x −5120, y −2500 px).
+2. **The button is pinned inside the view.** Its place is the section's top-left, moved to the nearest point inside the
+   part of the page on screen (4 px from its edges, the whole button kept inside) while any of the section's bounding
+   box is on screen; when none is, it hides. It follows every pan and zoom (the view's own move signal, no React render
+   per frame). The right-click **Draw member** stays as it is.
