@@ -245,6 +245,49 @@ FRAMING_CASES.push(
   },
 );
 
+// D-1514: pieces shorter than the minimum length packed into boards of it, first fit decreasing, per kind across the
+// item; a packed group's sixth entry is what its board is cut to. Rounding none, so a 3' run is a 3' piece.
+const EXACT = { ...JOIST, rounding: "none", min_length_ft: 8 };
+FRAMING_CASES.push(
+  // 16 members of 3': two to an 8' board, 8 boards.
+  { id: "framing-pack-3ft", sections: [{ ring: rect(20, 3), angleDeg: 90 }], framing: EXACT, expect: { groups: [["member", 8, 8, 8, 8, [3, 3]]], lf: 64 } },
+  // 16 of 5' and 16 of 3' (two sections): each 5' opens a board, each 3' fills one (5 + 3 = 8): 16 boards.
+  {
+    id: "framing-pack-mixed",
+    sections: [{ ring: rect(20, 5), angleDeg: 90 }, { ring: rect(20, 3), angleDeg: 90 }],
+    framing: EXACT,
+    expect: { groups: [["member", 8, 16, 16, 8, [5, 3]]], lf: 128 },
+  },
+  // 15 of 3' (18.67' wide): 7 boards of two and one of one.
+  {
+    id: "framing-pack-odd",
+    sections: [{ ring: rect(56 / 3, 3), angleDeg: 90 }],
+    framing: EXACT,
+    expect: { groups: [["member", 8, 1, 1, 8, [3]], ["member", 8, 7, 7, 8, [3, 3]]], lf: 64 },
+  },
+  // At or above the minimum: bought as before.
+  { id: "framing-pack-long", sections: [{ ring: rect(20, 10), angleDeg: 90 }], framing: EXACT, expect: { groups: [["member", 10, 16, 16, 10]], lf: 160 } },
+  // Cut from 16' stock: 8 boards of 8', two to a stock piece, 4 bought.
+  { id: "framing-pack-stock", sections: [{ ring: rect(20, 3), angleDeg: 90 }], framing: { ...EXACT, stock_ft: 16 }, expect: { groups: [["member", 8, 8, 4, 16, [3, 3]]], lf: 64 } },
+);
+
+// D-1514 doubles: one more copy of the nearest member's run, a thickness over (1 1/2" for a 2x).
+FRAMING_CASES.push(
+  // Row 1's floor (16 of 14') with a double at the member at x = 8: 17.
+  { id: "framing-double", sections: [{ ...ROW1, doubles: [[8, 7]] }], framing: JOIST, expect: { groups: [["member", 14, 17, 17, 14]], lf: 238 } },
+  // Two at x = 8 and one at the last member (x = 20, drawn inside): 19.
+  { id: "framing-double-three", sections: [{ ...ROW1, doubles: [[8, 7], [8, 7], [20, 7]] }], framing: JOIST, expect: { groups: [["member", 14, 19, 19, 14]], lf: 266 } },
+  // Split at 12 on the 20' x 28' floor, a double at x = 8: its run's two pieces again, 17 of each.
+  {
+    id: "framing-double-split",
+    sections: [{ ...SPLIT_FLOOR, splits: [[[-1, 12], [21, 12]]], doubles: [[8, 5]] }],
+    framing: JOIST,
+    expect: { groups: [["member", 16, 17, 17, 16], ["member", 12, 17, 17, 12]], lf: 476 },
+  },
+  // As stored: `framing_doubles` on the page (0..1), read by sectionFrom / section_from.
+  { id: "framing-double-meta", ...metaFloor({ framing_doubles: [[8 / 20, 7 / 14]] }, "vertical"), framing: JOIST, expect: { groups: [["member", 14, 17, 17, 14]], lf: 238 } },
+);
+
 export async function runFraming(page) {
   return page.evaluate(async (cases) => {
     const f = await import("/src/lib/takeoff/framing/index.ts");
@@ -261,7 +304,7 @@ export async function runFraming(page) {
         const totals = f.totals(groups, pieces);
         const priced = groups.map((g) => f.priced(g, c.framing.pricing ?? "piece"));
         return {
-          groups: groups.map((g) => [g.kind, g.lengthFt, g.count, g.pieces, g.bought, g.boughtLengthFt, g.lf, g.bf]),
+          groups: groups.map((g) => [g.kind, g.lengthFt, g.count, g.pieces, g.bought, g.boughtLengthFt, g.lf, g.bf, g.cuts]),
           totals: [totals.pieces, totals.lf, totals.bf, totals.members],
           priced: priced.map((p) => [p.quantity, p.unit]),
         };
@@ -296,7 +339,8 @@ export function checkFraming(answers, python, wrong, disagree) {
     for (const field of ["groups", "totals", "priced"]) {
       if (!same(web[field], py[field])) disagree.push(`${c.id}.${field}: browser ${JSON.stringify(web[field])}, api ${JSON.stringify(py[field])}`);
     }
-    const got = web.groups.map(([kind, length, count, , bought, boughtLength]) => [kind, length, count, bought, boughtLength]);
+    // A packed board (D-1514) says what it is cut to as a sixth entry.
+    const got = web.groups.map(([kind, length, count, , bought, boughtLength, , , cuts]) => (cuts ? [kind, length, count, bought, boughtLength, cuts] : [kind, length, count, bought, boughtLength]));
     if (!same(got, c.expect.groups)) wrong.push(`${c.id}: groups ${JSON.stringify(got)}, expected ${JSON.stringify(c.expect.groups)}`);
     if (!close(web.totals[1], c.expect.lf)) wrong.push(`${c.id}: ${web.totals[1]} LF, expected ${c.expect.lf}`);
     if (c.expect.bf !== undefined && !close(web.totals[2], c.expect.bf)) wrong.push(`${c.id}: ${web.totals[2]} BF, expected ${c.expect.bf}`);

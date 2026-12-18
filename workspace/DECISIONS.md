@@ -42100,3 +42100,36 @@ The founder's list after D-1505:
    (before: on the area's top-left, D-1509's pinning). The same place for every framing area, for consistency.
 2. An unselected section waiting for its member still says "Draw a member to lay out framing" at its own top-left.
 3. Clear members is enabled only while the section has a layout (its split lines stay through a Clear, D-1511).
+
+### D-1513 — F55: a refused Properties save says why; the framing LF beside the item's name (the founder, 2026-12-18)
+
+1. **The bug:** Properties → a new Direction → **Re-lay all sections** did nothing on the founder's "joist" item: the
+   api refused the item's save (422, eight tries) and the message went to the page's banner, out of sight behind the
+   dialog. The Framing section checked only the description, spacing above 0 and MBF; the api also holds spacing up to
+   240", overhang 0 to 50 ft, start offset 0 to 240", bearing 0 to 48", minimum length and stock above 0 and up to
+   200 ft, waste 0 to 100 %, a name pattern of 1 to 120 characters, a description up to 120 and a size up to 40.
+2. **Fix:** the Framing section says each of those limits in words and Save stays off until they hold; a minimum or
+   stock length of 0 saves as none (as an empty box); and a save the api refuses says so beside Save ("Not saved: …"),
+   the dialog left open.
+3. **The item row:** the second line "N EA · X LF" under a framing item is gone, everywhere; the item's bought LF (waste
+   and stock included) shows in brackets after its name: "joist (10,110 LF)". The components under it keep their EA.
+
+### D-1514 — F55: short pieces packed into minimum-length boards; Add Double Member (the founder, 2026-12-18)
+
+1. **Minimum length packs.** Before, a piece shorter than Minimum length was bought at it on its own (two 3' pieces: two
+   8' boards). Now the pieces of one kind shorter than the minimum, across the whole item, are packed into boards of the
+   minimum length, longest first, each into the first board with room (first fit decreasing): 3' + 3' is one 8', 5' + 3'
+   is one 8', mixed lengths share a board. A piece at or above the minimum is bought as before. Each packed board is a
+   component of its own, named by what it is cut to: "2x10 8' (cut to 3' x2)", "2x10 8' (cut to 5' + 3')"
+   (`auto_key` `framing:<kind>:<board inches>:cut:<piece inches>+…`), priced as an 8' piece; waste and Cut from stock
+   apply to the boards. Labels on the sheet show each piece's own cut length (3'). Both engines (`groups`), with QT rows.
+2. **Add Double Member.** With a framing area selected, a click on one of its members picks it (drawn heavier). The
+   corner bar then shows **Add Double Member** in place of the area's buttons: one more member, the same pieces as the
+   picked member's run (split lines included), right beside it, one member thickness over (the size's actual thickness:
+   nominal less 1/2", at least 3/4"; 1 1/2" when the size is not lumber), toward the section's inside at its last
+   member. Each press adds one more beside the last. Stored with the section as `shape_meta.framing_doubles` (each the
+   picked piece's middle on the page, 0..1): the engines attach it to the nearest member's run. One history step; Undo
+   removes it. Escape or a click off the member lets go of the pick.
+3. **Doubles are cleared on re-layout** (the founder's choice): Draw / Redraw member, a Members run pick, Clear members,
+   and a Properties change of Direction, Spacing or Start remove the section's `framing_doubles` in the same history
+   step. Split lines and openings keep them.

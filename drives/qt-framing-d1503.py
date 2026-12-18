@@ -44,6 +44,8 @@ def row(case: dict[str, Any]) -> dict[str, Any]:
                     line=(tuple(sec["line"][0]), tuple(sec["line"][1])) if sec.get("line") else None,
                     # D-1510: split lines, each two ends in feet.
                     splits=[(tuple(a), tuple(b)) for a, b in sec.get("splits") or []],
+                    # D-1514: doubles, each a point in feet.
+                    doubles=[tuple(p) for p in sec.get("doubles") or []],
                 )
                 for sec in case["sections"]
             ]
@@ -55,7 +57,17 @@ def row(case: dict[str, Any]) -> dict[str, Any]:
         return {
             "id": case["id"],
             "groups": [
-                [g.kind, g.length_ft, g.count, g.pieces, g.bought, g.bought_length_ft, g.lf, g.bf]
+                [
+                    g.kind,
+                    g.length_ft,
+                    g.count,
+                    g.pieces,
+                    g.bought,
+                    g.bought_length_ft,
+                    g.lf,
+                    g.bf,
+                    list(g.cuts) if g.cuts else None,
+                ]
                 for g in groups
             ],
             "totals": [totals.pieces, totals.lf, totals.bf, totals.members],
