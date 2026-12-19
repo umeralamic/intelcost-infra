@@ -42351,3 +42351,50 @@ made after the hangers (a spacing change gives a new block length) listed after 
      photos to about 200 dpi at their placed size, the vector linework untouched; with a backfill for existing sets and
      a pixel check against today's render (2–3 days). Estimated: Real bid A's C1 15 MB to about 4–5 MB (its photos at a quarter of their pixels), P08's V-100
      2.3 MB to about 0.5 MB.
+
+### D-1524 — Slow drawings fixed: the fetch-ahead starts at the first draw, and every sheet's fit tiles are fetched ahead (the founder, 2026-12-19; D-1523's first two proposals; file shrinking left for later)
+
+1. **Why nothing was fetched ahead for 30–83 s (D-1523 2).** The fetch-ahead waited for the pre-draw queue to be empty
+   (`backgroundFree`): the first sheet drawn *and* both neighbour pre-draws finished. On the bench's S3 the first draw
+   itself took 10–87 s after a page load: the open sheet's PDF (P08 C-100, 981 KB) had its first try cut by D-1469's
+   tight first-try limit at 9.4 s (5 s plus 250 KB/s), its bytes thrown away, and the second try took 14.8 s from zero
+   beside the sheet's 12 fit tiles. The two neighbour pre-draws then download two more PDFs before the fetch-ahead may
+   start (63 s in one run). D-1523's harness read the counters inside that window. **Fix:** the fetch-ahead waits only
+   for the first draw and for a clicked sheet opening (`prerender-queue.foregroundFree`), not for the pre-draws; it runs
+   beside them, one download at a time at low priority. Measured: started 0–2 s after the first draw (before: 6–7 s
+   after it, once the pre-draws ended, and 63 s in a slow run).
+2. **Why LS101's kept tiles did not show (D-1523 2).** Not a fault in the tile layer: LS101 had never been fetched
+   ahead, so its tiles were fetched by the click itself (the zoom-tiles link answer, 1.6–2.7 s on the bench, then 12
+   tiles four at a time) and landed after pdf.js's frame (7.4 s). The layer shows kept tiles only once all of them are in.
+   In today's before runs LS101's tiles did cover first (2.8 s and 8.0 s, pdf.js 4.1 s and 13.9 s); with item 3 they are
+   on disk before the click (0.58 s).
+3. **Every sheet's fit tiles fetched ahead** (`takeoff/pdf/sheetPrefetch.ts`, the takeoff page's `prefetchNearby(near,
+   rest)`): after the near ones (D-1468: next three, previous one, PDF and tiles), every other sheet's fit tiles only,
+   nearest in panel order first (at equal distance, the one after before the one before), one at a time, low fetch priority; held while
+   zooming or panning, while a clicked sheet opens, while the tab is hidden, and on a slow or metered connection
+   (`navigator.connection`: Save Data, 2G or 3G effective type, cellular; asked again on its `change`). Its own cap: no
+   more once the store's fit tiles reach 100 MB, or the store is within 4 MB of its 250 MB, so it never pushes out a kept
+   file. Each sheet is tried once a load; a failure is not asked again that load. The same retry and link renewal
+   (`keepFitTiles`, `readSheetFile`), and sign-out still deletes the store (and `keptReady` stops the pass).
+4. **Proof** (production builds: before = app 3b34f35, after = 3b34f35 plus this change, both `npm run build` from the
+   app-prod image, served from their dist with localhost:5173 routed to it, a separate Chrome with an on-disk profile,
+   1400 x 900, DPR 1, a fresh profile per run, kept files cleared before each copy; bench api, links direct to S3;
+   throwaway fx.prodtime.20261219160517, BENCH DUP copies of P08 (`6c776665`) and Real bid A (`b51c8013`); harness
+   `morning-report-2026-12-19/d1524/jumps.mjs`). Open the start sheet (P08 C-100, Real bid A C1), 5 minutes idle, then 10
+   real clicks on never-opened sheets spread through the set, 10 s after each draws:
+
+   | | P08 before | P08 after | Real bid A before | Real bid A after |
+   |---|---|---|---|---|
+   | Click to sharp, median | 7.43 s (1.7 s in an earlier run) | 0.69 s | 1.90 s | 0.49 s |
+   | Click to sharp, slowest | 20.4 s | 2.4 s | 5.8 s | 1.16 s |
+   | Click to pdf.js, median | 17.2 s | 5.3 s | 5.1 s | 3.3 s |
+   | Downloaded in the 5 minutes after open | 13.8–16.1 MB | 26.0–27.2 MB | 37.5 MB | 58.9 MB |
+   | Fit tiles kept after 5 minutes | 5 sheets | 28 of 29 | 4 sheets | 29 of 29 |
+   | Chrome total, 3 overlays on (median of 3 dumps) | 747 MB | 761 MB (+14) | 1,744 MB | 1,641 MB |
+
+   P08's after runs kept 28 of 29 because one sheet's tile fetch failed (counted, not asked again that load). Every
+   after-build sheet was kept by 2 minutes 15 s after the open. Bench S3 was slow and uneven throughout (first draws 9
+   to 87 s on both builds; one after-build open missed 180 s and drew in 11 s on the retry).
+5. **Left for the founder:** (a) D-1469's first-try limit cuts a download that is still arriving on a slow link and
+   restarts it from zero; letting a try that is still receiving go on (cut only a stalled or held-back one) would take
+   the 25 s first draw above to about 15 s (0.5 day). (b) Shrinking the page PDFs (D-1523 4, third proposal) waits.
