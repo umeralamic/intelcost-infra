@@ -78,7 +78,7 @@ esac
 # Nothing names the app, the api, alembic, docker or a commit: not gated (the common case, decided without node).
 shopt -s nocasematch
 case "$input" in
-  *intelcost-app-*|*app-apply*|*alembic*|*docker*|*commit*|*push*) ;;
+  *intelcost-app-*|*app-apply*|*api-apply*|*alembic*|*docker*|*commit*|*push*) ;;
   *) exit 0 ;;
 esac
 shopt -u nocasematch
@@ -162,6 +162,19 @@ file lists deletions) and goes in through intelcost-infra/app-apply.sh:
   INTELCOST_GUARD_LIST=\"E:/Intelcost/.private/guard-list.json\" ./founder-active.sh
   ./app-apply.sh apply <stage>     copy every staged file into the app in one step
 So the founder's dev server never serves an app that does not compile between two saves."
+    fi
+    # D-1521: api source goes in only through intelcost-infra/api-apply.sh, checked in a scratch copy first (ruff, mypy,
+    # alembic heads, the workers' and the api's imports). Refused whatever the quiet stamp or the founder's override says.
+    if [ "$tag" = APIDIRECT ] || [ "$tag" = APISHELL ]; then
+      refuse "a direct save into api source ($kind)" \
+        "Blocked by D-1521: a direct save into api source ($kind). Every api source change, one file or many, is
+prepared in a stage folder outside the api (files at their api-relative paths, e.g. <stage>/app/core/x.py; a .remove
+file lists deletions) and goes in through intelcost-infra/api-apply.sh:
+  ./api-apply.sh check <stage>     ruff, mypy, alembic heads and the import check in a throwaway container of a scratch
+                                   copy (writes nothing into the api; takes its own founder-active quiet)
+  INTELCOST_GUARD_LIST=\"E:/Intelcost/.private/guard-list.json\" ./founder-active.sh
+  ./api-apply.sh apply <stage>     copy every staged file into the api in one step, then wait for it to answer
+So the bench api and its workers never reload onto a half-saved change."
     fi
     [ "$tag" = IMPORT ] && import_check="$kind"
     if [ "$tag" = COMMITBAD ]; then

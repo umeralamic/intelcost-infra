@@ -42256,3 +42256,57 @@ the two outside the stipple fall from 1 to 0.75 and 0.70.
    any place of the other run). S100 has no other symbol repeated inside its stipple; C-900 and V-100 neither, by eye.
    The change (both files) is kept in `morning-report-2026-12-19/f53/` (`*.ts.f53`). **The founder's call:** ship on
    C-100 alone, or name a dense-stipple sample with a known count to measure it on.
+
+### D-1520 — F53 ships as an Auto Count option, "Ignore fine stipple (dots 1.5 pt or smaller)", on by default (the founder's 2026-12-19 follow-up 2; supersedes D-1519 4's "not shipped")
+
+**Why.** The founder's call on D-1519: ship the change as a setting, on by default; off is today's behaviour.
+
+1. **The setting.** `ignoreFineStipple` in Auto Count's settings (`lib/takeoff/autoCount/settings.ts`, default true; a
+   stored set without it reads as on). The gear's Image section shows it as a checkbox, "Ignore fine stipple (dots 1.5 pt
+   or smaller)", saved with Save as Default like the rest (the per-person `auto_count` preference, a free-form dict on
+   the api: no api change). It is one of the image scan's inputs, so changing it scans again.
+2. **On:** every drawing of the image scan (the probes, the sample, the page bands) renders under `ENABLE_STORAGE`, for
+   which the round-cap hook leaves the dots of 1.5 pt or smaller out (D-1519 2). **Off:** they render under the default
+   intent, dots and all, as before. Vector mode, the sheet and every other render are unchanged.
+3. **Proof:** the app gates, the shared quantity table, and C-100 in the browser with the setting on and off (the
+   report of 2026-12-19).
+
+### D-1521 — Api source goes in only through `intelcost-infra/api-apply.sh`, checked in a scratch copy and copied in one step (the founder's 2026-12-19 follow-up 3; the api's D-1507)
+
+**Why.** An api change of several files saved one at a time reloads the api and the workers between saves: on
+2026-12-19 00:17:50–00:19:55 UTC a framing save landed before the helper it imports. The app has had one-step applies
+since D-1507.
+
+1. **`./api-apply.sh check <stage>`:** the stage holds files at api-relative paths (`app/`, `main.py`, `alembic/`; a
+   `.remove` file lists deletions). The api's working tree (tracked and untracked, not ignored) and its mypy cache are
+   copied to a scratch folder, the stage laid over it, and the whole streamed into a throwaway container of the bench api
+   image (`--rm`, `--network none`, the same packages the running api uses). There: `ruff check .`, `ruff format
+   --check .`, `mypy app`, `alembic heads` (exactly one), and the import check (`import main`, `app.worker.celery_app`
+   and every module in its Celery include list) with the bench api container's own environment, passed by name (no
+   value on a command line or on disk). All pass: a pass is recorded under `.private/api-apply/`, keyed to the staged
+   files and every file of the api's working tree. The container is a run of a bench image (hard rule 12), so the check
+   takes its own founder-active quiet and spends it, as gate-commit.sh does. About 2.5 minutes.
+2. **`./api-apply.sh apply <stage>`:** with a pass at most 30 minutes old for exactly that stage over exactly the api as
+   it is now, every staged file is copied in at once and the removals made; it prints the UTC time, then waits for GET
+   /docs to answer 200 (up to 120 s) and prints when it did. The hook gates it as a save (a fresh quiet or the grant, no
+   QT on the app lock).
+3. **The hook** (`founder-gate.js`, `founder-gate.sh`) refuses an editor save (Edit, Write, MultiEdit, NotebookEdit) of
+   api source and a shell write into it (`APIDIRECT`, `APISHELL`), whatever the quiet stamp or the founder's override
+   says. D-1415's per-save worker import check is kept in the hook but no longer reached: the scratch check covers it.
+   Migration before code (D-1252) still holds: apply the migration file alone, run it on the bench, then apply the code.
+4. **Proof (2026-12-19):** a first check of D-1522's stage with two names left unimported refused (ruff F821, mypy
+   name-defined; imports passed, the names fail only when run); the fixed stage passed in 2 min 37 s. With the hook
+   changed: an editor Write and a shell write into `app/zz_refusal_probe.py` were refused (06:13:41, 06:13:43 UTC), an
+   apply without a quiet was refused (06:13:49), and the editor Write was refused again with a fresh quiet (06:14:08).
+   The apply went in at 06:14:18 UTC; the api answered 200 again at 06:14:54.
+
+### D-1522 — F55: a framing item's rows list in the layout's order, blocking before hangers (the founder's 2026-12-19 follow-up 5)
+
+**Why.** A framing row's position was set only when the row was made (100 + its place in the layout), so a blocking row
+made after the hangers (a spacing change gives a new block length) listed after them (D-1518's smoke).
+
+1. On every sync, while every framing row of the item still sits in the framing band (position 100 and up) and none of
+   the estimator's own components does, the framing rows are renumbered 100 + their place in the layout: members, rim,
+   trimmers, headers, blocking, bridging, hangers (`framing.ORDER`). Once the estimator has moved a row (D-716 numbers
+   every component from 0) or added one after them (max + 1, inside the band), their order is kept and a new framing row
+   goes at 100 + its place, as before. `framing_sync.py`, `AUTO_POSITION`.

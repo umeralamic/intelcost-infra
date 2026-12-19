@@ -327,7 +327,25 @@ INTELCOST_GUARD_LIST="E:/Intelcost/.private/guard-list.json" ./founder-active.sh
 The founder-gate hook refuses an editor save (Edit, Write, MultiEdit, NotebookEdit) of app source and a shell write
 into it, whatever the quiet stamp or the founder's override grant says, and gates `app-apply.sh apply` as a save (a fresh
 quiet or the grant, no QT on the app lock). An app change made since the check (a pull, another session) voids the pass:
-check again. api source is unchanged: editor saves with D-1415's worker import check.
+check again.
+
+**Api source goes in only through `./api-apply.sh` (D-1521).** The same for the api's `app/`, `main.py` and `alembic/`
+(`<stage>/app/core/x.py`; a `.remove` file lists deletions), so the bench api and its workers never reload onto a
+half-saved change:
+
+```bash
+./api-apply.sh check <stage>   # the api's working tree and mypy cache copied to a scratch folder, the stage laid over
+                               # it, streamed into a throwaway bench api container (--rm, --network none): ruff check,
+                               # ruff format --check, mypy app, alembic heads (one), and import main, the Celery app and
+                               # its include list with the bench api's environment. Takes its own founder-active quiet
+                               # (a run of a bench image). About 2.5 minutes. Writes nothing into the api.
+INTELCOST_GUARD_LIST="E:/Intelcost/.private/guard-list.json" ./founder-active.sh
+./api-apply.sh apply <stage>   # with a pass at most 30 min old for exactly this stage over exactly the api as it is
+                               # now: copied in at once, then it waits for GET /docs 200 (up to 120 s) and prints when
+```
+
+The hook refuses an editor save of api source and a shell write into it, whatever the quiet stamp or the grant says,
+and gates `api-apply.sh apply` as a save. Migration before code still holds: apply and run the migration file first.
 
 **Pushes of the app and api go through `./gate-push.sh` (D-1373):**
 

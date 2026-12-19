@@ -137,6 +137,11 @@ No comparison against the legacy app before building a screen (D-1307): legacy i
    - **App source only through `intelcost-infra/app-apply.sh` (D-1507):** stage the files outside the app, `check`
      (a scratch-copy typecheck and lint), then `apply` (one-step copy, gated as a save). The hook refuses every direct
      editor or shell save into app source, even under the founder's override. README, "App source goes in only through".
+   - **Api source only through `intelcost-infra/api-apply.sh` (D-1521):** the same for `app/`, `main.py` and `alembic/`:
+     `check` (ruff, mypy, alembic heads and the import check in a throwaway container of a scratch copy; it takes its own
+     quiet), then `apply` (one-step copy, gated as a save, then it waits for the api to answer). The hook refuses every
+     direct editor or shell save into api source, even under the founder's override. A migration file is applied and run
+     on the bench before the code that needs it.
    - **Check it came back:** after an api source save, confirm the api answers again
      (`curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/docs` gives 200). A save that lands while the
      api is still reloading can leave it down with only `watchfiles` running (2026-11-13, 16:26 to 16:31 UTC).

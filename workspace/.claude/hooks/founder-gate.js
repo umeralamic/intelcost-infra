@@ -35,6 +35,10 @@
 // D-1507: `APPDIRECT\t<path>` for an editor save of app source and `APPSHELL\t<path>` for a shell write into it; the
 // shell half refuses both, whatever the quiet stamp or the founder's grant. App source goes in only through
 // `intelcost-infra/app-apply.sh apply <stage>`, which this gates as a save (appApply below).
+//
+// D-1521 (the founder's 2026-12-19 follow-up 3): the same for api source (app/, main.py, alembic/): `APIDIRECT\t<path>`
+// for an editor save, `APISHELL\t<path>` for a shell write, both refused by the shell half whatever the quiet stamp or
+// the grant. Api source goes in only through `intelcost-infra/api-apply.sh apply <stage>`, gated as a save (appApply).
 
 const path = require("path").posix;
 
@@ -94,6 +98,8 @@ function decide(call) {
     const f = t.file_path ?? t.notebook_path ?? t.path;
     if (!f) return "";
     const p = resolve(cwd, f);
+    // D-1521: api source goes in only through intelcost-infra/api-apply.sh (refused by the shell half).
+    if (API.test(p)) imports.push(`APIDIRECT\t${f}`);
     if (/^(Edit|Write|MultiEdit)$/.test(tool) && API_PY.test(p)) imports.push(`IMPORT\t${f}`);
     // D-1507: app source goes in only through intelcost-infra/app-apply.sh (refused by the shell half).
     if (APP.test(p)) imports.push(`APPDIRECT\t${f}`);
@@ -311,6 +317,7 @@ function writes(cmd, cwd) {
       for (const tg of targets) {
         if (!tg || tg.startsWith("&") || tg.startsWith("$")) continue;
         if (gated(resolve(base, tg))) {
+          if (API.test(resolve(base, tg))) imports.push(`APISHELL\t${tg}`);
           if (API_PY.test(resolve(base, tg))) imports.push(`IMPORTSHELL\t${tg}`);
           if (APP.test(resolve(base, tg))) imports.push(`APPSHELL\t${tg}`);
           return `a save to ${tg}`;
@@ -329,6 +336,7 @@ function writes(cmd, cwd) {
   for (const re of inline)
     for (const r of cmd.matchAll(re))
       if (gated(resolve(base, r[1]))) {
+        if (API.test(resolve(base, r[1]))) imports.push(`APISHELL\t${r[1]}`);
         if (API_PY.test(resolve(base, r[1]))) imports.push(`IMPORTSHELL\t${r[1]}`);
         if (APP.test(resolve(base, r[1]))) imports.push(`APPSHELL\t${r[1]}`);
         return `a save to ${r[1]}`;
@@ -337,13 +345,16 @@ function writes(cmd, cwd) {
 }
 
 // D-1507: `app-apply.sh apply <stage>` copies staged files into the app in one step: gated as a save (a fresh quiet or
-// the founder's grant, no quantity table on the app lock). `check` writes nothing into the app and passes.
+// the founder's grant, no quantity table on the app lock). `check` writes nothing into the app and passes. D-1521: the
+// same for `api-apply.sh apply <stage>` (an api save); its `check` takes its own quiet for its container.
 function appApply(cmd) {
   for (const line of stripHeredocs(cmd))
     for (const seg of splitSegments(line)) {
       const w = words(seg);
       const i = w.findIndex((x) => /(^|[\\/])app-apply\.sh$/i.test(x));
       if (i >= 0 && w.slice(i + 1).some((x) => x.toLowerCase() === "apply")) return "an app save through app-apply.sh apply";
+      const j = w.findIndex((x) => /(^|[\\/])api-apply\.sh$/i.test(x));
+      if (j >= 0 && w.slice(j + 1).some((x) => x.toLowerCase() === "apply")) return "an api save through api-apply.sh apply";
     }
   return "";
 }
