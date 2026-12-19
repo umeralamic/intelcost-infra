@@ -1072,3 +1072,4 @@ Restore steps: `intelcost-infra/README.md`, "The fixture suite, archived".
 | 2026-12-19 | D-1520 (F53: Auto Count's Image setting "Ignore fine stipple (dots 1.5 pt or smaller)", on by default: the image scan draws without zero-length dots of 1.5 pt or less; off as before) | app |
 | 2026-12-19 | D-1521 (infra: api source only through api-apply.sh, checked in a throwaway container of a scratch copy and copied in one step; the hook refuses direct api saves) | infra, hooks |
 | 2026-12-19 | D-1522 (F55: a framing item's rows renumbered in the layout's order on each sync, blocking before hangers, until the estimator reorders them) | api |
+| 2026-12-19 | D-1523 (slow drawings measured on the production build, nothing built: prefetched and re-opened sheets 0.2–0.3 s to pdf.js, a first-ever jump about 7 s; page PDFs carry whole font copies and 400 dpi photos; proposals with estimates) | notes |

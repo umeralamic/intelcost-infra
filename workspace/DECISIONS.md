@@ -42310,3 +42310,44 @@ made after the hangers (a spacing change gives a new block length) listed after 
    trimmers, headers, blocking, bridging, hangers (`framing.ORDER`). Once the estimator has moved a row (D-716 numbers
    every component from 0) or added one after them (max + 1, inside the band), their order is kept and a new framing row
    goes at 100 + its place, as before. `framing_sync.py`, `AUTO_POSITION`.
+
+### D-1523 — Slow drawings: why Part 2's opens waited, click to sharp on the production build, and what the big sheets hold (the founder's 2026-12-19 follow-up 4; measured, nothing built)
+
+1. **Why Part 2 showed 17–34 s.** Its harness (2026-12-19 overnight) opened every sheet with a full page load (`goto`),
+   not a click, so D-1468's prefetch never had a sheet to serve; it counted every S3 request in the window (the sheet's
+   PDF, the neighbour pre-draws, the next 3 / previous 1 prefetch, previews and tiles: 79 requests for LS101); and its
+   "done" was the network quiet for 4 s, not the sharp picture. The sheets were also opened out of panel order (P08:
+   C-100, then LS101, back to C-100; Real bid A: C1, then C5), which the prefetch does not cover.
+2. **Click to sharp, production build** (app 3b34f35's `npm run build` from the app-prod image, served from its dist with
+   localhost:5173 routed to it, in a separate Chrome with an on-disk profile; bench api, links direct to S3; throwaway
+   fx.prodtime.20261219074135, copies of P08 and Real bid A; kept files cleared before each project; harness
+   `morning-report-2026-12-19/prodtime/prodtime.mjs`). Each click after the sheet had settled 15 s or more:
+
+   | Click | PDF | Kept tiles cover | pdf.js drawn |
+   |---|---|---|---|
+   | P08 LS101, a jump, first-ever | 585 KB | not before pdf.js | 7.4 s |
+   | P08 A101, next in panel order (prefetched) | 724 KB | not before pdf.js | 0.27 s |
+   | P08 C-100, re-open | 981 KB | not before pdf.js | 0.26 s |
+   | Real bid A C5, a jump, first-ever | 2.7 MB | 1.5 s | 6.9 s |
+   | Real bid A C7, next in panel order (prefetched) | 1.7 MB | 0.34 s | 3.2 s |
+   | Real bid A C1, re-open | 15 MB | not before pdf.js | 0.18 s |
+
+   A prefetched or re-opened sheet is quick; a first-ever jump waits 7 s on the bench's S3. **Not explained yet:** after a
+   fresh page load the prefetch had started nothing (0 started after 30 s on Real bid A, 83 s on P08) and began only
+   after the first click; and LS101's kept tiles never covered before pdf.js although they were downloaded.
+3. **What the sheets hold** (every page PDF of both copies, PyMuPDF in the bench worker, read only;
+   `morning-report-2026-12-19/prodtime/pdf_breakdown.py`):
+   - **P08**, 29 sheets, 33 MB (0.6–2.3 MB a sheet): no pictures. 62 % compressed vector drawing (1–9 MB inflated a
+     sheet), 37 % embedded fonts: every single-page PDF carries its own whole copy of the set's fonts (217 KB on most
+     sheets, about 2 MB on V-100 and G-001).
+   - **Real bid A**, 29 sheets, 109 MB (median 1.9 MB, the largest 17.5 MB): 72 % embedded JPEG photos (C1: 15 MB, of
+     it 14 MB in five photos, the largest 3400 x 4401 px on 11 % of the page, about 400 dpi as placed). Not scans: each
+     page's linework and text are vector.
+4. **Proposals (not built; the founder's call):**
+   - Find why the prefetch does not start after a fresh project open, and why LS101's tiles did not show (0.5–1 day).
+   - Fetch every sheet's fit tiles ahead after the open (0.2–0.7 MB a sheet, inside the 250 MB cap), so a jump shows a
+     sharp picture in about 0.3–0.5 s, as a prefetched sheet does now (1–1.5 days).
+   - Make the page PDFs smaller when a set is split into sheets: subset the fonts per page, and downsample embedded
+     photos to about 200 dpi at their placed size, the vector linework untouched; with a backfill for existing sets and
+     a pixel check against today's render (2–3 days). Estimated: Real bid A's C1 15 MB to about 4–5 MB (its photos at a quarter of their pixels), P08's V-100
+     2.3 MB to about 0.5 MB.
