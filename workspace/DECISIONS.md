@@ -42172,3 +42172,30 @@ The founder's list after D-1505:
 4. **Staging.** The api's Dockerfile runs the same `uvicorn --workers 3` with the 5 s default on a 2-vCPU box: it can
    happen there. Proposed to Abdullah (NOTE_FOR_ABDULLAH), not changed here: `--timeout-worker-healthcheck 30` in the
    CMD, so a worker held a few seconds finishes its requests instead of losing them; a hung one is still replaced.
+
+### D-1517 — Api: bucket reads and the framing layout off the event loop; what kills a worker (the founder, 2026-12-18; follows D-1516 3)
+
+1. **Audit.** Every `async def` in `app/` was walked (an AST pass, calls resolved through imports to the module that
+   defines them) for a direct or indirect call to a `core/storage.py` network call, a `core/reference.py` read or
+   `time.sleep`, not handed to `asyncio.to_thread`. Fifteen were flagged, fourteen of them reference reads:
+   `equipment/national.py` (`_load`, `class_detail`, `reference`, `sources`, `current_release`),
+   `equipment/production.py` (`_starter`, `_push_rates`, `_diesel_price`), `equipment/service.py` (`bundle`,
+   `release_state`, `rental_tax`), `estimate/sales_tax.py` (`for_project`), `classification/service.py`
+   (`ensure_roster`, `ensure_seeded`), plus `ai/trial.py` (a command-line script, left). Each now runs its read in a
+   thread. Most are cached after the first read (memory, disk, `lru_cache`; the pointer asked again every 10 minutes,
+   D-1452), so they reached the bucket only cold. The drawing routes' S3 and PDF work was already in threads. F55's
+   layout (`framing.layout` and `groups`, pure arithmetic) ran on the loop in `framing_sync.regenerate`: now
+   `_laid_out` in a thread.
+2. **The retry wait.** D-1495's backoff is botocore's own `time.sleep` in the thread that makes the call. With every
+   call from async code in a thread, that wait no longer holds the loop. Nothing else sleeps on it.
+3. **Proved (throwaway uvicorn, 3 workers, the api image with this source, a fake S3 answering 503 SlowDown after 3 s,
+   so each call is slow and retried: 3 tries, 9 s).** Six slow calls with pings every 0.1 s: before (the read on the
+   loop), that worker's pings waited up to 9.09 s; after, every worker's worst ping was 0.02 s. No worker was killed in
+   either run: a socket wait and a sleep let go of the GIL, so the supervisor's ping thread still answers.
+4. **What kills a worker.** One C call that keeps the GIL 5 s, even in a thread (a builtin `sum` over a range, in the
+   same harness): "Waiting for child process [8]", "Child process [8] died", its request dropped at 5.3 s, the other
+   workers unaffected. That is the staging signature of D-1516 3. A thread does not help there (PyMuPDF, for one, keeps
+   the GIL while it works); the 4 s stall dump (D-1516 3) names the line next time, and the 30 s healthcheck proposal
+   for Abdullah stands.
+5. **`app/features/weather/__init__.py` added.** The package had none; the worker import check (D-1415) does not follow
+   a namespace package, so it refused any save to a module importing `weather` (`equipment/service.py`).
