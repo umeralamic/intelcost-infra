@@ -42199,3 +42199,28 @@ The founder's list after D-1505:
    for Abdullah stands.
 5. **`app/features/weather/__init__.py` added.** The package had none; the worker import check (D-1415) does not follow
    a namespace package, so it refused any save to a module importing `weather` (`equipment/service.py`).
+
+### D-1518 — F55 Phase 2: blocking or metal bridging, and hangers, from the framing section (the founder, 2026-12-19)
+
+1. **Where.** Framing section, **More options**, both off by default. **Blocking:** None, Solid blocking (same size
+   as the members) or Metal bridging (EA, a typed name such as "TB16 bridging", required). **Rows**, any mix, at least
+   one: At mid-span (default), Every N ft along the span (from the section's low edge, rows at N, 2N, … short of the
+   far edge) and Along each split line. **Hangers:** a typed name ("LUS210"; blank is none), one per member end that
+   lands on an opening's header, with **Also at rim** and **Also at split lines** (2 per member at each split line).
+   Stored on `takeoff_item.framing` (`blocking`, `blocking_description`, `blocking_mid`, `blocking_every_ft`,
+   `blocking_splits`, `hanger`, `hanger_rim`, `hanger_splits`); no migration (the column is JSON).
+2. **Solid blocking.** Along each row, every pair of neighbouring members and trimmers the row crosses gives one block
+   the clear gap long (centre gap less one member thickness: 14.5" at 16" O.C. for a 2x), when the gap's middle is inside
+   the section and outside every opening. Blocks are never rounded: shorter than the minimum length they pack into
+   boards like other short pieces (D-1514, D-1516); with no minimum each block is its own row. Priced by the members'
+   lumber key. Named "2x10 blocking 14.5\"", packed "2x10 blocking 8' (cut to 14.5\" x6)": the founder's example
+   ("2x10 blocking (cut to 14.5\" x8)") with the board length kept, since the board is what is bought.
+3. **Metal bridging:** one per bay per row, EA, no length. **Hangers:** EA. Both are one Material component each
+   (`auto_key` `framing:bridging:0` / `framing:hanger:0`), named as typed, no waste, priced by `mat_key`
+   `framing:<name folded>:ea` through the usual lookup, else Missing price. LF and BF count lumber only.
+4. Both regenerate with the layout (spacing, direction, openings, splits, doubles), keep a typed price or quantity
+   (F38), and draw on the sheet when Show labels is on: blocking and bridging as short dashed lines across the bay,
+   hangers as small square marks at the member end.
+5. **Quantity table**, both engines (Row 1, 20' x 14' at 16" O.C.): mid-span blocks 15 of 14.5"; with an 8' minimum
+   3 boards (6, 6, 3 cuts); every 4' 45; along a split at 6' 15 (members 8' and 6'); metal bridging 15 EA; hangers at
+   the 3' x 10' opening's headers 4 EA; with Also at rim 36 EA.

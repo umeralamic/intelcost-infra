@@ -323,6 +323,42 @@ FRAMING_CASES.push(
   { id: "framing-double-meta", ...metaFloor({ framing_doubles: [[8 / 20, 7 / 14]] }, "vertical"), framing: JOIST, expect: { groups: [["member", 14, 17, 17, 14]], lf: 238 } },
 );
 
+// D-1518 blocking, bridging and hangers. Row 1's floor: 16 members at 16" O.C., 15 bays of 16" less 1 1/2" = 14.5".
+const BLOCK = 14.5 / 12;
+const OPENING_6 = [[[7, 2], [10, 2], [10, 12], [7, 12]]];
+const ROW6_GROUPS = [["member", 14, 14, 14, 14], ["member", 2, 4, 4, 2], ["trimmer", 14, 4, 4, 14], ["header", 4, 4, 4, 4]];
+FRAMING_CASES.push(
+  // One mid-span row: 15 blocks of 14.5", no rounding on a block (cut to the gap).
+  { id: "framing-block-mid", sections: [ROW1], framing: { ...JOIST, blocking: "solid" }, expect: { groups: [["member", 14, 16, 16, 14], ["block", BLOCK, 15, 15, BLOCK]], lf: 224 + 15 * BLOCK } },
+  // Bought in 8' boards: 15 cuts of 14.5" pack 6 to a board, so 3 boards (6, 6 and 3 cuts).
+  {
+    id: "framing-block-mid-min",
+    sections: [ROW1],
+    framing: { ...JOIST, blocking: "solid", min_length_ft: 8 },
+    expect: { groups: [["member", 14, 16, 16, 14], ["block", 8, 1, 1, 8, [BLOCK, BLOCK, BLOCK]], ["block", 8, 2, 2, 8, [BLOCK, BLOCK, BLOCK, BLOCK, BLOCK, BLOCK]]], lf: 248 },
+  },
+  // Every 4' along the 14' span: rows at 4, 8 and 12, so 45 blocks.
+  { id: "framing-block-every-4", sections: [ROW1], framing: { ...JOIST, blocking: "solid", blocking_mid: false, blocking_every_ft: 4 }, expect: { groups: [["member", 14, 16, 16, 14], ["block", BLOCK, 45, 45, BLOCK]], lf: 224 + 45 * BLOCK } },
+  // Along the split line at y = 6 only: the members break 8' and 6', one row of 15 blocks on the line.
+  {
+    id: "framing-block-split",
+    sections: [{ ...ROW1, splits: [[[0, 6], [20, 6]]] }],
+    framing: { ...JOIST, blocking: "solid", blocking_mid: false, blocking_splits: true },
+    expect: { groups: [["member", 8, 16, 16, 8], ["member", 6, 16, 16, 6], ["block", BLOCK, 15, 15, BLOCK]], lf: 224 + 15 * BLOCK },
+  },
+  // Metal bridging: 1 per bay per row, EA, no length.
+  { id: "framing-bridging", sections: [ROW1], framing: { ...JOIST, blocking: "metal", blocking_description: "TB16 bridging" }, expect: { groups: [["member", 14, 16, 16, 14], ["bridging", 0, 15, 15, 0]], lf: 224 } },
+  // Hangers at the 3' x 10' opening's headers: the 4 tail joists (2' each) land on a header at one end, 4 EA.
+  { id: "framing-hanger-opening", sections: [{ ...ROW1, openings: OPENING_6 }], framing: { ...JOIST, doubling: "double", hanger: "LUS210" }, expect: { groups: [...ROW6_GROUPS, ["hanger", 0, 4, 4, 0]], lf: 276 } },
+  // Also at rim: 32 rim ends (14 full members x 2, 4 tails x 1) plus the 4 header ends, 36 EA.
+  {
+    id: "framing-hanger-rim",
+    sections: [{ ...ROW1, openings: OPENING_6 }],
+    framing: { ...JOIST, doubling: "double", hanger: "LUS210", hanger_rim: true },
+    expect: { groups: [...ROW6_GROUPS, ["hanger", 0, 36, 36, 0]], lf: 276 },
+  },
+);
+
 export async function runFraming(page) {
   return page.evaluate(async (cases) => {
     const f = await import("/src/lib/takeoff/framing/index.ts");
