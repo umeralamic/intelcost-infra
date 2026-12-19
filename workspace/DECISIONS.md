@@ -42398,3 +42398,33 @@ made after the hangers (a spacing change gives a new block length) listed after 
 5. **Left for the founder:** (a) D-1469's first-try limit cuts a download that is still arriving on a slow link and
    restarts it from zero; letting a try that is still receiving go on (cut only a stalled or held-back one) would take
    the 25 s first draw above to about 15 s (0.5 day). (b) Shrinking the page PDFs (D-1523 4, third proposal) waits.
+
+### D-1525 — Downloads resume instead of restarting, a stall rule replaces the first-try limit, and a failed fetch-ahead tile is asked again (the founder, 2026-12-19; D-1524 5 a)
+
+1. **Fetch-ahead retries** (`takeoff/pdf/sheetPrefetch.ts`). A fit-tile download that fails during the fetch-ahead goes
+   back into the queue, up to 3 tries a load, the second 15 s and the third 45 s after the failure (other sheets go on
+   meanwhile), each through `keepFitTiles` and so with a fresh link. Stats gain `retried` and `left` (still waiting).
+2. **Stall rule, not a first-try limit** (`core/api/client.ts`, `fetchBytes`). D-1469's tight first-try time limit is
+   gone. An opening download (`pace: "open"`: a clicked sheet's PDF and its fit tiles) is cancelled only when no bytes
+   arrive for 5 s once the body has started. The wait for the first answer stays 15 s, as for every download: the
+   bench store often takes 5 to 12 s to answer at all, and 5 s there cut healthy downloads in the trial run. Background
+   downloads keep 15 s between bytes. The overall limit stays (per try: 30 s plus the bytes still to come at 50 KB/s),
+   and so does "Couldn't load" after three tries.
+3. **Resume, not restart** (`PartialDownload` in `client.ts`, one per sheet PDF load in `sheetFiles.ts` and per tile job
+   in `sheetTiles.ts`). The bytes a cancelled or failed try received are kept, and the next try (with a fresh link, as
+   before) asks `Range: bytes=<received>-`, which is CORS-safelisted, so there is no preflight. A 206 of exactly the
+   rest is appended. A 200 (the store ignored the range), a 206 of the wrong length, or a finished file of the wrong
+   size throws the kept bytes away and starts again from zero. Counts: `resumed`, `restarted`, `resumedBytes`.
+4. **Proof** (bench dev app, Chrome with an on-disk profile, fresh per run; throwaway fx.resume.20261219190452, BENCH
+   DUP of P08 `e9a88488`; a local proxy in front of the bench bucket that the harness pointed the api's links at, to
+   trickle, stall or fail chosen files; harness and results in `morning-report-2026-12-19/d1525/`):
+
+   | | Before (app 23799a4) | After |
+   |---|---|---|
+   | Trickle, A101 (741,042 bytes) at 40 KB/s | cut at 13.7 s and 24.3 s, restarted from zero each time; 3 requests; drawn in 91 s | 1 request, 200, all bytes in 21.1 s, not cut; drawn |
+   | Stall, LS101 (599,002 bytes) stops at 40% | 9 requests, each from byte 0, never past 239,600; "Couldn't load" | cut 7 s in at 239,600 bytes; next try `Range: bytes=239600-` gives 206 with 359,402 bytes, the rest; drawn in 28 s; resumed 1, restarted 0 |
+   | Fetch-ahead tile, E104 `0_0` answers 503 three times | not asked again that load | asked again 15 s later, 200, kept; `retried` 1, `left` 0 (pass stats: started 29, kept 27, cancelled 1, failed 1) |
+
+   The after rows ran twice (19:13 and 19:33 to 19:41 UTC) with the same result. The first trickle in the second run
+   was cut because the proxy's trickle mode waited for the whole file from the store before sending headers. The proxy
+   was fixed to stream, and the rerun passed.
