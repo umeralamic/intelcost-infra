@@ -42224,3 +42224,35 @@ The founder's list after D-1505:
 5. **Quantity table**, both engines (Row 1, 20' x 14' at 16" O.C.): mid-span blocks 15 of 14.5"; with an 8' minimum
    3 boards (6, 6, 3 cuts); every 4' 45; along a split at 6' 15 (members 8' and 6'); metal bridging 15 EA; hangers at
    the 3' x 10' opening's headers 4 EA; with Also at rim 36 EA.
+
+### D-1519 — F53: Auto Count's raster leaves out fine round-cap dots (the founder's overnight plan, 2026-12-19; D-1481 3)
+
+**Why.** Since D-1480 every pdf.js render draws a PDF's zero-length round-cap strokes as dots, Auto Count's raster too.
+A sample boxed inside stipple then carries the stipple: on C-100 the circled keynote "2" still finds its 3 places, but
+the two outside the stipple fall from 1 to 0.75 and 0.70.
+
+1. **What the sheets hold** (P08's copy, the dot paths of each sheet, diameter = line width through the transform, PDF
+   points): C-100 10,310 at 0.72; S100 5,597 at 0.60 (the concrete stipple in its sections) and 6 hairline; V-100 3,640 at
+   0.72, 439 hairline and 5 at 3.96; C-900 1,696 at 0.72 and 735 hairline; A301 2,102 at 0.84 and 264 at 0.60. S100's
+   rebar dots are filled circles, not zero-length strokes.
+2. **The rule.** Auto Count's image raster (the page bands and the sample, `imageScan.ts` `renderRegion`) renders under
+   its own pdf.js render intent, `AnnotationMode.ENABLE_STORAGE` (the same painting as the default with no form storage,
+   its own cached operator list). For that intent only, the round-cap hook (`roundCapDots.ts`) leaves a dot 1.5 pt across
+   or smaller as the PDF has it, so nothing is drawn for it; a larger one is drawn as before. The hook follows the
+   transform's scale for that (`transform`, form matrices). Every other render (the sheet, overlays, print, Highlight
+   changes) keeps every dot.
+3. **Ship only if** the found counts on C-100 and on a dense-stipple sheet (S100) are the same or better and nothing new
+   is mismatched; else report the numbers and stop.
+4. **Result (2026-12-19): not shipped; the app is back as it was (03:19:53 UTC).** Throwaway copy of P08, the bench dev
+   server, each sample searched on its own sheet, review at 70 % (`morning-report-2026-12-19/f53/ac.js`):
+
+   | Search | Before (dots drawn) | With the fine dots left out |
+   |---|---|---|
+   | C-100, keynote "2" in the stipple (D-1480's box) | 35 raw; 3 places checked, scores 1, 0.75, 0.70; 69.1 s | 24 raw; the same 3 places, all 1; 40.6 s |
+   | S100, a rebar dot on its bar inside the concrete stipple | 7,658 raw; 1,069 checked (996 at 1) | 7,672 raw; 1,077 checked (1,007 at 1) |
+
+   C-100 is better. S100 cannot pass "nothing new mismatched": the sample saturates (its bar matches every thick line and
+   most of the 1,069 places are not rebar), and against before, 16 places are new and 16 gone (more than a box away from
+   any place of the other run). S100 has no other symbol repeated inside its stipple; C-900 and V-100 neither, by eye.
+   The change (both files) is kept in `morning-report-2026-12-19/f53/` (`*.ts.f53`). **The founder's call:** ship on
+   C-100 alone, or name a dense-stipple sample with a known count to measure it on.
