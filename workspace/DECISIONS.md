@@ -42719,3 +42719,50 @@ The founder: "F57: build C, E and F now (as specced), then stop." The spec is `d
    zone; an Excel file's date cells are written as ISO.
 8. **The migration** adds the three tables only (`mat_import_setting`, `mat_import_batch`, `project_mat_list`); no rows
    are moved or added (hard rule 15).
+
+### D-1532 — The bench's fuel refresh paused; each environment reads and moves its own bucket pointer (the founder, 2026-12-20)
+
+The founder: "pause the bench's weekly fuel job now (bench reads only; staging's worker will own it after promotion).
+Then build the per-environment pointer split you proposed (current.<env>.json chosen by a setting; falls back to
+current.json when unset, so today's behaviour is unchanged until configured). Prove on the bench: with the setting on, a
+bench pointer move doesn't change what an api configured as staging reads."
+
+1. **Why.** Bench and staging read one bucket, `intelcost-data`, and its single `<area>/current.json` per area (D-1436,
+   D-1452). Whatever one environment moves reaches the other within 10 minutes: the bench's fuel refresh moved
+   `equipment/current.json` on 2026-12-10 for both. An admin's Publish or Roll back on either does the same.
+2. **The fuel pause.** A new setting, `FUEL_REFRESH_ENABLED` (default true). When false, `refresh_fuel_prices` and
+   `catch_up_fuel_prices` do nothing and say so: they make no EIA call, publish no release and move no pointer. A
+   worker's start catch-up does the same. The bench sets it to false on its api, workers and beat. Staging leaves it
+   unset, so staging's worker owns the weekly refresh after promotion.
+3. **The split.** A new setting, `DATA_POINTER_ENV` (empty, or 1 to 16 lower-case letters and digits).
+   - **Unset:** exactly today's behaviour. Every reader and writer uses `<area>/current.json`.
+   - **Set to `<env>`:** this environment reads `<area>/current.<env>.json`. When that key does not exist yet, it
+     reads `<area>/current.json`, read only. Every move this environment makes (Publish, Roll back, the fuel refresh,
+     the `point` commands) writes only `<area>/current.<env>.json`.
+   - The first move creates the env pointer, with `previous` set to the release it read.
+   - Releases (chunks and manifests) stay shared and immutable.
+4. **Enforced in `core/storage.py`.**
+   - `put_data_pointer` writes only this environment's own pointer: `current.json` when unset, `current.<env>.json`
+     when set. Any other pointer name is refused, so a bench can never move staging's pointer or the shared one.
+   - `put_data_new` refuses every pointer name.
+5. **Readers.**
+   - `reference.current_release` (the 10-minute re-check) tries the env pointer first. It falls back to the shared one
+     only when the bucket says the env key does not exist; an unreachable bucket keeps the release it has, as before.
+   - `publish.live` and the admin's pointer view (`platform/pointers.read`) read the same way, fresh.
+   - Each logged move (`reference_pointer_move.detail`) names the pointer file it wrote. No migration.
+6. **The bench** sets `DATA_POINTER_ENV=bench` (and `FUEL_REFRESH_ENABLED=false`) on api, worker, worker-pages,
+   worker-previews, worker-ocr and beat. That is one recreate of those services, reported. Until a bench move happens it
+   keeps reading `current.json`, so nothing it reads changes. No env pointer is created for a real area by this work.
+   The stopped extras (api-b, api-clone, the fx stack) stay unset.
+7. **Proof.**
+   - **The quantity table:** rows on the key names, the refusals, the fallback, and a bench move left unseen by a
+     reader configured as staging. These use a fake bucket.
+   - **Live, on the bench:** in the `_probe` area only (the D-1436 probe area, never a real one):
+     - a new probe release;
+     - the bench api moves `_probe/current.bench.json` to it;
+     - a process in the api's image configured `DATA_POINTER_ENV=staging` still reads the old release (through the
+       fallback, then through its own `_probe/current.staging.json`);
+     - its own move is not seen by the bench;
+     - the shared `_probe/current.json` is unchanged throughout.
+   - Gates, the full quantity table, then a push.
+8. **Staging** gets the setting and its first-time steps in NOTE_FOR_ABDULLAH, with this promotion.

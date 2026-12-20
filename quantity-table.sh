@@ -289,6 +289,12 @@ docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-pointer-d14
 # back to A and logs B -> A; a previous release that fails its manifest is refused and the pointer stays; wagecalc is
 # not offered.
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-rollback-d1456.py" </dev/null || { echo "FAIL  pointer roll back (above)"; exit 1; }
+# D-1532 (each environment's own pointer; the bench's fuel refresh paused): on a made-up area held in memory, unset reads
+# and moves current.json as before; a set environment falls back to current.json until its own exists; a bench move
+# writes only current.bench.json and staging, past its re-check, still reads the old release; staging's own move the
+# same; an unreachable bucket is kept, not a fallback; the cross-environment writes refused; a logged move names its
+# pointer; FUEL_REFRESH_ENABLED=false pauses the refresh and its catch-up.
+docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-pointer-env-d1532.py" </dev/null || { echo "FAIL  pointers per environment (above)"; exit 1; }
 # D-1528 (F57 Phase 1): price lists through materials/service.py and lists.py on a made-up workspace, rolled back: the
 # pricing order (an item in Workspace prices, then the named lists by position, then IntelCost's), generic first, then
 # the lowest; an archived list prices nothing; a lookup locked to a manufacturer reads only its items across two lists,

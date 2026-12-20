@@ -152,6 +152,10 @@ services:
       <<: *mail-guard
       ENVIRONMENT: local
       # EIA_API_KEY comes through the env_file above (D-940): an entry here would blank it.
+      # D-1532: the bench reads the data bucket and moves only its own pointers (current.bench.json, current.json
+      # until one exists); staging owns the weekly fuel refresh, so the bench's is paused.
+      DATA_POINTER_ENV: bench
+      FUEL_REFRESH_ENABLED: "false"
       DEBUG: "true"
       # The bytecode written in the container, not beside the mounted code (D-836): a restart reads it again.
       PYTHONDONTWRITEBYTECODE: ""
@@ -280,6 +284,9 @@ services:
       <<: *mail-guard
       ENVIRONMENT: local
       # EIA_API_KEY comes through the env_file above (D-940): an entry here would blank it.
+      # D-1532, as the api's; worker-pages, worker-previews and worker-ocr inherit them.
+      DATA_POINTER_ENV: bench
+      FUEL_REFRESH_ENABLED: "false"
       DATABASE_URL: postgresql+asyncpg://intelcost:intelcost@postgres:5432/intelcost
       REDIS_URL: redis://redis:6379/0
       # The reference disk cache on a volume (D-1461), shared by every worker (the writes are atomic per writer).
@@ -365,6 +372,9 @@ services:
     environment:
       <<: *mail-guard
       ENVIRONMENT: local
+      # D-1532, as the api's.
+      DATA_POINTER_ENV: bench
+      FUEL_REFRESH_ENABLED: "false"
       DATABASE_URL: postgresql+asyncpg://intelcost:intelcost@postgres:5432/intelcost
       REDIS_URL: redis://redis:6379/0
       JWT_SECRET: bench-only-secret-not-for-anything-real

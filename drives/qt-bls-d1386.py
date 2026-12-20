@@ -124,7 +124,8 @@ def main() -> int:
 
         # 3 (D-1447)
         live = tables.version()
-        pointer = reference.read_text(reference.pointer_key(tables.AREA))
+        # The pointer this box reads: its own (D-1532), else the shared one.
+        pointer = reference._pointer_bytes(tables.AREA)[1].decode("utf-8")
         manifest = reference.manifest(tables.AREA, live)
         names = sorted({n.split("/")[0] for n in manifest.chunks})
         check(wrong, "d1447-release-live", (live in pointer, names == sorted(tables.SPECS), len(names)), (True, True, 27))
