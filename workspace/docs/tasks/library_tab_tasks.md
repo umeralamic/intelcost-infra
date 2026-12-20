@@ -45,6 +45,8 @@ Nothing is dragged onto an item today. The takeoff tree already drags items, sub
 
 ---
 
+> **2026-12-20 (D-1527):** if F57 (material price lists, [material_lists_tasks.md](material_lists_tasks.md)) is accepted, the Materials category shows those lists, and workspace prices and custom materials move into the default list. §1 and §3's Materials rows then read "Price lists".
+
 ## 2. The Library tab
 
 ### 2.1 Layout (the takeoff panel's width, about 300 px)

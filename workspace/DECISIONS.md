@@ -42451,3 +42451,34 @@ made after the hangers (a spacing change gives a new block length) listed after 
    names, never prices. Also: the Settings regroup, Disposal as a category, labor rates read only, edit rights on
    shared lists, dialog-first for incomplete drops, private and shared lists. Once accepted, this replaces D-287 6's
    parked Library page.
+
+### D-1527 — Material price lists on the existing classification tree planned (the founder, 2026-12-20; plan only, awaiting answers)
+
+**Status:** proposed. Plan only, nothing built and nothing added to any tree ("Plan only, build nothing… Add nothing
+until I approve").
+
+1. **Asked:** material price lists on the existing classification trees, with no new category tree. A Material
+   component's picker opens narrowed to the item's node. The item fields come from the reference workbook
+   (`docs/reference/Material_Categories_by_Division.xlsx`, read only, never committed), with paste and CSV import.
+   The order is project price, then the project's lists, then the workspace default list, then IntelCost. F55 framing
+   is priced from the lists. A gap check runs against the tree.
+2. **Plan** ([material_lists_tasks.md](docs/tasks/material_lists_tasks.md)):
+   - **Lists:** named price books. Each item is tagged to one node.
+   - **Across systems:** an item tagged in one system shows in the others through the existing crosswalk (the crews'
+     nearest-parent rule, CSI as the hub).
+   - **What the picker shows:** the node's items, its children's, then its parents' (Q1). This is needed because the
+     tree is built by work and many materials cross work nodes.
+   - **One home for prices:** today's workspace prices and custom materials move into a default list, keeping their
+     keys.
+   - **A pick:** becomes a Material component in the buy unit (`QTY / coverage`, waste, whole buy units, snapshot).
+     A pipe or conduit node adds a fittings allowance component (`pct_of`).
+3. **Gap check** (157 rows against the default CSI template):
+   - about 100 rows map to existing nodes;
+   - about 25 rows cross work nodes and would be tagged at a scope or division (Q2);
+   - 11 sub-scopes (1 optional) and 25 level-4 nodes are proposed; no new divisions or scopes.
+   - Nothing is added until the founder approves.
+4. **Estimate:** 8 blocks, about 18 days (±25 %). One migration: four tables, plus the move of workspace prices and
+   custom materials (customer rows rewritten, proved byte-identical on throwaway copies, the founder's rows listed
+   first). The gap nodes go in as a bucket template release, not in a migration.
+5. **Open:** Q1 to Q7 (the parent rule, tagging crossing materials, markup into the price, IntelCost names in the
+   picker, a shared key across lists, project prices unchanged, approval of the gap nodes).
