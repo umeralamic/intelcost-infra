@@ -42638,3 +42638,35 @@ percent of what is bought.
 7. **Fittings on the bought quantity.** The allowance row rounds up as its material does, so it is pct of the whole
    units priced: 521.33 LF of 20 LF sticks at 5 % waste is 27.37 sticks, 28 bought; the allowance at 10 % of $30 is
    28 × $3 = $84.00 (it was 27.37 × $3 = $82.11).
+
+### D-1530 — The takeoff panel's Library tab: a library picker, one search, the price lists; a list opens in a dialog (the founder, 2026-12-20)
+
+The founder: "show dropdown for Library lists (ie Materials, Equipment etc) as in Assemblies. Then Search bar to search
+them (material category etc) then the lists shows down (nothing else)", and "clicking on any list opens that list,
+searchable dialogue box, clicking on any product from that list opens the dialogue box for that item for editing
+pricing, units etc". Supersedes D-1528's Library tab layout (its node tree, filters and item card in the panel).
+
+1. **The panel, top to bottom:** the library picker (the Assemblies tab's dropdown): Materials; Equipment shown greyed
+   with "Not in this tab yet" until its browse is built (F57 C, E, F still wait). One search box. Then the price
+   lists, Workspace prices first then the named lists in pricing order, each with its item count. Nothing else.
+2. **The search** matches a list's name, and any item in it by name, manufacturer, product, SKU, key or **category**:
+   the item's classification node's code or name, or any node above it ("plumbing" finds every item under Division
+   22; "22.02" finds the items at 22.02 and under it). A list shows while searching when its name or one of its items
+   matches, with how many items match; it opens with the search already typed.
+3. **A list opens in a dialog** with its own search (the same fields as 2) and its items: name, manufacturer, node,
+   price per buy unit. Clicking an item opens the item dialog Settings › Library › Materials uses (price, buy unit,
+   supplier, quote, node, manufacturer, conversion, waste, fittings, round-up, links), for a role that may edit the
+   library (`canManageWorkspaceLibrary`); "Add an item" adds to that list. Other roles see the items without editing.
+4. **Adding to the takeoff stays:** with items selected on the sheet or in the Takeoff tab, each row carries "Add",
+   which opens D-1528's pick card (unit question, manufacturer lock, fittings allowance) under the list in the dialog.
+5. **The api change:** the picker's search also matches the category (2). Nothing else in the api moves, no
+   migration.
+6. **The list dialog's category tree** (the founder's addition, the same day): on the left, the CSI tree (items are
+   tagged in CSI) to four levels, Division › Scope › Sub-scope › Level 4, only the nodes holding this list's items,
+   each with its count (a node counts everything under it; an item deeper counts on its level-4 node). "All" on top,
+   "Unclassified" last when an item has no node. A node shows its items and everything under it, never the nodes
+   above it; the dialog's search works within the chosen node. With measurements selected that share one
+   classification, the dialog opens narrowed to it by the component picker's rule (the node, under it and above it,
+   through the crosswalk, the row's relation shown, "Show all" lifts it), as "Selected items' classification" in the
+   tree; measurements of different classifications open on "All". The counts come from the whole list, not the
+   picker's first 500 rows.

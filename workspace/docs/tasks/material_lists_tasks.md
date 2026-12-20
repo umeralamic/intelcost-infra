@@ -4,7 +4,9 @@
 for the founder to use it. C (batch grid and CSV), E (each project's list order) and F (framing through price lists)
 wait for his go. G is switched on for the bench by the flag `csi_template_v2` (D-1529, 2026-12-20); on staging it stays off
 until his and Abdullah's yes. D-1529 also narrows a top level of another system to its CSI divisions and puts the
-fittings allowance on the bought quantity. The founder's answers and his changes to this plan are D-1528 and D-1529.
+fittings allowance on the bought quantity. D-1530 (2026-12-20) lays out the takeoff panel's Library tab: the library
+picker and +, one search (category too), the price lists; a list opens in a dialog with its category tree and items.
+The founder's answers and his changes to this plan are D-1528, D-1529 and D-1530.
 Where they differ from the sections below, those decisions win:
 - today's rows are extended, not copied (§4.2);
 - no item markup (Q3);
