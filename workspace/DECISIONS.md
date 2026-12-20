@@ -42428,3 +42428,26 @@ made after the hangers (a spacing change gives a new block length) listed after 
    The after rows ran twice (19:13 and 19:33 to 19:41 UTC) with the same result. The first trickle in the second run
    was cut because the proxy's trickle mode waited for the whole file from the store before sending headers. The proxy
    was fixed to stream, and the rerun passed.
+
+### D-1526 — Library tab specced: one home for reusable cost building blocks (the founder, 2026-12-19; proposal, awaiting answers)
+
+**Status:** proposed. Spec and estimate only, nothing built (the founder: "Spec and estimate first, build nothing").
+
+1. **Asked:** a third tab in the takeoff panel, `Takeoff | Assemblies | Library`, the one home for labor (rates, crews),
+   materials (workspace prices included), equipment and rentals, subcontract and other items, and lists people make.
+2. **Proposed** ([library_tab_tasks.md](docs/tasks/library_tab_tasks.md)):
+   - **The tab:** a searchable tree by category (Labor, Materials, Equipment, Subcontract, Other items, Disposal, My
+     lists).
+   - **Four ways in, one result:** drop on a shape, drop on a row (the tab switches on hover), Add to selected, and From
+     library… in Create component. Each makes the kind's cost component through one pure builder. It is made at once
+     when it prices completely, otherwise its dialog opens filled in.
+   - **New entries:** subcontract and other items.
+   - **Lists:** private or shared. A row is a link to a Library entry (the price lives once) or a ready component.
+   - **Settings:** regrouped under one Library group with the tab's names, old addresses redirected.
+   - **Stay where they are:** the Wage Calculator, assemblies and the Starter Pack, burden, markups and wastage.
+3. **Estimate:** 6 blocks, about 12.5 days (±25 %). One schema-only migration: `library_item`, `library_list`,
+   `library_list_row`.
+4. **Open (Q1–Q7):** listing IntelCost's material catalog by name only, which changes D-858 Q14's "never listed" for
+   names, never prices. Also: the Settings regroup, Disposal as a category, labor rates read only, edit rights on
+   shared lists, dialog-first for incomplete drops, private and shared lists. Once accepted, this replaces D-287 6's
+   parked Library page.
