@@ -35,6 +35,7 @@ import { WEATHER_CASES, checkWeather, runWeather } from "./lib/weather-cases.mjs
 import { LEGEND_CASES, checkLegend, runLegend } from "./lib/legend-cases.mjs";
 import { FRAMING_CASES, checkFraming, runFraming } from "./lib/framing-cases.mjs";
 import { PRICELIST_CASES, checkPriceList, runPriceList } from "./lib/pricelist-cases.mjs";
+import { BATCH_CASES, checkBatch, runBatch } from "./lib/batch-cases.mjs";
 import { VIEWPORT_BOX_CASES, VIEWPORT_CASES, VIEWPORT_CROP_CASES, VIEWPORT_GPS_CASES, VIEWPORT_SUB_CASES, checkViewports, runViewports } from "./lib/viewport-cases.mjs";
 
 const HERE = "/drive/scripts";
@@ -79,6 +80,7 @@ let legendAnswers;
 let viewportAnswers;
 let framingAnswers;
 let priceListAnswers;
+let batchAnswers;
 let earth;
 let reg;
 let site;
@@ -145,6 +147,8 @@ try {
   framingAnswers = await runFraming(page);
   // D-1528 (F57): a price list item picked onto a line, converted to buy units and priced.
   priceListAnswers = await runPriceList(page);
+  // D-1531 (F57 C, E): the batch grid's paste, cell checks, mapping and keys, and "Priced from <list>".
+  batchAnswers = await runBatch(page);
   // The cost rows: F9's money through the app's own lib/estimate.
   costs = await page.evaluate(async ([cases, envItems, envSheet, seedCopies]) => {
     const costing = await import("/src/lib/estimate/costing.ts");
@@ -3571,6 +3575,7 @@ checkLegend(legendAnswers, wrong);
 checkViewports(viewportAnswers, pythonViewports, wrong);
 checkFraming(framingAnswers, pythonFraming, wrong, disagree);
 checkPriceList(priceListAnswers, wrong);
+checkBatch(batchAnswers, wrong);
 
 const worked = CASES.filter((c) => c.expect !== undefined).length;
 if (disagree.length || wrong.length) {
@@ -3589,4 +3594,5 @@ console.log(`viewport rows (D-1412): ${VIEWPORT_CASES.length} shapes and items a
 console.log(`viewport rows (D-1417): ${VIEWPORT_CROP_CASES.length} crop scales and ${VIEWPORT_GPS_CASES.length} GPS Export left-out shapes, both engines equal and right`);
 console.log(`framing rows (D-1503): ${FRAMING_CASES.length} rows, both engines equal and right`);
 console.log(`price list pick rows (D-1528): ${PRICELIST_CASES.length} rows, conversions and money right`);
+console.log(`batch grid rows (D-1531): ${BATCH_CASES.length} rows, paste, cell checks, mapping, keys and "Priced from" right`);
 console.log(`viewport rows (D-1427): ${VIEWPORT_SUB_CASES.length} sub-item previews at each shape's own scale, equal to the stored engine and right`);

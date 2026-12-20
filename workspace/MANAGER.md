@@ -174,9 +174,10 @@ Nothing goes to testers, and nothing is promoted to `main`, until every line her
 - Settings › Library › Materials (price lists);
 - the picker, with the manufacturer and its lock;
 - the Library tab;
-- CSI v2 in the bucket, not read until the founder's yes.
+- CSI v2 in the bucket, not read until the founder's yes;
+- C, E and F (D-1531, 2026-12-20): the batch grid and mapped file into any list with one undo, each project's lists and order, "Priced from <list>", framing priced from the lists.
 
-**Waiting for the founder to use it.** C, E and F wait for his go. | Be Fe | Claude | [material_lists_tasks.md](docs/tasks/material_lists_tasks.md) |
+**Waiting for the founder to use it.** | Be Fe | Claude | [material_lists_tasks.md](docs/tasks/material_lists_tasks.md) |
 | Material quantity and scope check (next run) | Material is 69 % of our direct on the recent tabs against 32–59 % in public breakdowns, so quantity or scope, not price, may carry the gap. → Report only, water first: fittings allowance (10/12/15 %), bell-joint restraint share against DIPRA/Uni-Bell practice, test and disinfection $2.25/LF and CCTV $2.00/LF re-picked from public bid evidence, embedment CY/LF against the bid section, order-tier $; each with $ on the recent tabs and the k effect (D-1290, 2026-11-16 10:00 UTC decisions). | Infra | Claude | _BRIEF 2026-11-19 item 3 of the 10:00 decisions; spec at the run_ |
 | F11 | Annotations and comments, print, find text, snippets and bookmarks. Emits realtime events (D-13). **Also owns, from F7 (D-39 Q9): the Legend and Print.** Dimension was brought forward and built in round 3 (D-97); the AI-verified witness layer came with the scale check (D-131). | Be Fe | Umer | _not yet specced_ |
 ---

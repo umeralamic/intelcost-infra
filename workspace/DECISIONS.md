@@ -42670,3 +42670,52 @@ pricing, units etc". Supersedes D-1528's Library tab layout (its node tree, filt
    through the crosswalk, the row's relation shown, "Show all" lifts it), as "Selected items' classification" in the
    tree; measurements of different classifications open on "All". The counts come from the whole list, not the
    picker's first 500 rows.
+
+### D-1531 — F57 C, E and F: the batch grid and mapped CSV into any list, each project's lists and order, framing priced from the lists (the founder, 2026-12-20)
+
+The founder: "F57: build C, E and F now (as specced), then stop." The spec is `docs/tasks/material_lists_tasks.md`
+§3.2, §3.3, §4.1 and §5; where it is silent, these calls.
+
+1. **One batch dialog for the grid and the file.** "+" › "Add items in a batch…" and the list dialog's "Add in a batch"
+   open it for one chosen price list (any list, Workspace prices too). It has a grid whose columns are the item fields
+   (description, size / spec, manufacturer, product, SKU, classification, cost, buy unit, takeoff unit, coverage, round
+   up, waste %, fittings %, supplier, quote, quote date, valid until, note, link). Pasting from Excel fills the grid
+   from the clicked cell, growing it; each cell is checked as typed (unknown unit, coverage needed, classification
+   code not found, bad number, date or link) and a bad cell is marked red with its reason. Rows with a problem are left
+   out of the save and counted; the rest save. The classification is a column per row, or one picker above the grid
+   for the whole batch (a row's own code wins).
+2. **A file goes through the same grid.** "Choose a CSV or Excel file" reads the first sheet; each heading maps to an
+   item field or "Ignore", guessed from the heading the first time and **remembered per list** after a save (stored on
+   the api, `mat_import_setting`, per workspace and list). The mapped rows land in the grid, so the checks and the key
+   column are the same for a paste and a file. The old Workspace-prices-only import is replaced by this.
+3. **Key matching is shown.** Each row's "Matches" cell says what it prices: an item already in this list with the
+   same description and size ("Updates …"), an IntelCost catalog key by `materialMatch.ts`'s rules ("IntelCost: …"), or
+   "New item". The suggestion can be changed per row to "New item" before saving.
+4. **Add or replace, asked once at Save.** "Add to this list" updates the matched items and adds the rest; "Replace
+   this list" removes every item of the list first. A batch is one record (`mat_import_batch`) with a snapshot of every
+   item it changed or removed, and **"Undo last batch"** puts the list back: refused when a later batch on that list
+   is still in place, or when an item it made was edited since. Undo, like save, re-prices the components still
+   waiting for a price; a component already priced keeps its snapshot (today's "Price changed: Update").
+5. **Each project's lists and order (E).** Estimating › Material prices gets "Price lists for this project", and project
+   setup (Edit Project Information) the same block: tick the lists that price this project and move them into order
+   with the arrows; each change saves at once. Workspace prices always prices (§4.1 3): it stays ticked and can be
+   moved, and goes last when not placed. With nothing chosen the project follows the workspace's order (Workspace
+   prices, then every list), so nothing priced today moves. Once chosen, only the chosen lists price it, in that order,
+   after the project's own prices and before IntelCost's release (§4.1). "Use the workspace order" clears the choice.
+   Saving re-prices the components still waiting, never a priced one; Calculate's lines show the move as today's
+   "Price changed: Update". A component picked from a list item (D-1528 4) keeps that item, whatever the order.
+   Stored as `project_mat_list`.
+6. **"Priced from <list>" in reports.** A component priced from a list shows "Priced from ABC Supply 2026 Q1" (with the
+   quote and date as today) where it showed "Price list …" or "Workspace price", in the Estimating tab and the
+   exports that print the price basis.
+7. **Framing through the lists (F).** After the exact `framing:` keys (project, then workspace) a group still without a
+   price looks in the project's lists in order for an item tagged under the framing item's node (through the
+   crosswalk; 06.01 Rough Carpentry when the item has none) whose size folds to the group's size and whose buy unit
+   fits the pricing: STICK, EA, PC or PCS with coverage equal to the bought length for "piece"; LF for "lf"; MBF for
+   "mbf". The first fit in list order prices it, under that item's key, so "Price changed" works as for any list
+   price. Two fits in the same (first) list are reported in Needs attention as "Two list items fit 2x10 16 ft" (stored
+   in `framing_totals.two_fit`); the first one in that list's order (the generic item, else the lowest) prices it.
+9. **A CSV is read as text** (found in the smoke): a date column ("2026-01-15") read as a date moved a day with the time
+   zone; an Excel file's date cells are written as ISO.
+8. **The migration** adds the three tables only (`mat_import_setting`, `mat_import_batch`, `project_mat_list`); no rows
+   are moved or added (hard rule 15).

@@ -294,6 +294,11 @@ docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-rollback-d1
 # the lowest; an archived list prices nothing; a lookup locked to a manufacturer reads only its items across two lists,
 # with no fallback; the same item saved again replaces. The conversions are the browser's (lib/pricelist-cases.mjs).
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-pricelists-d1528.py" </dev/null || { echo "FAIL  price lists (above)"; exit 1; }
+# D-1531 (F57 C, E, F): each project's price lists and order (Workspace prices last unless placed, reset); a batch into a
+# list added, refused, mapped, undone, replaced and undone, later first, edited since; framing fits by size, length and
+# unit, two fit, by node and the project's lists. The grid's paste, checks and mapping are the browser's
+# (lib/batch-cases.mjs).
+docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-pricelists-d1531.py" </dev/null || { echo "FAIL  price lists D-1531 (above)"; exit 1; }
 # D-1396 (NOAA normals from NCEI's by-station archive): the archive read whole (15,616 stations); every stored station
 # equals it (9,248, 776,832 cells; the 43 stored before the load 3,612 cells), 0 differ; 9,248 stations x 12 months
 # stored, sources file 9,205 / seed 34 / ads 9, one load row with the archive's sha256; reads with fetch for a file, a

@@ -196,10 +196,11 @@ _Updated: 2026-11-25_
 - a pick priced on the server;
 - `MaterialPicker`, `PriceLists`, `ItemFields`, `LibraryPanel`;
 - `lib/estimate/listComponent.ts`;
-- QT `pricelist-cases.mjs` and `qt-pricelists-d1528.py`.
+- QT `pricelist-cases.mjs` and `qt-pricelists-d1528.py`;
+- C, E and F (D-1531): `materials/batch.py` (batches with one undo, mapping per list, each project's lists), `BatchDialog`, `ProjectPriceLists`, `lib/estimate/batchRows.ts`, "Priced from <list>", framing through the lists in `framing_sync.py`; QT `batch-cases.mjs` and `qt-pricelists-d1531.py`.
 
 **Waiting:**
-- C, E and F wait for the founder's go;
+- the founder using C, E and F;
 - the switch to CSI v2 waits for his yes.
 
 · **spec:** [material_lists_tasks.md](docs/tasks/material_lists_tasks.md) |
