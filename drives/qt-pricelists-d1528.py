@@ -20,6 +20,10 @@ by hand (DECISIONS D-1528 2-4):
 10. K2 also in list A at $1: Workspace prices comes first, still $8.50.
 11. The same (list, key, manufacturer, product) saved again, case changed: replaced, not added (one row, $9.25).
 12. Each answer's list, manufacturer and basis: "Price list Proof A · MakerB" (named list), "Workspace price" (default).
+13-16. The picker from a UniFormat or NRM line (D-1529 6), an item at CSI 22.02.03: UniFormat D20 (a top level, its
+   crosswalk 22.11 and its children's 22.xx) narrows to Division 22 and finds it "Under it"; D2020 (mapped 22.02) finds
+   it "Under it"; D10 Conveying (Division 14) does not show it; NRM 1 "5 Services" (no row of its own, its children's
+   divisions) narrows to divisions that include 22 and finds it.
 """
 
 import guard  # noqa: F401  (first: the protected projects refused before any read or write, D-667)
@@ -38,6 +42,8 @@ async def run(wrong: list[str]) -> int:
 
     from app.database import SessionFactory
     from app.features.auth.models import User
+    from app.features.classification import service as classification_service
+    from app.features.classification.models import WorkspaceClassification
     from app.features.materials import library, lists, service
     from app.features.materials.line_sync import basis_of
     from app.features.materials.models import MatPrice
@@ -115,7 +121,34 @@ async def run(wrong: list[str]) -> int:
                 select(MatPrice.unit_price).where(MatPrice.workspace_id == w, MatPrice.mat_key == k, func.lower(MatPrice.manufacturer) == "makera")
             )
             check(wrong, "pl-item-11-replaced", (n, float(amount or 0)), (1, 9.25))
-            rows = 15
+
+            # D-1529 6: a top level of another system narrows to its CSI divisions.
+            for system in ("csi", "uniformat", "nrm1"):
+                await classification_service.ensure_seeded(w, session, system)
+            code_of = {
+                (s, c): u
+                for s, c, u in (
+                    await session.execute(
+                        select(WorkspaceClassification.system, WorkspaceClassification.code, WorkspaceClassification.uuid).where(
+                            WorkspaceClassification.workspace_id == w
+                        )
+                    )
+                ).all()
+            }
+            pipe = PriceIn(mat_key="qt_pvc_pipe", name="QT PVC pipe 2 in", unit_price=30, sell_unit="STICK", classification_ref_id=code_of[("csi", "22.02.03")])
+            await service.save_price(w, session, None, pipe, user)
+
+            async def narrowed(system: str, code: str):
+                got = await lists.picker(w, session, code_of[(system, code)], None, None, False, None, False)
+                row = next((i for i in got.items if i.mat_key == "qt_pvc_pipe"), None)
+                return got.node_code, row.relation if row else None
+
+            check(wrong, "pl-pick-13-d20-division", await narrowed("uniformat", "D20"), ("22", "child"))
+            check(wrong, "pl-pick-14-d2020-mapped", await narrowed("uniformat", "D2020"), ("22.02", "child"))
+            check(wrong, "pl-pick-15-d10-hidden", (await narrowed("uniformat", "D10"))[1], None)
+            services, rel = await narrowed("nrm1", "5")
+            check(wrong, "pl-pick-16-nrm1-services", ("22" in (services or "").split(", "), rel), (True, "child"))
+            rows = 19
         finally:
             await session.rollback()
     return rows
@@ -129,7 +162,7 @@ def main() -> int:
     if wrong:
         print(f"price lists (D-1528): {len(wrong)} wrong of {rows} rows")
         return 1
-    print(f"price lists (D-1528): {rows} rows right (pricing order, generic first, lowest, list order, archived, the manufacturer lock across two lists, no fallback, case, replace; rolled back)")
+    print(f"price lists (D-1528): {rows} rows right (pricing order, generic first, lowest, list order, archived, the manufacturer lock across two lists, no fallback, case, replace; a UniFormat and an NRM top level narrowed to their CSI divisions; rolled back)")
     return 0
 
 

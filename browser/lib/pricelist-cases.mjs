@@ -20,7 +20,7 @@ export const PRICELIST_CASES = [
     expect: { formulas: ["QTY / 32"], names: ["Plywood 4x8x3/4"], bought: [35], money: 1470, mismatch: null },
   },
   // 410 LF of pipe; a 20 ft stick at $30, no waste of its own, the node's 5 % and fittings 10 %: 410 / 20 = 20.5,
-  // + 5 % = 21.525, up to 22 sticks = $660; the allowance at the same 21.525 (not rounded) x $3.00 = $64.575. $724.575.
+  // + 5 % = 21.525, up to 22 sticks = $660; the allowance on the 22 bought sticks (D-1529 7) x $3.00 = $66. $726.00.
   {
     id: "pl-2-stick-node-waste-fittings",
     item: item({ name: "PVC pipe 2 in", sell_unit: "STICK", unit_price: 30, coverage: 20, takeoff_unit: "LF" }),
@@ -28,7 +28,18 @@ export const PRICELIST_CASES = [
     opts: { fittings: true },
     qty: 410,
     hostUnit: "LF",
-    expect: { formulas: ["QTY / 20", "QTY / 20"], names: ["PVC pipe 2 in", "Fittings allowance (10 % of PVC pipe 2 in)"], bought: [22, 21.525], money: 724.575, prices: [30, 3], mismatch: null },
+    expect: { formulas: ["QTY / 20", "QTY / 20"], names: ["PVC pipe 2 in", "Fittings allowance (10 % of PVC pipe 2 in)"], bought: [22, 22], money: 726, prices: [30, 3], mismatch: null },
+  },
+  // The founder's smoke line (D-1529 7): 521.33 LF / 20 = 26.0665, + 5 % = 27.37, up to 28 sticks = $840; the allowance
+  // 10 % of the 28 bought, 28 x $3.00 = $84.00 (it was 27.37 x $3 = $82.11). $924.00.
+  {
+    id: "pl-2b-fittings-on-bought",
+    item: item({ name: "PVC pipe 2 in", sell_unit: "STICK", unit_price: 30, coverage: 20, takeoff_unit: "LF", waste_pct: 5, fittings_pct: 10 }),
+    node: null,
+    opts: { fittings: true },
+    qty: 521.33,
+    hostUnit: "LF",
+    expect: { formulas: ["QTY / 20", "QTY / 20"], names: ["PVC pipe 2 in", "Fittings allowance (10 % of PVC pipe 2 in)"], bought: [28, 28], money: 924, prices: [30, 3], mismatch: null },
   },
   // The same pipe with the allowance unticked: one component, $660.
   {

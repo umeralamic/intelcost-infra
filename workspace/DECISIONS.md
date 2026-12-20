@@ -42595,3 +42595,46 @@ wait for his go.
   10. **A classified project keeps its system.** The api refuses a classification-system change on a project whose items
       are classified (409, an existing rule), so the UniFormat smoke used a new project. The crosswalk maps D20 to 22.11
       and D2020 to 22.02, so a 22.02.03 item is "Under it" at D2020, and D20 alone does not find it.
+
+### D-1529 — F57 G switched on the bench, top levels narrow to their divisions, fittings on the bought quantity (the founder, 2026-12-20)
+
+The founder: "Yes to G: switch to CSI template v2 and add the new IntelCost nodes to existing workspaces (bench) ...
+Keep a way back." Two fixes: a UniFormat top level narrows to its whole CSI division, and the fittings allowance is a
+percent of what is bought.
+
+1. **The switch is a flag, not a bucket pointer.** `intelcost-data` is one bucket for every box (hard rule 15), so a
+   pointer in it would move staging too. The per-environment switch is the feature flag `csi_template_v2` (a row in
+   that environment's own `feature_flag`, admin-edited configuration D-1436 b 3 keeps). Both bucket files stay as they
+   are: `classification/csi-default-v1.txt` and `csi-default-v2.txt`.
+2. **What the flag does.** On: a new workspace's CSI tree seeds from v2 (its seed row records `template_version` 2).
+   An existing CSI tree follows the flag the next time it is used: at version 1 with the flag on, it gains each v2
+   node it lacks (by code, under its parent's node, `is_seed`, no subcontractor of its own; a code it already has, or
+   a parent it no longer has, is skipped) and records version 2. Off: a tree at version 2 drops each added node that
+   is still unused and records version 1. Unused means no child, and nothing refers to it: no takeoff item or folder,
+   assembly, estimate line, price list item or node default, subcontractor scope or override, equipment home or extra
+   node, work scope mapping or assignee scope. A used one stays. The check reads the version first and locks the seed
+   row only when it must change, so a read never waits on another.
+3. **The way back:** turn the flag off (`update feature_flag set enabled_globally = false where key =
+   'csi_template_v2'`). Each tree drops its unused added nodes on its next use; the bench drive does it at once for
+   every workspace. Nothing else changes, and nothing in the bucket moves.
+4. **Proof on the bench, per workspace** (`intelcost-infra/drives/csi-v2-d1529.py`): before and after, only the 35
+   codes are added, each under the right parent; no existing node is renamed, renumbered, re-parented or removed; every
+   takeoff item and folder keeps its classification; each existing node's crews by node (default, suggested and
+   source, every crew table) are unchanged. The way back is rehearsed in one transaction rolled back: the flag off
+   returns every tree to its before. **The founder's workspaces are not opened from a drive** (the drive guard,
+   D-667, D-891): with the flag on, each follows through the api on its own next use. Their proof is read-only SQL:
+   a digest of every CSI node, item and folder before, and after the follow the same digest over every node but the 35.
+   **As run (2026-12-20):** the api code at 13:34:22 UTC, the flag on at 13:35:58; 8 workspaces each gained 35 nodes
+   with none skipped; compare 0 differences; the way back rehearsed, 0 differences from before. The founder's two
+   workspaces had none of the 35 codes and every parent the 35 need, so each gains all 35 on its next use.
+5. **Staging:** the flag stays off there until Abdullah's and the founder's yes. No migration.
+6. **A top level narrows to its divisions.** For a non-CSI line at a top-level node (UniFormat D20, an NRM group, a
+   CESMM class) the picker narrows to the whole CSI division of its own crosswalk row: D20 Plumbing (22.11) is Division
+   22, so it finds a 22.02.03 item as "Under it". A deeper node keeps its one mapped code. A top level with no row of its
+   own (UniFormat A20, B20, C10, C30, E20, G20, G30, G90, Z10; NRM 1 0, 3, 5, 7, 8, 9, 12; NRM 2 1, 2, 3, 26, 33, 34,
+   35, 40; CESMM A, C, X, Z) narrows to each division its descendants' rows reach (NRM 1 "5 Services": 14 divisions,
+   22 among them). Taking the union for every top level was tried first and refused by the QT: D20's children reach
+   03, 07 and 33 too (pads, pipe insulation, site lines). The node defaults read the division when there is one.
+7. **Fittings on the bought quantity.** The allowance row rounds up as its material does, so it is pct of the whole
+   units priced: 521.33 LF of 20 LF sticks at 5 % waste is 27.37 sticks, 28 bought; the allowance at 10 % of $30 is
+   28 × $3 = $84.00 (it was 27.37 × $3 = $82.11).
