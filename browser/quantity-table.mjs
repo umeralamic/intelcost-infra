@@ -34,6 +34,7 @@ import { DEWATER_CASES, checkDewater, runDewater } from "./lib/dewater-cases.mjs
 import { WEATHER_CASES, checkWeather, runWeather } from "./lib/weather-cases.mjs";
 import { LEGEND_CASES, checkLegend, runLegend } from "./lib/legend-cases.mjs";
 import { FRAMING_CASES, checkFraming, runFraming } from "./lib/framing-cases.mjs";
+import { PRICELIST_CASES, checkPriceList, runPriceList } from "./lib/pricelist-cases.mjs";
 import { VIEWPORT_BOX_CASES, VIEWPORT_CASES, VIEWPORT_CROP_CASES, VIEWPORT_GPS_CASES, VIEWPORT_SUB_CASES, checkViewports, runViewports } from "./lib/viewport-cases.mjs";
 
 const HERE = "/drive/scripts";
@@ -77,6 +78,7 @@ let weatherAnswers;
 let legendAnswers;
 let viewportAnswers;
 let framingAnswers;
+let priceListAnswers;
 let earth;
 let reg;
 let site;
@@ -141,6 +143,8 @@ try {
   viewportAnswers = await runViewports(page);
   // D-1503 (F55): the framing members each row's settings put in its sections, grouped and priced.
   framingAnswers = await runFraming(page);
+  // D-1528 (F57): a price list item picked onto a line, converted to buy units and priced.
+  priceListAnswers = await runPriceList(page);
   // The cost rows: F9's money through the app's own lib/estimate.
   costs = await page.evaluate(async ([cases, envItems, envSheet, seedCopies]) => {
     const costing = await import("/src/lib/estimate/costing.ts");
@@ -3566,6 +3570,7 @@ checkWeather(weatherAnswers, wrong);
 checkLegend(legendAnswers, wrong);
 checkViewports(viewportAnswers, pythonViewports, wrong);
 checkFraming(framingAnswers, pythonFraming, wrong, disagree);
+checkPriceList(priceListAnswers, wrong);
 
 const worked = CASES.filter((c) => c.expect !== undefined).length;
 if (disagree.length || wrong.length) {
@@ -3583,4 +3588,5 @@ console.log(`legend rows (D-1405): ${LEGEND_CASES.length} sheets, every kind dra
 console.log(`viewport rows (D-1412): ${VIEWPORT_CASES.length} shapes and items and ${VIEWPORT_BOX_CASES.length} boxes, both engines equal and right`);
 console.log(`viewport rows (D-1417): ${VIEWPORT_CROP_CASES.length} crop scales and ${VIEWPORT_GPS_CASES.length} GPS Export left-out shapes, both engines equal and right`);
 console.log(`framing rows (D-1503): ${FRAMING_CASES.length} rows, both engines equal and right`);
+console.log(`price list pick rows (D-1528): ${PRICELIST_CASES.length} rows, conversions and money right`);
 console.log(`viewport rows (D-1427): ${VIEWPORT_SUB_CASES.length} sub-item previews at each shape's own scale, equal to the stored engine and right`);

@@ -188,7 +188,21 @@ _Updated: 2026-11-25_
 | F55 Phase 2 | Framing members, Phase 2: a cut-from-stock optimiser across groups, per-member length and delete overrides (spec §7; Phase 1 ✅ Live, D-1503; blocking, bridging and hangers ✅ Live in F55, D-1518) | both, infra | Not started; the founder's go first. [framing_members_tasks.md](docs/archive/framing_members_tasks.md) |
 | Earthwork contours drawn on canvas/WebGL (like measured shapes) | Draw existing and proposed contour runs (paths and labels) on a canvas or WebGL layer, as `ShapeGL` already does for measured shapes, instead of one SVG path each. Measured in D-1294 on a P01 copy's V-100 (97 existing contours, 1,683 vertices) at 4× CPU: once React commits per move were removed, Chrome's paint of the SVG contours is the frame floor, about 16 ms a frame (frame p50 49.9 ms, p95 133 ms on the dev build) | app | Planned (the founder, 2026-11-16, D-1294 answer 2): medium priority; spec first (hit-testing, labels, selection and the live layer on the new surface). **Specced 2026-11-18 (D-1310 g), not built, 13.5 h:** [contours_on_canvas_tasks.md](docs/tasks/contours_on_canvas_tasks.md) |
 | F56 Library tab | `Takeoff | Assemblies | Library` in the takeoff panel: one home for crews and craft rates, materials (workspace, project, custom, IntelCost's catalog by name), equipment, subcontractors and subcontract items, other items, dump sites and lists people make; each row dragged onto a shape, an item, a folder or an assembly (or Add to selected, or From library… in Create component) as the matching cost component; Settings regrouped under one Library group with the same names. Replaces F10's parked Library page (D-287 6) | api, app | Specced 2026-12-19, nothing built (D-1526): 6 blocks, ≈ 12.5 days ±25 %, one schema-only migration (`library_item`, `library_list`, `library_list_row`); 7 questions for the founder · **spec:** [library_tab_tasks.md](docs/tasks/library_tab_tasks.md) |
-| F57 Material price lists | Named price books ("ABC Supply 2026 Q1", the workspace's default list) whose items are tagged to one node of the existing classification trees, shown under the linked nodes of the other systems through the crosswalk; a Material component's picker opens narrowed to the item's node (its children, then its parents' items) with Show all; the item fields of the reference workbook (buy unit, coverage, takeoff unit, round up, waste, fittings allowance); New item, a paste grid and a mapped CSV import; priced project → the project's lists → the default list → IntelCost, with today's workspace prices and custom materials moved into the default list; F55 framing priced from the lists | api, app | Planned 2026-12-20, nothing built (D-1527): 8 blocks, ≈ 18 days ±25 %, one migration (4 tables and the move of workspace prices); gap check against the CSI template: 11 sub-scopes (1 optional) and 25 level-4 nodes proposed, none added until the founder approves · **spec:** [material_lists_tasks.md](docs/tasks/material_lists_tasks.md) |
+| F57 Material price lists | Named price books ("ABC Supply 2026 Q1", the workspace's default list) whose items are tagged to one node of the existing classification trees, shown under the linked nodes of the other systems through the crosswalk; a Material component's picker opens narrowed to the item's node (its children, then its parents' items) with Show all; the item fields of the reference workbook (buy unit, coverage, takeoff unit, round up, waste, fittings allowance); New item, a paste grid and a mapped CSV import; priced project → the project's lists → the default list → IntelCost, with today's workspace prices and custom materials moved into the default list; F55 framing priced from the lists | api, app | Phase 1 built 2026-12-20 (D-1528):
+
+**Built:**
+- `mat_price` extended with a price list and the item fields; `mat_list`; `mat_node_setting`;
+- `materials/lists.py` (lists, node defaults, the picker);
+- a pick priced on the server;
+- `MaterialPicker`, `PriceLists`, `ItemFields`, `LibraryPanel`;
+- `lib/estimate/listComponent.ts`;
+- QT `pricelist-cases.mjs` and `qt-pricelists-d1528.py`.
+
+**Waiting:**
+- C, E and F wait for the founder's go;
+- the switch to CSI v2 waits for his yes.
+
+· **spec:** [material_lists_tasks.md](docs/tasks/material_lists_tasks.md) |
 
 ---
 

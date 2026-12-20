@@ -289,6 +289,11 @@ docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-pointer-d14
 # back to A and logs B -> A; a previous release that fails its manifest is refused and the pointer stays; wagecalc is
 # not offered.
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-rollback-d1456.py" </dev/null || { echo "FAIL  pointer roll back (above)"; exit 1; }
+# D-1528 (F57 Phase 1): price lists through materials/service.py and lists.py on a made-up workspace, rolled back: the
+# pricing order (an item in Workspace prices, then the named lists by position, then IntelCost's), generic first, then
+# the lowest; an archived list prices nothing; a lookup locked to a manufacturer reads only its items across two lists,
+# with no fallback; the same item saved again replaces. The conversions are the browser's (lib/pricelist-cases.mjs).
+docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-pricelists-d1528.py" </dev/null || { echo "FAIL  price lists (above)"; exit 1; }
 # D-1396 (NOAA normals from NCEI's by-station archive): the archive read whole (15,616 stations); every stored station
 # equals it (9,248, 776,832 cells; the 43 stored before the load 3,612 cells), 0 differ; 9,248 stations x 12 months
 # stored, sources file 9,205 / seed 34 / ads 9, one load row with the archive's sha256; reads with fetch for a file, a

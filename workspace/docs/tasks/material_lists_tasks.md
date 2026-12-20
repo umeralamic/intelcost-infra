@@ -1,7 +1,13 @@
-# F57: Material price lists on the classification tree (plan, nothing built)
+# F57: Material price lists on the classification tree
 
-**Status:** proposed 2026-12-20 (D-1527). Waiting on the founder's answers (§9) and approval of the new nodes (§7).
-Nothing is built and nothing is added to any tree.
+**Status:** Phase 1 built 2026-12-20 (D-1528): A, B, D and G, the manufacturer and the Library tab. It is waiting
+for the founder to use it. C (batch grid and CSV), E (each project's list order) and F (framing through price lists)
+wait for his go. G's template v2 is in the bucket, but nothing reads it until his yes. The founder's answers and his
+changes to this plan are D-1528. Where they differ from the sections below, D-1528 wins:
+- today's rows are extended, not copied (§4.2);
+- no item markup (Q3);
+- the manufacturer is a field on the item;
+- the naming is Library, Materials (price lists) and price list.
 
 **Reference:** `docs/reference/Material_Categories_by_Division.xlsx` (sheets "Categories", 157 rows over 25 divisions,
 and "Item fields", 19 fields). It is read only. It stays out of git and the mirror (`intelcost-infra/.gitignore` line 35) and is not
@@ -281,6 +287,27 @@ the tree itself is not part of this plan.
 
 **Total: about 18 working days (±25 %: 13.5 to 22.5).** Order: A, then B, then D, which makes the main goal usable
 after about 9.5 days; then C, E, F, G and H.
+
+**Phase 1 (D-1528 6), about 15 days ±25 %:**
+
+| Part | Days |
+|---|---|
+| A | 3 |
+| B | 3 |
+| D | 3.5 |
+| G | 1 |
+| The manufacturer | 1 |
+| The Library tab and the naming | 2 |
+| Proof | 1.5 |
+
+What remains after Phase 1:
+
+| Block | Days |
+|---|---|
+| C | 3 |
+| E | 1.5 |
+| F | 1.5 |
+| G's switch to v2 and "Add the new IntelCost nodes" | 0.5, after the founder's yes |
 
 **Migration: yes, one file.** The four new tables, plus a rewrite of existing customer rows: workspace prices and
 custom materials into the default lists, and links re-pointed. The downgrade puts them back. It carries no reference

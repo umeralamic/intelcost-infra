@@ -42482,3 +42482,116 @@ until I approve").
    first). The gap nodes go in as a bucket template release, not in a migration.
 5. **Open:** Q1 to Q7 (the parent rule, tagging crossing materials, markup into the price, IntelCost names in the
    picker, a shared key across lists, project prices unchanged, approval of the gap nodes).
+
+### D-1528 — F57 Phase 1: the founder's answers, today's price rows extended, the Library naming (the founder, 2026-12-20)
+
+**Status:** accepted (the founder's answers to D-1527). Phase 1 is A, B, D and G plus the Library tab. C, E and F
+wait for his go.
+
+1. **Answers to D-1527:**
+
+   | # | Answer |
+   |---|---|
+   | Q1 | Yes |
+   | Q2 | Yes: tag at the scope or division |
+   | Q3 | No item markup in Phase 1: materials stay at cost, and markup is applied at bid level |
+   | Q4 | IntelCost catalog names are search only: from 3 letters, at most about 20 results, no browse, no price until picked. To revisit after the cost-book licence check |
+   | Q5 | Yes, matches confirmed on import |
+   | Q6 | Yes |
+   | Q7 | Every §7.1 node approved, 05.05.09 Fasteners & Anchors included. The PEMB duplicate (05.08 / 13.01) is left as it is, and items are tagged at 13.01 |
+
+2. **Manufacturer (new).** Manufacturer and Product name / model no. are fields on each item, not a classification
+   level.
+   - The same material from several manufacturers is several items on one node sharing one material key. It is
+     generic by default, and the price-list order decides the price.
+   - The picker shows the manufacturer on each row and has a manufacturer filter.
+   - A pick can be "locked to this manufacturer": its price lookups then use only that manufacturer's items, across
+     price lists.
+   - The component shows its manufacturer in Estimating and in reports.
+3. **Naming.**
+   - "Library" is the home. The takeoff panel's tabs are `Takeoff | Assemblies | Library`; for now the Library holds
+     only "Materials", which shows the price lists.
+   - Settings has a "Library" group whose first page, "Materials (price lists)", replaces "Material prices".
+   - A single list is a "price list", never a "library".
+   - The Library tab is browse only: search, a price-list filter, the classification tree, an item card, and "Add to
+     selected items", which uses block D's pick.
+4. **Block A extends today's rows; no copy and delete** (the founder's preference, compared as he asked).
+   - **Copy and delete** would mean:
+     - a new items table, with every reader and writer moved to it (resolve, save, list, links, the audit targets);
+     - a migration that rewrites every workspace's customer rows on the way up and back down, with each price's uuid
+       kept by hand;
+     - a byte-identical result only if the copy was perfect.
+   - **Extending:**
+     - `mat_price` gains a nullable `list_id`; null is the workspace's default price list;
+     - the item fields become new nullable columns;
+     - new tables `mat_list` (the named price lists) and `mat_node_setting` (a node's default waste % and fittings %);
+     - no existing row changes value, so today's prices are the default list's items as they stand;
+     - readers stay on one table, and a key resolves exactly as before by construction.
+   - **No strong reason against.** One table then holds project prices and price-list items, but both are "a price for
+     a key", which is what the table holds today.
+   - **Three new fields already exist and are reused, not duplicated:** `name` is the Description, `sell_unit` the Buy
+     unit, `unit_price` the Cost per buy unit. Two columns for one value would drift apart.
+   - **New columns on `mat_price`:** `list_id`, `classification_ref_id`, `manufacturer`, `product`, `coverage`,
+     `takeoff_unit`, `round_whole`, `waste_pct`, `fittings_pct`, `size_spec`, `sku`.
+   - **New columns on components:** `mat_manufacturer` and `mat_locked`.
+   - **Uniqueness:** one workspace row per (price list, key, manufacturer, product). Project rows keep one per key.
+5. **Calls made in building; the founder to confirm:**
+   1. **The default price list is "Workspace prices"** (its rows have no list), not renamable in Phase 1. So today's
+      "Workspace price · …" basis, "Save as workspace price" and every resolved figure stay exactly as they are.
+   2. **Pricing order in Phase 1, before E:** project price → the default price list → the other price lists in their
+      order on the Materials page → IntelCost. E later makes the order per project.
+   3. **Several items for one key in one price list:** the generic item (no manufacturer) wins; otherwise the lowest
+      price, ties by manufacturer name.
+   4. **A locked lookup** reads only that manufacturer's items, price lists in order. No match is "Missing price":
+      there is no IntelCost fallback, since IntelCost has no manufacturer. Project prices, which carry no
+      manufacturer, are not read.
+   5. **A pick** is priced by the order (or its lock) when it is made, and snapshotted. It is a person's component
+      (no Calculate key), so it never moves by itself, as today's typed components don't. "Price changed: Update"
+      stays for Calculate's lines in Phase 1.
+   6. **Fittings allowance:** a second Material component at the pipe's quantity and the stated percent of its price,
+      named "Fittings allowance (10 % of <name>)". Today's `pct_of` link is keyed on Calculate's components, so it is
+      not used.
+   7. **The approved nodes (G)** go to the bucket as a new key, `classification/csi-default-v2.txt`, and nothing is
+      overwritten. The template the code reads, what new workspaces are seeded with, and "Add the new IntelCost
+      nodes" for existing workspaces all switch to v2 only on the founder's yes.
+6. **Estimate, updated:** Phase 1 is about 15 days (±25 %): A 3, B 3, D 3.5, G 1, manufacturer 1, the Library tab and
+   naming 2, proof 1.5.
+7. **Built (2026-12-20), and calls made while building:**
+   1. **A** is migration `d1528c4a7e10` (schema only; it ran on the bench 11:04:07 to 11:04:18 UTC, before the code).
+      Proof on the throwaway copy of P08: 38 keys, 280 components, 13 workspace prices and the project price resolve
+      byte-identical before the migration, after it on the old code, and after the new code; the only differences are the
+      11 new fields. The founder digest was unchanged across the migration. Intelcost Team had 0 prices and 0 custom
+      materials; its 670 components gained `mat_manufacturer` null and `mat_locked` false.
+   2. **A pick is priced on the server.** A component write takes `material_pick` (an item's uuid, or an IntelCost key
+      picked by name, and the lock). The api resolves it and writes the key, buy unit, manufacturer, lock, price, basis
+      and snapshot itself, so a browser never sends a price snapshot. The conversion fields (`QTY / coverage`, waste,
+      round to 1) are the browser's, from the pure `lib/estimate/listComponent.ts`.
+   3. **The resolve route** takes `manufacturer` for a locked lookup. The picker is `GET /material-prices/picker` (node,
+      q, list, default, manufacturer, all). Every price list prices its node's items for any project system: a non-CSI
+      node maps through the crosswalk to its CSI code, then node, child or parent is by the dotted code.
+   4. **The basis text** names a named price list and the manufacturer, for example "Price list ABC 2026 · MakerA
+      (locked) · Quote, ABC · 2026-12-01". The default list keeps "Workspace price · …", with the manufacturer added
+      only when the item has one, so every existing basis is unchanged.
+   5. **G: 35 nodes, not 36.** The approved table holds 35 codes. The bucket's `csi-default-v1.txt` is newer than legacy's copy:
+      it adds 31.04.07, 31.04.08, 32.13 and 34.06, and renames 33.06.06. So v2 is built from the bucket's v1 plus the 35
+      nodes, each without a subcontractor of its own. It was written as a new key, `classification/csi-default-v2.txt`
+      (sha256 30f2a99c…94533, 52,044 bytes), and read back equal. **Nothing reads it yet.** A dry run shows each of
+      the 11 CSI-seeded workspaces (Intelcost Team among them) has none of the 35 codes, so each would gain 35 nodes.
+      Switching the code to v2 and the "Add the new IntelCost nodes" action waits for the founder's yes.
+   6. **Settings:** the "Library" group holds "Materials (price lists)" at `/settings/library/materials`; the old
+      `/settings/material-prices` address redirects there. Import a supplier sheet and order-size tiers stay on
+      Workspace prices.
+   7. **The Library tab's "Add to selected items"** adds to the items picked by a box or Ctrl+A on the sheet, or else
+      to the selected item. Each item is added on its own; an item that refuses (one with sub-items, say) is named in a
+      toast, and the rest are added.
+   8. **QT:** 9 browser rows (`browser/lib/pricelist-cases.mjs`: each conversion and the money, to the cent) and 15
+      api rows (`drives/qt-pricelists-d1528.py`: the pricing order and a lookup locked to a manufacturer across two
+      price lists, on a rolled-back workspace).
+   9. **Fixed in the smoke (applied 12:17:25 UTC).** Show all is kept per node: the Library tab opens on Show all with
+      no node, and a node picked later now narrows again (before, it stayed on Show all). The component dialog remounts
+      its quantity formula after a pick: the field kept its own text, so it showed `QTY` while the draft and the save
+      held `QTY / 20`. Estimating's setup link reads "Materials (price lists)", and its dialog "This project's price
+      list". The Developer pages keep "Material prices": they name IntelCost's own data, not a price list.
+  10. **A classified project keeps its system.** The api refuses a classification-system change on a project whose items
+      are classified (409, an existing rule), so the UniFormat smoke used a new project. The crosswalk maps D20 to 22.11
+      and D2020 to 22.02, so a 22.02.03 item is "Under it" at D2020, and D20 alone does not find it.
