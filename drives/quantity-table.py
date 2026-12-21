@@ -1531,8 +1531,9 @@ def prepare_killed(pdf: bytes) -> tuple[int, list[str]]:
         prep.prepare_sheet.on_failure(TimeLimitExceeded(1800.0), "qt", ("u-1", None), {}, None)
         check("the hook on a kill", sent, [("note", ("u-1", False, None), {}, {})])
         sent.clear()
-        prep.prepare_sheet.on_failure(TimeLimitExceeded(3600.0), "qt", ("u-2", ["u-3"]), {"slow": True}, None)
-        check("the hook on a kill with twice the time, a Load head's pages carried", sent, [("note", ("u-2", True, ["u-3"]), {}, {})])
+        # D-1536: a Load head sends its next page as it starts, so the note carries the rest only.
+        prep.prepare_sheet.on_failure(TimeLimitExceeded(3600.0), "qt", ("u-2", ["u-3", "u-6"]), {"slow": True}, None)
+        check("the hook on a kill with twice the time, a Load head's pages not yet sent carried", sent, [("note", ("u-2", True, ["u-6"]), {}, {})])
         sent.clear()
         prep.prepare_sheet.on_failure(SoftTimeLimitExceeded(), "qt", ("u-4", None), {}, None)
         prep.prepare_sheet.on_failure(RuntimeError("an error"), "qt", ("u-5", None), {}, None)

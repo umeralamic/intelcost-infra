@@ -42825,3 +42825,87 @@ A's and P08's Calculate totals are unchanged. Then the gates and the full quanti
    after Calculate the note named it the last saved result; at 12.5 s the panel showed 13,546 BCY as the Calculate's
    own. The overlay with C-300's pictures blocked showed "Trying again…" and came back by itself once unblocked. Then
    the gates and the full quantity table. App only, no api change, no migration.
+
+### D-1535 — Estimating opens without asking the same thing twice (the founder, 2026-12-21)
+
+The founder's step 2: remove the Estimating tab's duplicate requests. Measured by full URL with the query string kept
+(the speed pass's 18 dropped it, so a scope read per classification system counted as a repeat): an Estimating open
+made 92 to 100 requests, 12 to 14 of them repeats. There were two causes:
+
+- **Mounts moments apart.** The takeoff page, its guard, the Estimating tab, the header and the component dialogs mount
+  over a few seconds, and each asked again for what another had just read: the project (4 times), the recent list,
+  notifications, earthwork production and the rule notes. The query client's default leaves a read stale at once.
+  `core/api/fresh.ts` `MOUNT_FRESH_MS` (10 s) is these reads' `staleTime`, so a later mount takes the cached one.
+  Nothing else changes: a write's invalidation still marks them stale whatever the staleTime, the bell still asks on a
+  new notification, and a visit still refreshes the recent list.
+- **One request under two keys.** The job balance's display read (`useJob`) asked for the sheets, results, sites and
+  site results itself, beside the screens' own queries. The overlay links asked for the registrations the takeoff page
+  reads. Common borrow's price was resolved once for the import-fill list and once for the soil prices. Each now
+  reads through the cache under the screens' own key (`fetchQuery`). The results are under one key prefix, so a
+  Calculate's invalidation marks both stale and the job reads the fresh results. Calculate's own job read (`jobRows`
+  with no reader) still asks anew.
+
+The activity heartbeat (`capability?ic_active=1`) is sent on purpose and stays.
+
+### D-1536 — A Load's whole-file fetch starts with its first page; a sheet opens before its name and scale are read (the founder, 2026-12-21)
+
+The founder's step 3: prepare uploaded pages in parallel across the page workers, and make the first sheet usable as soon
+as its own page is ready. Pages already ran four at a time. What held a Load back was its start. The first page (the
+head) took its page from ranged reads, and only once it was ready did it send the rest. Each of those waited on the
+whole file, which then began to download: about 50 s for a 34 MB set on the bench's 0.5–0.7 MB/s link to the bucket.
+
+- **`prepare_sheet`** sends the head's next page as the head starts, so that page fetches the whole file beside the
+  head's ranged read. The rest still go once the head's read is queued, so no page task takes the pool slot the head's
+  read needs (prefetch 1, the read and prepare queues served in turn). A head killed at the hard limit hands its note
+  the pages it had not sent yet; the quantity table's kill-hook row now checks exactly that (it had expected every
+  page to be handed on).
+- **The progress view** offers Open on a sheet whose page is ready while its name and scale are still being read; they
+  reach the open sheet when the read lands.
+
+**Measured** on the same 20-page set (the 20 largest sheet PDFs, 32.5 MB merged with shared objects folded, not the
+morning's 39.3 MB set, which could not be rebuilt), each a fresh throwaway project in the throwaway workspace:
+
+|  | before | after |
+|---|---|---|
+| upload | 72 s | 86 s |
+| Load to the first sheet openable | 124 s | 37 s |
+| Load to all 20 ready (worker log) | 250 s | 152 s |
+| link to the bucket | 0.67 MB/s | 0.45 MB/s |
+
+The all-ready figure is this change. Most of the first-sheet gain is the link: the head's ranged read took 104 s before
+and 19.8 s after, and the change does not touch that read. No migration.
+
+### D-1537 — Calculate reads a line's checks once and keeps its last two models (the founder, 2026-12-21)
+
+The founder's step 4: save components in place instead of deleting and reinserting them, and cache the volume
+computation (or move it to a worker), with results identical.
+
+**What the profile showed.** One P08 result PUT was replayed in-process in the api container under cProfile, with every
+statement timed. It ran 2,632 statements, 5.2 s in the database. The deletes and inserts themselves were cheap: 48
+deletes 0.08 s, 224 inserts 0.47 s. Saving in place would save about 0.15 s, and every reused row would have to be
+reset to exactly what an insert gives across some sixty columns and their defaults. So it is not done. The cost was
+the reads around each insert, and the wage set's reads repeated per line:
+
+- **`components.ItemAdder`**, used by `production.swap_in_tier`. `add_component` read the line, its sub-item count,
+  whether it is priced, its highest position and its kind's count again for every component (five reads a component,
+  224 adds a P08 Calculate). The adder reads them at the line's first add, in the same order, and keeps the position
+  and the kinds as it goes. Each row is the row `add_component` makes, at the same position, with the same first-of-kind
+  rate snapshot. The adds still delete and insert.
+- **The wage set's reads, once per lines save:** the current wage set, the workspace's foreman premium, the craft rates
+  (`labor._kept`, a copy per caller) and the union option (`production.union_operators`). They use the save's existing
+  memo (`equipment.memo`). A lines save writes no wage set, and `wage_calculator.service.save` clears the memo
+  regardless.
+- **The volume model** already ran in a web worker (D-437). The worker now keeps its last two models by their exact
+  inputs (JSON with NaN, infinity, Map and Set kept apart). A Calculate on an unchanged drawing, or a 3D or CUT & FILL
+  build after it, is answered from there. Each reply is its own structured copy, so no caller shares a model.
+
+**Proof.** Before and after on both copies: every component field by field is unchanged (the three fields that are
+fresh on every Calculate before too, `crew[].for_equipment`, `eq_resource_uuid` and `eq_snapshot.at`, set aside), the
+costs are byte-identical, the items are identical by uuid, and the totals are unchanged (Real bid A: fill 5,948.50 CCY;
+P08: cut 13,546.17 BCY, fill 7,974.59 CCY). The full quantity table follows. No migration.
+
+**Times**, from the Calculate click (two Calculates in a row, before → after):
+- Real bid A: the PUT about 28.5 s → about 17 s; the second Calculate's volumes 35.7 s → 1.7 s and its lines 65.3 s → 18.4 s.
+- P08: the PUT 9.5 s → 6.0–6.7 s; the second Calculate's volumes 11.2 s → 5.5 s and its lines 23.0 s → 14.2 s.
+
+A first Calculate after a page open builds its model as before (Real bid A about 27 s).
