@@ -350,6 +350,9 @@ docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table
 # the Quote needed items, the counted fittings' crew-hours (0.5 / 1.0 / 2.0 by size) and their keys, the PIV and FDC on
 # the valve crew (A64; on a fire run its crew), the project's backfill under pavement.
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table.py d1296" </dev/null || { echo "FAIL  D-1296 library row and api (above)"; exit 1; }
+# D-1538: a site machine keeps its row (its uuid, the lines drawing on it, a usage input on it) across Calculates, a
+# pooled one included; before, both of a Calculate's passes made every pooled spread's machines again.
+docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table.py d1538" </dev/null || { echo "FAIL  D-1538 site machines kept (above)"; exit 1; }
 # An earthwork activity hidden from suggestions (D-759): every starter role prices through the same activity, default and tier.
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table.py hidden" </dev/null || { echo "FAIL  hidden activities (above)"; exit 1; }
 # A line Calculate turns into a parent (D-764 B0): its automatic components go, a person's stay, shown not counted.

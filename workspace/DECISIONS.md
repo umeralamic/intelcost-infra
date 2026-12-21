@@ -42909,3 +42909,58 @@ P08: cut 13,546.17 BCY, fill 7,974.59 CCY). The full quantity table follows. No 
 - P08: the PUT 9.5 s → 6.0–6.7 s; the second Calculate's volumes 11.2 s → 5.5 s and its lines 23.0 s → 14.2 s.
 
 A first Calculate after a page open builds its model as before (Real bid A about 27 s).
+
+### D-1538 — A site machine keeps its row across Calculates (the founder, 2026-12-21)
+
+The founder's follow-up: `eq_resource_uuid` changed on every Calculate. Does anything link to it? If a link can break,
+keep the uuid stable for the same machine and line.
+
+**Something links to it, and two links broke.** A site spread's machines are the project's shared machines
+(`project_equipment_resource`). Three things point at one:
+- the lines' equipment components, by `eq_resource_uuid`;
+- the estimator's usage inputs for each line drawing on it (`project_equipment_usage`: usage formula, hours override,
+  manual %, excluded, the acknowledged share), by its id with `ON DELETE CASCADE`;
+- a pooled machine's host, by `eq_pool_host_uuid`.
+
+A Calculate prices the site spreads twice: first each on its own machines, then with the job's pool (D-1115). A pooled
+spread's machines differ between the passes, so `_ensure_site` dropped and remade the whole spread in both. On P08
+that was 16 machines deleted and made again twice a Calculate.
+
+The drop had two effects:
+- It took every usage input on those machines with it. On the P08 copy, a usage input on a pooled excavator was gone
+  after one Calculate.
+- `drop_site` unlinked any line still drawing on a dropped machine. A line a person edited was then priced on its own,
+  with its mob.
+
+The shared machines' list also showed new uuids each time, so an open Equipment dialog's selection went stale. The
+reports name machines, not uuids, so nothing there breaks.
+
+**Now.** When the spread's machines change, a machine at the same place in the spread, standing for the same tier
+machine, keeps its row:
+- **What makes it the same machine:** for a pooled machine, the class it needs (`pool_need`), not its host's class.
+- **What it gets:** every column as a fresh row would have it (`_made_on`: the new row is built as before, then its
+  columns are copied onto the kept row, defaults included). Its id and uuid are kept. So it keeps the lines drawing
+  on it and the usage inputs on it.
+- **Names:** the kept rows hold placeholder names while the new names are made, so the unique name index never sees
+  two at once.
+- **What still goes:** a machine whose place or tier machine changed is dropped as before (`_drop_machines`, the body
+  of `drop_site`) and a new one made.
+
+The component rows themselves are still deleted and made again (D-1537). Their own uuids are not linked to.
+
+**Proof.**
+- **Before the fix, P08 copy:** a usage input on the pooled excavator was gone after one Calculate, and 16 of 40
+  machine uuids changed.
+- **After the fix:** two Calculates on each copy. Every uuid was kept (P08 40/40, Real bid A 47/47). The usage input
+  stayed, with its line still linked.
+- **Results:** identical to the before on both copies, with uuids and snapshot times set aside:
+  - every component (P08 306, Real bid A 349);
+  - the costs;
+  - every machine's fields by name.
+- **Totals unchanged:** P08 cut 13,546 BCY, fill 7,975 CCY; Real bid A fill 5,949 CCY.
+- **QT row `d1538`:** on the throwaway "zz MyEq project", rolled back, it writes an excavator line set twice, with a
+  usage input on a pooled machine between the writes. It checks that the same machines come back, their uuids are kept,
+  every line link is kept, and the usage input is kept. 6 rows. Against the old `production.py` it fails 3 of them: 29
+  uuids changed, the links moved, the usage input was lost.
+
+No migration.

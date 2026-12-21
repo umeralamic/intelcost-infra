@@ -2623,7 +2623,102 @@ async def d1296() -> int:
     return 1 if wrong else 0
 
 
+async def d1538() -> int:
+    """D-1538: a site machine keeps its row across Calculates. A Calculate prices the site spreads twice (each on its
+    own machines, then the job's pool, D-1115); before D-1538 both passes dropped and made every pooled spread's
+    machines again, so each Calculate gave them new uuids and the delete took the estimator's usage inputs on them
+    (project_equipment_usage, ON DELETE CASCADE). On the throwaway "zz MyEq project", rolled back: an excavator line
+    set written twice, a usage input put on a pooled machine between the two."""
+    from sqlalchemy import select
+
+    from app.database import SessionFactory
+    from app.features.drawing.models import DrawingSheet
+    from app.features.earthwork import lines as earthwork_lines
+    from app.features.earthwork.schemas import LineWrite
+    from app.features.estimate.models import ProjectEquipmentResource, ProjectEquipmentUsage, TakeoffCostComponent
+    from app.features.project.models import Project
+
+    lines = [
+        LineWrite(region_id="qt:grade", role="cut", name="Cut", quantity=1200.0, unit="BCY", builder="grading"),
+        LineWrite(region_id="qt:grade", role="fill", name="Fill", quantity=800.0, unit="CCY", builder="grading"),
+        LineWrite(region_id="qt:grade", role="cut_export", name="Cut to export", quantity=400.0, unit="BCY", builder="grading"),
+    ]
+    wrong: list[str] = []
+    n = 0
+
+    def check(rid: str, got: object, want: object) -> None:
+        nonlocal n
+        n += 1
+        if got != want:
+            wrong.append(f"FAIL  {rid}: {got!r}, expected {want!r}")
+
+    async with SessionFactory() as session:
+        try:
+            project = await session.scalar(select(Project).where(Project.name == "zz MyEq project"))
+            sheet = await session.scalar(select(DrawingSheet).where(DrawingSheet.project_id == project.id)) if project else None
+            if project is None or sheet is None:
+                print("FAIL  d1538: the throwaway project zz MyEq project (or its sheet) is missing")
+                return 1
+            pid, wid, sid, uid = project.id, project.workspace_id, sheet.id, project.created_by_id
+
+            async def calculate() -> None:
+                await earthwork_lines.write_lines(wid, session, project=project, sheet_id=sid, layer_id=None, user_id=uid, lines=lines)
+                await session.flush()
+                session.expire_all()
+                await session.refresh(project)
+
+            async def site() -> dict[tuple[int | None, int | None], ProjectEquipmentResource]:
+                rows = await session.scalars(
+                    select(ProjectEquipmentResource).where(ProjectEquipmentResource.project_id == pid, ProjectEquipmentResource.eq_site_activity_id.is_not(None))
+                )
+                return {(r.eq_site_activity_id, r.eq_site_position): r for r in rows}
+
+            async def links() -> list[str]:
+                rows = await session.scalars(
+                    select(TakeoffCostComponent.eq_resource_uuid).where(TakeoffCostComponent.project_id == pid, TakeoffCostComponent.eq_resource_uuid.is_not(None))
+                )
+                return sorted(str(u) for u in rows)
+
+            await calculate()
+            first = await site()
+            pooled = next((r for r in first.values() if r.eq_period == "pool"), None)
+            check("d1538-pooled-machine", pooled is not None, True)
+            if pooled is not None:
+                pooled_id, pooled_uuid = pooled.id, pooled.uuid
+                host = await session.scalar(
+                    select(TakeoffCostComponent.takeoff_item_id).where(TakeoffCostComponent.project_id == pid, TakeoffCostComponent.eq_resource_uuid == pooled_uuid)
+                )
+                check("d1538-pooled-has-a-line", host is not None, True)
+                if host is not None:
+                    session.add(ProjectEquipmentUsage(workspace_id=wid, resource_id=pooled_id, takeoff_item_id=host, last_share=0.123, usage_hours_override=7))
+                    await session.flush()
+                uuids = {k: r.uuid for k, r in first.items()}
+                linked = await links()
+                await calculate()
+                second = await site()
+                check("d1538-same-machines", sorted(map(str, second)), sorted(map(str, uuids)))
+                check("d1538-uuids-kept", [k for k, r in second.items() if uuids.get(k) != r.uuid], [])
+                now = await links()
+                check("d1538-lines-still-linked", (len([u for u in linked if u not in now]), len([u for u in now if u not in linked])), (0, 0))
+                usage = (await session.execute(select(ProjectEquipmentUsage).join(ProjectEquipmentResource, ProjectEquipmentResource.id == ProjectEquipmentUsage.resource_id).where(ProjectEquipmentResource.project_id == pid))).scalars().all()
+                check(
+                    "d1538-usage-kept",
+                    [(u.resource_id, u.takeoff_item_id, float(u.last_share or 0), float(u.usage_hours_override or 0)) for u in usage if u.resource_id == pooled_id],
+                    [(pooled_id, host, 0.123, 7.0)],
+                )
+        finally:
+            await session.rollback()
+    for w in wrong:
+        print(w)
+    print(f"D-1538 site machines kept across Calculates: {n} rows, {'all right' if not wrong else f'{len(wrong)} wrong'}")
+    return 1 if wrong else 0
+
+
 def main() -> None:
+    if sys.argv[1:] == ["d1538"]:
+        import asyncio
+
+        sys.exit(asyncio.run(d1538()))
     if sys.argv[1:] == ["d1296"]:
         import asyncio
 
