@@ -27,6 +27,7 @@ import { AUTOCOUNT_CASES, AUTOCOUNT_PIPELINE_CASES } from "./lib/autocount-cases
 import { OVERLAY_CASES, OVERLAY_MASK_CASES, OVERLAY_NUMBER_CASES, OVERLAY_PAINT_CASES, checkOverlay, runOverlay } from "./lib/overlay-cases.mjs";
 import { PEN_CASES } from "./lib/pen-cases.mjs";
 import { TIP_CASES } from "./lib/tip-cases.mjs";
+import { VOLUMES_SHOWN_CASES } from "./lib/volumes-shown-cases.mjs";
 import { SCALE_UNDO_CASES } from "./lib/scale-undo-cases.mjs";
 import { EQUIPMENT_CASES, checkEquipment, runEquipment } from "./lib/equipment-cases.mjs";
 import { WATER_CASES, checkWater, runWater } from "./lib/water-cases.mjs";
@@ -823,6 +824,11 @@ try {
     const t = await import("/src/lib/takeoff/engine/cursorTip.ts");
     return cases.map((c) => t.cursorTipText(c.input));
   }, TIP_CASES);
+  // D-1534: what the Earthwork Volumes panel's figures are while a Calculate runs.
+  mt.volumesShown = await page.evaluate(async (cases) => {
+    const v = await import("/src/lib/takeoff/earthwork/volumesShown.ts");
+    return cases.map((c) => v.volumesShown(c.has, c.calculating));
+  }, VOLUMES_SHOWN_CASES);
   // F13's rows: lib/takeoff/autoCount on synthetic sheets (D-189).
   ac = await page.evaluate(async ([cases, pipe]) => {
     const vm = await import("/src/lib/takeoff/autoCount/vectorMatch.ts");
@@ -3538,6 +3544,10 @@ for (const [i, c] of TIP_CASES.entries()) {
   const got = mt.tip[i];
   if (JSON.stringify(got) !== JSON.stringify(c.expect)) wrong.push(`${c.id}: ${JSON.stringify(got)}, expected ${JSON.stringify(c.expect)}`);
 }
+for (const [i, c] of VOLUMES_SHOWN_CASES.entries()) {
+  const got = mt.volumesShown?.[i];
+  if (JSON.stringify(got) !== JSON.stringify(c.expect)) wrong.push(`${c.id}: ${JSON.stringify(got)}, expected ${JSON.stringify(c.expect)}`);
+}
 
 // Scale undo rows (D-642): undo gives the first figures bit for bit and redo the second, on both
 // engines; the engines agree; each against its hand-worked figure.
@@ -3592,6 +3602,7 @@ console.log(`weather and pay items (D-1331): ${WEATHER_CASES.length} rows, all r
 console.log(`legend rows (D-1405): ${LEGEND_CASES.length} sheets, every kind drawn has its row, all right`);
 console.log(`viewport rows (D-1412): ${VIEWPORT_CASES.length} shapes and items and ${VIEWPORT_BOX_CASES.length} boxes, both engines equal and right`);
 console.log(`viewport rows (D-1417): ${VIEWPORT_CROP_CASES.length} crop scales and ${VIEWPORT_GPS_CASES.length} GPS Export left-out shapes, both engines equal and right`);
+console.log(`volumes panel rows (D-1534): ${VOLUMES_SHOWN_CASES.length} rows, a running Calculate never shows earlier figures as its own, all right`);
 console.log(`framing rows (D-1503): ${FRAMING_CASES.length} rows, both engines equal and right`);
 console.log(`price list pick rows (D-1528): ${PRICELIST_CASES.length} rows, conversions and money right`);
 console.log(`batch grid rows (D-1531): ${BATCH_CASES.length} rows, paste, cell checks, mapping, keys and "Priced from" right`);

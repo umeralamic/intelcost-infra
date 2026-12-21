@@ -42801,3 +42801,27 @@ A's and P08's Calculate totals are unchanged. Then the gates and the full quanti
 - the `eq_production_tier(company_activity_id)` index, as its own reviewed migration;
 - HTTP/2 in front of the bench api;
 - smaller app chunks.
+
+### D-1534 — A Calculate never shows earlier volumes as its own; the overlay's pictures are asked again after a dropout (the founder, 2026-12-21)
+
+1. **Why P08's first Calculate showed 11,630 BCY, then 13,546 BCY.** Nothing was computed wrong. On a copied project
+   the saved result comes from an older engine, so the Earthwork Volumes panel opens at load with it, marked "Out of
+   date". When Calculate was pressed, that panel went on showing the saved figures, with no sign a Calculate was
+   running, for the whole run (26 s on the bench, 3–12 s warm), and then switched to the fresh 13,546 BCY. The 13,546
+   BCY was also what was saved. A second Calculate in the page did the same over the first one's figures. Now:
+   - **The running flag starts at the press.** It now starts when Calculate is pressed (its reads, then the worker), not
+     only when the worker starts. It is per sheet, and it is cleared however the Calculate ends.
+   - **The panel says so while it runs.** It reads "Calculating… The figures below are the last saved result until it
+     finishes." (or "…the previous Calculate's…"), dims the figures, hides the "Out of date" note and marks itself busy.
+     When the answer lands, the note goes and the figures are the Calculate's own (`data-volume-source="calculate"`).
+   - **The rule is one pure function** (`src/lib/takeoff/earthwork/volumesShown.ts`), with 6 quantity-table rows
+     (`browser/lib/volumes-shown-cases.mjs`).
+2. **C-200's overlay, "The sheets' pictures could not be read".** The difference reads both sheets' fit images. It asked
+   twice more, 1.5 s apart, then gave up until the sheet was opened again. The failure came during a network dropout on
+   the bench (S3 not resolving), and it does not happen on a fresh copy. Now a picture failure tries again after 5, 10,
+   20, 40 and 60 s, and at once when the browser is back online. The message reads "… Trying again…" meanwhile, and
+   then says to check the connection.
+3. **Proof.** Fresh copies of P08 and Real bid A. P08 C-200: 11,630 BCY saved and marked out of date at load. 0.35 s
+   after Calculate the note named it the last saved result; at 12.5 s the panel showed 13,546 BCY as the Calculate's
+   own. The overlay with C-300's pictures blocked showed "Trying again…" and came back by itself once unblocked. Then
+   the gates and the full quantity table. App only, no api change, no migration.
