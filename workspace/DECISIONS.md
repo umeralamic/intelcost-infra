@@ -42766,3 +42766,38 @@ bench pointer move doesn't change what an api configured as staging reads."
      - the shared `_probe/current.json` is unchanged throughout.
    - Gates, the full quantity table, then a push.
 8. **Staging** gets the setting and its first-time steps in NOTE_FOR_ABDULLAH, with this promotion.
+
+### D-1533 — Speed pass: three api quick wins with no change in results (the founder, 2026-12-21)
+
+The founder's speed pass (measure on the production build, fix only safe quick wins under ~2 h each, no migration, no
+change in behaviour or results; anything bigger is planned, not built). Measured on the bench (app-prod served at the
+5173 origin, throwaway copies of P08 and Real bid A). The three quick wins are in `app/features/equipment/`:
+
+1. **The starter take-up lock is taken only when there is something to take up** (`production.adopt_starter`). The
+   lock is a transaction's (`pg_advisory_xact_lock('eq-starter-adopt', ws)`, D-969), and every call took it before
+   checking, so a long lines save that only checked held it until it committed. Every page open in the workspace then
+   waited on it in `config()`; one earthwork-production read waited 27.9 s, and the log showed 31 s waits. Now the
+   check runs first, without the lock. When something needs taking up, the call takes the lock and checks again,
+   reading the rows fresh (`populate_existing`) so the second of two racing callers finds the first's rows. D-969's
+   guarantee is unchanged.
+2. **`site_state` reads once per request** (Equipment settings, the earthwork-production GET). It runs inside
+   `memo.scope()` (nothing in it writes). The machines of every activity come in one read, in `site_resources`' order.
+   One request went from about 760 statements to 50–64.
+3. **A lines save keeps two more reads**, inside its existing scope. These are the workspace's own overrides in
+   `snapshot_for` (`("ws_overrides", ws)`) and `region.state_of` (`("state_of", ws, project)`). A save writes neither:
+   overrides are written only by their routes, outside any scope. They were read once per machine: about 690 of each in
+   a Real bid A Calculate, now 1–5.
+
+**Proof.** The earthwork-production, components and bundle responses of both copies, before and after, are equal once
+fresh uuids and timestamps are set aside (a Calculate reinserts components). The only byte difference is the key order
+of one dict built from a set (`effective_none`), which already varied between api workers before the change. Real bid
+A's and P08's Calculate totals are unchanged. Then the gates and the full quantity table. No migration.
+
+**Planned, not built (the founder chooses).** These are the speed-pass report's list of bigger fixes:
+- update components in place instead of deleting and reinserting them on a lines save;
+- a bundled project-open read, with the duplicate requests removed;
+- the browser's volume computation (about 29 s on Real bid A, cold);
+- Image Auto Count;
+- the `eq_production_tier(company_activity_id)` index, as its own reviewed migration;
+- HTTP/2 in front of the bench api;
+- smaller app chunks.
