@@ -42999,3 +42999,28 @@ the eyes show at full strength; Estimating.
 `features/takeoff/items/LayerControl.tsx`, `features/takeoff/components/QuantityPanel.tsx`.
 
 No migration, no api change.
+
+### D-1540 — Print follows the sheet's bid package rule, and names the package in a footer (the founder, 2026-12-28; follows D-1539, amends D-1175)
+
+**Before:** Print (This Page, Current View, Multiple, the three "All pages with …") already left out a package that was
+neither selected nor shown, but it drew a package shown for reference (its eye on) at full strength, so the paper could
+not tell it from the selected one. A sub-item with no package of its own was filed under the default package instead of
+its parent's, unlike the sheet. "All pages with takeoffs" picked a sheet carrying any package's marks, so it could print
+a page with nothing on it from the package. The printed page had no footer. No other export draws the sheet's marks:
+the grading report and the sections PDF are earthwork Calculate outputs and stay as they are; markups (annotations)
+belong to no package and print as before.
+
+1. **Print draws what the sheet draws.** The selected package and its sub-packages print at full strength; a package
+   with its eye on prints **faded** (`FADED_ALPHA`, 0.4, the sheet's own value); the rest are left out. A sub-item takes
+   its parent's package (`packageOf`, as D-1539). Earthwork inputs follow the same rule, as they did.
+   **Faded, not left out:** Print has printed what is shown since D-1175, and an estimator who turns on a package's eye
+   wants the context; one who wants a clean page turns the eye off. The footer says which packages are faded.
+2. **"All pages with takeoffs"** and the Print pages dialog's takeoff marks count only the packages the sheet shows.
+3. **Footer:** a band under each printed page, one line: `Bid package: <name>` (a sub-package as `Alternate / Phase 2`),
+   then ` · Shown for reference (faded): <names>` when a package's eye is on. Current View's crop gets it too. The
+   grading report's and the plans' images carry no footer.
+
+**Unchanged:** Calculate, the quantities, Excel exports, the grading report, the sections PDF.
+
+**Where:** `src/features/takeoff/print/printSheets.ts` (`faded`, `footer`, `withFooter`, `cropTo`),
+`src/pages/ProjectTakeoff.tsx` (`printRows`, `printFooter`, `runPrint`). No migration, no api change.
