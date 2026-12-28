@@ -42964,3 +42964,38 @@ The component rows themselves are still deleted and made again (D-1537). Their o
   uuids changed, the links moved, the usage input was lost.
 
 No migration.
+
+### D-1539 — Bid packages on the sheet and in the panels: the selected one listed, another's eye shows it for reference (the founder, 2026-12-28; amends F6-S8, D-53, D-54)
+
+**Status:** decided (the founder, in session, 2026-12-28: "Go with option A plus the status-line notice, and log points
+2–5 in the same decision").
+
+**Context.** Estimators reported markings listed in the panels but missing from the sheet. The cause was a bid package
+other than theirs selected: the sheet drew only the selected package and the Takeoff panel listed only it (F6-S8,
+D-54), while the Sheets panel listed every package's markings with no sign which were drawn (D-53 set no rule for it).
+A package's eye (F6-S8: "Show this layer (and its sub-layers) on the sheet") drew another package's markings exactly
+as the selected one's, editable. No decision said what the eye is for.
+
+**Decision.** The selected bid package is the one worked on; another package's eye shows its markings on the sheet for
+reference only.
+
+1. **Sheets panel:** each sheet lists only the selected package and its sub-packages, the Takeoff panel's rule. Its
+   count follows the list. Under a sheet holding items of other packages, a quiet line: "N on other packages".
+2. **Status line:** beside the scale chip, only while something on the open sheet is hidden by the bid package:
+   "Bid package: <name> · N marks on other packages hidden" (N counts shapes). A click opens the Bid package list (the
+   Takeoff panel is shown first if it was put away or on another tab).
+3. **Reference marks** (another package with its eye on, and its sub-packages): drawn faded (`FADED_ALPHA`, 40 %);
+   never picked by a click, a hover, a box, Ctrl+A, a right-click or a vertex handle; Snap still lands on them.
+4. **Sub-packages of the selected package:** always drawn; their eye shows on and cannot be turned off.
+5. **Earthwork markings** (contours, spots, boundaries) follow the same rule on the sheet: drawn for the selected
+   package's subtree, faded and not picked for a reference package, not drawn otherwise. Display only: Calculate, the
+   surfaces and every quantity read the project's runs as before. Proved by the full quantity table.
+
+Unchanged: an item with no package reads as the default one; each item's and each sheet's eye; Print, which prints what
+the eyes show at full strength; Estimating.
+
+**Where:** app `pages/ProjectTakeoff.tsx`, `features/takeoff/components/SheetCanvas.tsx`,
+`features/takeoff/earthwork/EarthworkLayer.tsx`, `features/takeoff/sheets/SheetsPanel.tsx`,
+`features/takeoff/items/LayerControl.tsx`, `features/takeoff/components/QuantityPanel.tsx`.
+
+No migration, no api change.
