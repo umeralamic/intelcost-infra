@@ -43057,3 +43057,364 @@ the plans (D-1233), but Print drew everyone's.
 
 **Where:** `src/features/takeoff/print/printSheets.ts` (`fadedShapes`, `fadedMarkups`, `drawMarkups`, `drawDimensions`),
 `src/pages/ProjectTakeoff.tsx` (`runPrint`, `printFooter`). No migration, no api change.
+
+### D-1543 — An OAuth 2.1 authorization server in the api, for MCP clients only (the founder, 2026-12-29; F58; supersedes part of D-15)
+
+**Status:** decided (the founder, answering the F58 plan's section 17, 2026-12-29). Plan only: nothing built.
+**Area:** Auth, Backend
+
+**Context.** D-15 retired the legacy consent route and recorded "No OAuth authorization server in the api", while saying a
+later MCP integration would arrive "as its own feature, with its own spec and its own D-NN". F58 is that feature
+([MCP_AI_APPS_PLAN.md](docs/tasks/MCP_AI_APPS_PLAN.md)): an AI app connects to a workspace over MCP, and the MCP
+authorization spec (2025-11-25) needs an OAuth 2.1 authorization server. Options and details: the plan, section 5.
+
+**Decision.** The api runs an OAuth 2.1 authorization server for MCP clients and for nothing else.
+
+1. **Discovery and flow follow the spec:**
+   - protected-resource metadata (RFC 9728) naming one authorization server
+   - authorization-server metadata (RFC 8414; no OpenID document)
+   - PKCE with S256 only
+   - the `resource` parameter, checked against this environment's MCP URL
+   - Client ID Metadata Documents and Dynamic Client Registration
+   - exact redirect URIs (https, or loopback on any port)
+2. **Login and consent are app pages on the normal IntelCost session:** `/oauth/consent`, written new. The consent screen
+   offers "View only" and "View and suggest changes" (D-1547).
+3. **Tokens are opaque, hashed and prefixed per environment.**
+   - Access tokens last 1 h. Refresh tokens last 30 d and rotate on every use. A reused refresh token revokes the grant.
+   - No API keys and no personal access tokens.
+
+**Consequences.**
+- **Superseded from D-15:** "No OAuth authorization server in the api" and, for this one route, "`app.intelcost.io` has no
+  equivalent route".
+- **The rest of D-15 stands.** The legacy route stays retired, `OAuthConsent.tsx` stays unported, F17 has nothing to migrate,
+  and no third party gets OAuth for anything but MCP.
+- **Storage when built.** The migration runs first (rule 12): `oauth_client`, `agent_grant` and `agent_token`. Pending
+  requests and codes live in Redis.
+- **The approval endpoint is singular** (api rule 8): `POST /api/oauth/request/{id}/approve`.
+
+### D-1544 — AI apps work on the server, through named tools (the founder, 2026-12-29; F58)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Architecture, Backend
+
+**Context.** Two designs (the plan, section 3):
+- (a) the AI drives the user's open tab over its WebSocket
+- (b) tools run in the api and its workers, on stored data
+
+And two tool styles: a few tools plus a script API, or a list of named tools.
+
+**Decision.** Design (b), with a list of named tools.
+
+**Consequences.**
+- **No open tab needed.** The run queue works unattended, and roles, D-1539, limits and audit are enforced in one place.
+- **The open tab is a viewer.** Realtime events already make it refetch, so AI marks appear in it live. Phase 2 adds "Follow
+  the AI" (realtime event `agent.focus`).
+- **The tools.** About forty (the plan, section 6), each with a title, a true `readOnlyHint` or `destructiveHint`, and typed
+  inputs (arrays for work across sheets). No catch-all or script tool: the Claude directory refuses them.
+- **Tools call only the shared command layer** (D-1557), never the database.
+
+### D-1545 — Work that runs only in the browser today runs off it as the app's own TypeScript, in an internal runner (the founder, 2026-12-29; F58; keeps D-05)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Architecture, Takeoff, Infrastructure
+
+**Context.** Auto Count, Auto Trace, the boundary, Calculate and the estimate totals run only in the browser
+(`src/lib/takeoff`, `src/lib/estimate`), and the api is Python. A Python port would be a second engine whose answers drift
+from the first, because pdf.js and PyMuPDF read paths differently. Options: the plan, section 8.5.
+
+**Decision.** A runner: the app's own TypeScript in an internal container, called from `worker-agent` (a new Celery
+`agent` queue). No Python port.
+
+**Consequences.**
+- **Where the code lives.** `runner/` in the app repo imports `src/lib/takeoff` and `src/lib/estimate`: no new repo and no
+  package (D-05).
+- **Two injections keep takeoff-core pure** (hard rule 2): a canvas factory (`autoCount/imageMatch.ts`, `pdf/raster.ts`) and
+  loaders for pdf.js and opencv.js.
+- **No public port and no secrets.** The api gives the runner presigned read links and receives JSON. The S3 credentials stay
+  in the api (hard rule 5).
+- **Limits.** 3 GB of memory and one heavy job at a time per runner. The image is stamped with the app commit, and `/health`
+  reports it.
+- **New containers in every environment:** `worker-agent` and `takeoff-runner` (Abdullah, D-11). The runner is built from the
+  app repo and runs on the api's boxes.
+- **When.** It arrives in Phase 2 (D-1557).
+
+### D-1546 — One exception to "no new toolbar buttons": AI Playbooks (the founder, 2026-12-29; F58; amends the standing rule of D-1425)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Frontend
+
+**Context.** Since D-1425 (2026-11-28), new options go into existing dialogs or right-click actions, never onto a new toolbar
+button. F58's panel needs a way in.
+
+**Decision.** One button, "AI Playbooks", in the toolbar's View group beside Markups and Legend.
+
+**Consequences.**
+- **When it shows.** Only when the workspace allows AI apps and its plan includes them (D-1552). It can be hidden in
+  Settings › Toolbar like the other tools.
+- **The rule stands for everything else.** This entry is its one exception.
+- **Where, when built:** `src/features/takeoff/tools.ts`, `src/features/takeoff/components/Toolbar.tsx` (the View group).
+
+### D-1547 — F58's labels and tool names, in our own words (the founder, 2026-12-29; F58; hard rule 9, D-328)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Frontend, Backend
+
+**Context.** The request's working labels repeated, word for word, another product's labels for this same feature. Hard
+rule 9 asks for our own wording.
+
+**Decision.** These labels, with tool names to match.
+
+| Where | Label |
+|---|---|
+| Toolbar button | AI Playbooks |
+| Panel tabs | Playbooks, Runs |
+| Connect menu | Connect an AI app |
+| Groups | IntelCost playbooks, Workspace playbooks, My playbooks |
+| New | "+" with Folder and Playbook |
+| Queue action | Send to AI |
+| Run statuses | Waiting, Working, Ready to review, Done, Failed |
+| Consent access | View only, View and suggest changes |
+
+**The run tools are renamed:**
+
+| Was | Now |
+|---|---|
+| `list_skills` | `list_playbooks` |
+| `get_skill` | `get_playbook` |
+| `get_queue` | `get_runs` |
+| `claim_task` | `claim_run` |
+| `update_task` | `update_run` |
+
+Statuses on the wire: `waiting`, `working`, `ready_to_review`, `done`, `failed`.
+
+**Consequences.**
+- **Tables follow the labels:** `agent_playbook_folder`, `agent_playbook`, `agent_playbook_version` and `agent_run`.
+- **The example phrase for users:** "Start my IntelCost runs." The MCP prompt is `start_runs`
+  (`/mcp__intelcost__start_runs` in Claude Code). Any wording with the same meaning works.
+- **The download is still a "Claude skill".** That is Anthropic's own name for the format.
+
+### D-1548 — IntelCost playbooks are product text in the api repo (the founder, 2026-12-29; F58; hard rule 15)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Backend, Data model
+
+**Context.** Rule 15 puts every dataset in the data bucket and asks before any data goes into a repo. The built-in playbooks
+are instructions that name tools and change when the tools change.
+
+**Decision.** They are product text, not a dataset. Each is a file at `app/features/agent/playbooks/<folder>/<slug>.md` with
+front matter: id, version, title, folder, defaults, returns, and the tools used.
+
+**Consequences.**
+- **Versioned in git with the tools.** The contract gate (D-1550) refuses a playbook that names a missing tool.
+- **Workspace and personal playbooks are customer data.** They live in Postgres (`agent_playbook`), versioned with who
+  changed them and when.
+- **One source, three outputs.** The same files produce `get_guide`, the MCP prompts and the downloadable Claude skill. The
+  skill is built with the api and never committed (D-1259).
+- **The founder reviews the v1 texts** (the plan, section 10.7) before they ship.
+
+### D-1549 — Sheet images inside MCP tool results, an exception to "presign, never proxy" (the founder, 2026-12-29; F58; api rule 5; as D-1276 did for overlay thumbnails)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Backend
+
+**Context.** api CLAUDE.md rule 5: "The api never proxies file bytes; it presigns." AI apps do not open signed links, so
+`view_sheet` and `crop_symbol` have to return the picture inside the tool result.
+
+**Decision.** MCP tools return images inline, within these caps:
+- at most 1568 px on the long side
+- WebP or JPEG, at most about 800 KB each
+- at most 4 per call
+- behind the per-grant limits: 30 a minute and 600 a day by default
+
+**Consequences.**
+- **How images are made.** On the server, from the zoom tiles read through `core/storage.py`. Past the 8192 level, or before
+  a sheet's tiles exist, they are drawn from the PDF with PyMuPDF.
+- **The rule holds everywhere else.** Files to browsers and to the runner stay presigned.
+- **When built,** api rule 5 gets a pointer to this entry.
+
+### D-1550 — How F58 is checked: a contract gate, MCP rows in the quantity table, hand-driven smoke tests through an MCP client (the founder, 2026-12-29; F58; amends D-70 for this surface)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Infrastructure
+
+**Context.** Hard rule 8 (D-70, D-78) allows the gates, the quantity table and one Playwright MCP smoke test, and no
+scripted tests. An MCP surface also needs its contract held still, and its user interface is another AI app, not a page.
+
+**Decision.**
+
+1. **A static contract gate** in `gate-commit.sh api` and `gate-push.sh api`. `scripts/agent_contract.py` reads the tool
+   registry in-process, calls nothing, and compares it with the committed `app/features/agent/contract.json`. It refuses:
+   - a tool removed or renamed
+   - an input made required, or a type narrowed
+   - an enum value removed
+   - a missing title, annotation or description
+   - a playbook naming a missing tool
+   - any change to the file without a version bump
+2. **MCP rows in the full quantity table:**
+   - The hand-worked shapes are added through `add_takeoff` (in sheet points) and read back through `get_takeoff_item`; they
+     equal both engines.
+   - A pending AI item adds 0 to estimate lines.
+   - One `run_auto_count` row matches the browser's count.
+   - The rows undo their batch at the end.
+3. **Hand-driven smoke tests through Claude Code or MCP Inspector,** for the MCP surface only. The app screens (consent,
+   Settings › AI agents, AI Playbooks, Review AI work) keep the Playwright MCP smoke test. Each smoke test records its setup
+   (D-1321).
+4. **An "MCP impact" line,** from the request. Every feature report and every ✅ row carries one: none, new tool, changed
+   tool, or playbook update.
+
+**Consequences.**
+- **No test suite or test runner is added.** The gate is a static comparison, like lint.
+- **Changing the gate scripts voids existing pass stamps** (D-1400). That infra commit needs a quantity-table pass on exactly
+  those files, and a report that shows the new refusal.
+- **When built,** CLAUDE.md's hard rule 8 and "Proving work is done" get these lines.
+- **A Claude Code smoke test against the bench** first registers the bench MCP server in a Claude Code config, once, with
+  the founder's OK. Its sign-in runs in the guarded MCP browser with an `fx.*` throwaway (D-1467, D-1473).
+
+### D-1551 — AI work counts only once a person accepts it in the app; no accept tool, ever (the founder, 2026-12-29; F58)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Takeoff, Estimating
+
+**Context.** AI apps add takeoff and propose estimate changes. An estimate must never carry work nobody checked, and text
+injected into a drawing must not be able to approve itself.
+
+**Decision.** Pending AI items stay out of estimate lines and totals in both engines (`sync_project_lines` in the api,
+`src/lib/estimate` in the app) until a person accepts them in IntelCost. No MCP tool accepts.
+
+**Consequences.**
+- **New item fields.** `takeoff_item.ai_state` (pending or accepted; empty for a person's item) and `ai_batch_id`.
+  `source_type = ai_suggested` stays as provenance.
+  - A rejected item is deleted; history keeps it.
+  - `review_status` (QA review) is not reused.
+- **The AI makes its own items.** AI marks never go onto a person's item, which leaves the quantity code untouched (hard
+  rule 3). Changes to a person's item or an accepted item, and estimate changes, are proposals applied only on accept.
+- **Previews may include pending items,** marked as previews (`get_estimate_summary`, `preview_estimate_changes`). Exports and
+  the Estimating tab do not.
+- **Proof.** The quantity-table rows of D-1550 prove the exclusion in both engines.
+
+### D-1552 — Who gets AI apps (the founder, 2026-12-29; F58; the plan keys wait on the founder's confirmation)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29), except item 1's key list, which waits on his
+confirmation. Plan only.
+**Area:** Auth, Backend
+
+**Decision.**
+
+1. **AI apps on Pro and above.** In the code today that is one key: `professional`.
+   - `capabilities.Plan` and `billing_plan.code` hold `essentials` and `professional`. Legacy's "pro" maps to `professional`,
+     and nothing sits above it.
+   - **To confirm:** `professional` only. Also, a workspace on trial counts as Professional, so AI apps would work during a
+     trial unless trials are excluded.
+2. **The workspace switches are the owner's only:** "Allow AI apps in this workspace" and "Allow suggested changes", through
+   a new owner-only capability, `canManageAiApps`.
+3. **Owners and admins can disconnect any member's app.**
+4. **One grant may cover several workspaces.**
+
+**Consequences.**
+- **`canUseAiApps` is masked by plan.** Essentials is refused with "AI apps are on the Professional plan.", as
+  `AI_PLAN_LOCKED` does for the AI tools. The default reading, to confirm with item 1: an expired trial (the trial mask) or a
+  lapsed subscription (view only) refuses AI apps.
+- **Consent lists the eligible workspaces:** each one where the owner allows AI apps, the plan includes them and the user's
+  role allows it.
+- **Every call is checked per workspace.** Each tool call names a project, whose workspace must be in the grant. That
+  workspace's switch and plan are checked on every call, so turning one off leaves the others working.
+- **What Disconnect removes.** An owner's or admin's Disconnect removes only their workspace from a member's grant. The
+  member's own Disconnect ends the whole grant.
+
+### D-1553 — F58's addresses (the founder, 2026-12-29; F58)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Infrastructure
+
+**Decision.** The domain is intelcost.io.
+
+| | Production | Staging | Bench |
+|---|---|---|---|
+| MCP | `https://mcp.intelcost.io/mcp` | `https://mcp.ictakeoff.com/mcp` | `http://localhost:8000/mcp` |
+| Issuer | `https://mcp.intelcost.io` | `https://mcp.ictakeoff.com` | |
+| Consent | `https://app.intelcost.io/oauth/consent` | `https://ictakeoff.com/oauth/consent` | |
+| Setup page | `https://intelcost.io/mcp` | | |
+
+**Consequences.**
+- **Only production's address** goes in the directory listings and the Connect links.
+- **A split costs clients nothing.** The mcp hosts are server blocks on the same api upstream, so a later move to its own
+  container changes nothing for them (the plan, section 4).
+- **intelcost.ai is not used.**
+- **Abdullah** sets DNS, TLS and the server block per environment (the plan, section 12.5).
+
+### D-1554 — In v1 a user's AI takes only that user's own runs (the founder, 2026-12-29; F58)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Backend
+
+**Decision.** `get_runs` and `claim_run` see only the runs the signed-in user queued.
+
+**Consequences.** A teammate's runs wait for that teammate's AI. Sharing runs across a team needs a later decision.
+
+### D-1555 — The marketing deploy is an open item and blocks Phase 5 (the founder, 2026-12-29; F58)
+
+**Status:** open (the founder agrees a date with Abdullah). Plan only.
+**Area:** Infrastructure
+
+**Decision.** Until the marketing site is live, the setup page (`intelcost.io/mcp`), the privacy page and the terms page have
+no public address, so neither directory submission goes in.
+
+**Consequences.** Phases 1 to 4 do not wait. Staging and the bench use the "How to connect" section of Settings › AI agents.
+
+### D-1556 — IntelCost's own credit-charged AI tools stay out of MCP in v1 (the founder, 2026-12-29; F58)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Backend
+
+**Decision.** No MCP tool calls IntelCost's own AI features (Ask AI, schedule extraction, Auto-Name). The user's AI app does
+the thinking.
+
+**Consequences.** F58 never touches AI credits. Exposing those tools later needs its own decision.
+
+### D-1557 — F58's phases: Phase 1 without the runner; Phase 2 opens with the command layer as its own push (the founder, 2026-12-29; F58)
+
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Area:** Architecture
+
+**Decision.**
+
+1. **Phase 1 ships without the runner.** It holds:
+   - OAuth and consent
+   - Settings › AI agents
+   - the endpoint, with limits and the call log
+   - the read, view, text and OCR tools
+   - legends
+   - every check that works from stored data
+
+   `get_estimate_summary`, the runner's parts of `check_estimate` (the Needs attention list and the totals) and runner v0 move
+   to Phase 2.
+2. **Phase 2 opens with the command-layer refactor as its own push,** before any AI write tool.
+   - The takeoff routes become thin calls into `app/features/takeoff/commands.py`, as api hard rule 1 already asks.
+   - The app's behaviour stays the same, proved by the full quantity table and a smoke test.
+
+**Consequences.**
+- **Days** (the plan, section 16.1):
+
+  | Phase | Days |
+  |---|---|
+  | 1 | 9–13 |
+  | 2 | 17–22, of which its first push takes 2–3 |
+  | 3 | 9–12 |
+  | 4 | 8–11 |
+  | 5 | 6–8 |
+  | Total | 49–66 |
+
+- **Phase 1 on staging needs neither `worker-agent` nor the runner.** `list_estimate_lines` returns the stored inputs
+  (quantities, typed rates, crews, production). Computed costs come in Phase 2.
+- **Phase 1's consent offers View only.** "View and suggest changes" appears with Phase 2's write tools.
+- **The push still goes through `gate-push.sh`,** when the founder says (push only when told).
+
+### D-1558 — Grok is unsupported until it offers OAuth (the founder, 2026-12-29; F58; follows D-1543)
+
+**Status:** decided (the founder, 2026-12-29). Plan only.
+**Area:** Auth
+
+**Decision.** Grok gets no special path. While it connects remote MCP servers only with a fixed key or bearer token, it is
+unsupported. The setup page and Settings › AI agents say so, and the Connect menu's Grok entry opens that note.
+
+**Consequences.** When Grok offers OAuth, it is tested like the other apps (the plan, section 13), and the note is removed.
