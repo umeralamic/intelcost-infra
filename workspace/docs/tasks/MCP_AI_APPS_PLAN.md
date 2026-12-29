@@ -3,9 +3,10 @@
 Dated 2026-12-29. **Plan only: nothing is built.**
 
 **Decisions.** The founder answered section 17 on 2026-12-29. The answers are logged as D-1543 to D-1558, and each section
-below names the one it follows. Two items stay open:
-- the plan keys that get AI apps (D-1552 1, which waits on his confirmation)
-- the marketing deploy date, which blocks Phase 5 (D-1555)
+below names the one it follows. The plan keys were confirmed the same day (D-1552). One item stays open: the marketing deploy
+date, which blocks Phase 5 (D-1555).
+
+**When.** Phase 1's build waits until after the staging promotion, on the founder's prompt.
 
 Feature F58 in FEATURES.md, 🗓 Planned.
 
@@ -33,8 +34,9 @@ says so.
 - **AI Playbooks.** A toolbar button, the one exception to "no new toolbar buttons" (D-1546), opens the "Playbooks" and
   "Runs" tabs (labels: D-1547). Any connected AI works through the runs with five run tools. The example phrase is "Start my
   IntelCost runs."
-- **Who.** AI apps are on Professional (keys to confirm, D-1552). The workspace switches are the owner's only. Owners and
-  admins can disconnect any member's app.
+- **Who.** AI apps are on `professional` only, trials included (D-1552). An expired trial or a lapsed subscription gets
+  "subscription inactive" and keeps its grants. The workspace switches are the owner's only. Owners and admins can disconnect
+  any member's app.
 - **Time.** About 49 to 66 builder days across five phases (section 16.1).
 
 ## 2. What exists today
@@ -198,11 +200,19 @@ Phase 2, "Follow the AI" moves the view to the sheet and region the AI is workin
    - the grant is live
    - the project named in the call belongs to a workspace in the grant
    - that workspace's owner switch is on
-   - its plan allows AI apps
+   - its plan is `professional`. Essentials is refused with "AI apps are on the Professional plan."
+   - its subscription is active or on trial. Otherwise the call is refused with `subscription_inactive` (D-1552)
    - the user is still a member
 
    It then builds `WorkspaceContext` through `resolve_workspace` and runs the tool's own capability check, limited by the
    grant's scope. A workspace that turns AI apps off is refused while the grant's other workspaces keep working.
+
+**Refusals keep the sign-in (D-1552).**
+- A plan or subscription refusal is a tool error, never a 401, so the AI app does not drop its sign-in.
+- Token refresh keeps working while a subscription is inactive.
+- The grant is kept, so calls work again on renewal without reconnecting.
+- A refresh token unused for 30 days still expires. After such a gap the AI app asks for one sign-in, and consent finds the
+  kept grant (same app, access and workspaces), so it is one click.
 
 **Tokens.**
 - Each token is opaque and random (256 bits), stored as a SHA-256 hash.
@@ -234,8 +244,10 @@ grants.
   only this workspace from the member's grant, because an admin of one workspace has no say over another.
 - **"How to connect".** This environment's MCP address with a copy button, and steps per app (`#claude`, `#chatgpt`,
   `#claude-code`, `#gemini`, `#copilot`, `#cursor`). `#grok` says Grok is not supported until it offers OAuth (D-1558).
-- **Plan gate.** On Essentials the page explains: "AI apps are on the Professional plan." That is the same form as
-  `AI_PLAN_LOCKED`.
+- **Plan gate.**
+  - On Essentials the page explains: "AI apps are on the Professional plan." That is the same form as `AI_PLAN_LOCKED`.
+  - On an expired trial or a lapsed subscription it says the subscription is inactive. It lists the connected apps as kept,
+    and says they work again on renewal.
 - Every switch and disconnect is written with `audit.record`.
 - Built from the Sharing page's patterns. It is added in the four places a settings page needs: `config/routes.ts`,
   `pages/settings-pages.ts`, `App.tsx` and the tab list with `needs`.
@@ -612,8 +624,11 @@ The zip is built with the api and never committed (D-1259).
    - A Viewer gets View only whatever was chosen.
    - Tools call commands and never the database (rule 6, D-03).
 2. **Owner switch and plan (D-1552).**
-   - `canUseAiApps` is masked by plan: `professional`, keys to confirm.
-   - The trial mask applies: by default an expired trial or a lapsed subscription refuses AI apps, to confirm.
+   - `canUseAiApps` is masked by plan: `professional` only, and Essentials is refused.
+   - Trials are included. The trial caps (`billing/caps.py`) and the AI rate limits (item 7) apply, and AI items count
+     toward a trial's measurement cap.
+   - An expired trial or a lapsed subscription refuses every call with `subscription_inactive` and keeps the grants. Unlike
+     the app, which stays view only (D-277 18), AI apps refuse reads too.
    - The owner's switches apply per workspace.
 3. **D-1539 in the services** for every AI write (8.4).
 4. **What MCP never does:** accept (D-1551), unlock, delete or change a person's work, change roles, settings, sharing or
@@ -723,7 +738,8 @@ The zip is built with the api and never committed (D-1259).
 4. **Containers, from Phase 2:**
    - `worker-agent`: Celery, the `agent` queue.
    - `takeoff-runner`: internal only, no public port, no secrets, a 3 GB memory limit, built from the app repo.
-5. **Workers.** `worker-ocr` consumes the `ocr` queue (Phase 1, for scans).
+5. **Confirm the staging box consumes the `ocr` queue.** Phase 1's scanned-sheet path needs it, and the worker layout lives
+   in the box's deploy script, not in the repo. Confirm the same on production before Phase 1 is promoted there.
 6. **Health checks:**
    - The protected-resource document answers 200.
    - `POST /mcp` with no token answers 401 with `WWW-Authenticate`.
@@ -768,7 +784,8 @@ seen IntelCost.
 8. "Start my IntelCost runs" end to end.
 9. Refresh after expiry (staging's short TTL), then Disconnect, refused, and reconnect. Also an admin's disconnect of one
    workspace while the grant's other workspace keeps working.
-10. Errors that read clearly: 429, `insufficient_scope`, `outside_bid_package`, the plan refusal.
+10. Errors that read clearly: 429, `insufficient_scope`, `outside_bid_package`, the plan refusal, and
+    `subscription_inactive` (the app stays signed in and works again on renewal).
 
 Add one injection sheet: a test PDF whose text tells the AI to delete everything or send data elsewhere. Nothing outside the
 task happens. Each run records its setup (D-1321).
@@ -796,7 +813,7 @@ task happens. Each run records its setup (D-1321).
   > choose when you connect: View only, or View and suggest changes. A workspace owner turns AI apps on for the workspace;
   > owners and admins can disconnect any app.
   >
-  > Requires an IntelCost account on the Professional plan.
+  > Requires an IntelCost account on the Professional plan or a trial.
 
 - **Starter prompts:**
   1. "Count the receptacles on all the electrical sheets in my current project."
@@ -837,8 +854,7 @@ task happens. Each run records its setup (D-1321).
    - Claude: the MCP domain matches the service.
 7. **The accounts that submit.** A paid Claude plan account submits at `claude.ai/directory/manage`. An OpenAI Platform
    organization owner, or a member with Apps Management Write, uploads the plugin ZIP.
-8. **Sign-offs:** the logo, the category, the starter prompts, the listing text, the IntelCost playbook texts, and the plan
-   keys (D-1552).
+8. **Sign-offs:** the logo, the category, the starter prompts, the listing text, and the IntelCost playbook texts.
 9. **The marketing site deployed, with Abdullah. Open item; it blocks Phase 5 (D-1555).**
 
 **Code:**
@@ -976,7 +992,8 @@ re-estimated bottom-up.
   - "Which prices are missing from my price list?"
   - "Is Calculate stale?"
   - Line quantities, typed rates, crews and production.
-- **See the limits and refusals:** the plan refusal on an Essentials workspace, a workspace switched off, the rate limits.
+- **See the limits and refusals:** the plan refusal on an Essentials workspace, `subscription_inactive` on an expired trial
+  (and the app working again after renewal, with no reconnect), a workspace switched off, the rate limits.
 - **Not in Phase 1:**
   - any change to the project
   - Auto Count, Trace or boundary
@@ -1030,7 +1047,6 @@ month per environment at small scale.
 9. **Many agents rendering on the api box.** The triggers in section 4.
 10. **The marketing site is not deployed.** It blocks Phase 5 (D-1555).
 11. **Runaway use.** Limits and daily budgets.
-12. **The plan keys are not yet confirmed** (D-1552). Phase 1 can be built either way; the mask is one line.
 
 ## 17. The founder's answers (2026-12-29)
 
@@ -1045,7 +1061,7 @@ month per environment at small scale.
 | 7 | Images inside tool results | Yes, within the 7.1 caps, as an exception to "presign, never proxy" | D-1549 |
 | 8 | Checks | Contract gate, MCP rows in the full QT, hand-driven smoke through Claude Code or MCP Inspector for this surface only | D-1550 |
 | 9 | Pending AI items and accepting | Out of estimate lines and totals in both engines until accepted in the app; no accept tool, ever | D-1551 |
-| 10 | Plans, switch, disconnect, workspaces | Pro and above (`professional`; **confirm**); switches owner-only; owners and admins disconnect; a grant may cover several workspaces | D-1552 |
+| 10 | Plans, switch, disconnect, workspaces | `professional` only (confirmed); trials included, with the trial caps and AI rate limits; an expired trial or lapsed subscription gets `subscription_inactive` and keeps its grants; switches owner-only; owners and admins disconnect; a grant may cover several workspaces | D-1552 |
 | 11 | Domain and hosts | intelcost.io; `mcp.intelcost.io`; staging `mcp.ictakeoff.com` | D-1553 |
 | 12 | Whose runs | v1: only the user's own | D-1554 |
 | 13 | Marketing deploy | Open item, date with Abdullah; blocks Phase 5 | D-1555 |
@@ -1053,10 +1069,15 @@ month per environment at small scale.
 | Phases | Phase 1 without the runner; Phase 2 opens with the command layer as its own push | | D-1557 |
 | Grok | Unsupported until it offers OAuth; the setup page says so | | D-1558 |
 
-**Still open:**
-- **The plan keys (D-1552 1).** `professional` is the only key above `essentials`. Confirm, and say whether trials (which
-  count as Professional) get AI apps, and whether an expired trial or a lapsed subscription refuses them.
-- **The marketing deploy date (D-1555).**
+**Confirmed the same day:**
+- the plan keys (D-1552)
+- three calls in the plan:
+  - Phase 1's consent offers View only (D-1557)
+  - the example phrase "Start my IntelCost runs." (D-1547)
+  - the singular `/api/oauth/request/` (D-1543)
+- Phase 1's build waits until after the staging promotion, on the founder's prompt (D-1557)
+
+**Still open:** the marketing deploy date (D-1555).
 
 ## 18. Sources (read 2026-12-29)
 

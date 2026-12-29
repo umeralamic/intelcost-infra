@@ -43090,7 +43090,8 @@ authorization spec (2025-11-25) needs an OAuth 2.1 authorization server. Options
   and no third party gets OAuth for anything but MCP.
 - **Storage when built.** The migration runs first (rule 12): `oauth_client`, `agent_grant` and `agent_token`. Pending
   requests and codes live in Redis.
-- **The approval endpoint is singular** (api rule 8): `POST /api/oauth/request/{id}/approve`.
+- **The approval endpoint is singular** (api rule 8): `POST /api/oauth/request/{id}/approve`. Confirmed by the founder,
+  2026-12-29.
 
 ### D-1544 — AI apps work on the server, through named tools (the founder, 2026-12-29; F58)
 
@@ -43190,7 +43191,8 @@ Statuses on the wire: `waiting`, `working`, `ready_to_review`, `done`, `failed`.
 **Consequences.**
 - **Tables follow the labels:** `agent_playbook_folder`, `agent_playbook`, `agent_playbook_version` and `agent_run`.
 - **The example phrase for users:** "Start my IntelCost runs." The MCP prompt is `start_runs`
-  (`/mcp__intelcost__start_runs` in Claude Code). Any wording with the same meaning works.
+  (`/mcp__intelcost__start_runs` in Claude Code). Any wording with the same meaning works. Confirmed by the founder,
+  2026-12-29.
 - **The download is still a "Claude skill".** That is Anthropic's own name for the format.
 
 ### D-1548 — IntelCost playbooks are product text in the api repo (the founder, 2026-12-29; F58; hard rule 15)
@@ -43292,19 +43294,23 @@ injected into a drawing must not be able to approve itself.
   the Estimating tab do not.
 - **Proof.** The quantity-table rows of D-1550 prove the exclusion in both engines.
 
-### D-1552 — Who gets AI apps (the founder, 2026-12-29; F58; the plan keys wait on the founder's confirmation)
+### D-1552 — Who gets AI apps (the founder, 2026-12-29; F58; plan keys confirmed the same day)
 
-**Status:** decided (the founder, F58 plan section 17, 2026-12-29), except item 1's key list, which waits on his
-confirmation. Plan only.
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29); item 1's plan keys confirmed by the founder later the
+same day. Plan only.
 **Area:** Auth, Backend
 
 **Decision.**
 
-1. **AI apps on Pro and above.** In the code today that is one key: `professional`.
+1. **AI apps on `professional` only. Essentials is refused.**
    - `capabilities.Plan` and `billing_plan.code` hold `essentials` and `professional`. Legacy's "pro" maps to `professional`,
      and nothing sits above it.
-   - **To confirm:** `professional` only. Also, a workspace on trial counts as Professional, so AI apps would work during a
-     trial unless trials are excluded.
+   - **Trials are included.** A workspace on trial counts as Professional. The trial caps (`billing/caps.py`) and the AI rate
+     limits apply, and AI items count toward a trial's measurement cap.
+   - **An expired trial or a lapsed subscription refuses every call** with a clear error, `subscription_inactive`: "This
+     workspace's IntelCost subscription is inactive. AI apps work again when it is renewed."
+     - The grants are kept, so they work again on renewal without reconnecting.
+     - Unlike the app, which stays view only (D-277 18), AI apps refuse reads too.
 2. **The workspace switches are the owner's only:** "Allow AI apps in this workspace" and "Allow suggested changes", through
    a new owner-only capability, `canManageAiApps`.
 3. **Owners and admins can disconnect any member's app.**
@@ -43312,12 +43318,16 @@ confirmation. Plan only.
 
 **Consequences.**
 - **`canUseAiApps` is masked by plan.** Essentials is refused with "AI apps are on the Professional plan.", as
-  `AI_PLAN_LOCKED` does for the AI tools. The default reading, to confirm with item 1: an expired trial (the trial mask) or a
-  lapsed subscription (view only) refuses AI apps.
-- **Consent lists the eligible workspaces:** each one where the owner allows AI apps, the plan includes them and the user's
-  role allows it.
+  `AI_PLAN_LOCKED` does for the AI tools.
+- **Both refusals are tool errors, never a 401,** so the AI app keeps its sign-in.
+  - Token refresh keeps working while a subscription is inactive.
+  - A refresh token unused for 30 days still expires (D-1543). After such a gap, one sign-in finds the kept grant (same app,
+    access and workspaces), and consent is one click.
+- **Consent lists the eligible workspaces:** each one where the owner allows AI apps, the plan includes them, the
+  subscription is active or on trial, and the user's role allows it. A workspace that becomes inactive stays in its grants
+  and is refused per call, while the grant's other workspaces keep working.
 - **Every call is checked per workspace.** Each tool call names a project, whose workspace must be in the grant. That
-  workspace's switch and plan are checked on every call, so turning one off leaves the others working.
+  workspace's switch, plan and subscription are checked on every call, so turning one off leaves the others working.
 - **What Disconnect removes.** An owner's or admin's Disconnect removes only their workspace from a member's grant. The
   member's own Disconnect ends the whole grant.
 
@@ -43406,8 +43416,10 @@ the thinking.
 
 - **Phase 1 on staging needs neither `worker-agent` nor the runner.** `list_estimate_lines` returns the stored inputs
   (quantities, typed rates, crews, production). Computed costs come in Phase 2.
-- **Phase 1's consent offers View only.** "View and suggest changes" appears with Phase 2's write tools.
+- **Phase 1's consent offers View only.** "View and suggest changes" appears with Phase 2's write tools. Confirmed by the
+  founder, 2026-12-29.
 - **The push still goes through `gate-push.sh`,** when the founder says (push only when told).
+- **Phase 1's build waits until after the staging promotion,** on the founder's prompt (2026-12-29).
 
 ### D-1558 — Grok is unsupported until it offers OAuth (the founder, 2026-12-29; F58; follows D-1543)
 
