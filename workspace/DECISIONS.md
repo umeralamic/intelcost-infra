@@ -43040,3 +43040,20 @@ the plans (D-1233), but Print drew everyone's.
 **Unchanged:** Fade others prints everyone's work at full strength, as before; Calculate and the quantities.
 
 **Where:** `src/pages/ProjectTakeoff.tsx` (`printedWork`, `printRows`, `printFooter`, `runPrint`). No migration, no api change.
+
+### D-1542 — Print follows the sheet's "Fade others", and says so in the footer (the founder, 2026-12-29; follows D-1541, D-1233)
+
+**Before:** with Others' work on the plans = Fade others, the sheet faded another person's shapes, markups and dimensions
+(D-1233), but Print drew them at full strength.
+
+1. **Fade others prints another person's work faded** at the sheet's own fade (`FADED_ALPHA`, 0.4): their shapes (per
+   shape, as the sheet decides it, so a shared item prints part full and part faded), markups (times their own opacity,
+   as the sheet does) and dimensions. A shape or markup with no known author prints full, as on the sheet. Earthwork
+   inputs print full, because the sheet's earthwork layer does not fade them. A shape both on a reference package
+   (D-1540) and another person's is faded once, not twice.
+2. **Footer:** ` · Others faded` is added after the other parts (D-1540, D-1541).
+
+**Unchanged:** which sheets "All pages with takeoffs" picks (fading leaves nothing off); Calculate and the quantities.
+
+**Where:** `src/features/takeoff/print/printSheets.ts` (`fadedShapes`, `fadedMarkups`, `drawMarkups`, `drawDimensions`),
+`src/pages/ProjectTakeoff.tsx` (`runPrint`, `printFooter`). No migration, no api change.
