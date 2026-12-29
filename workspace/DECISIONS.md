@@ -43024,3 +43024,19 @@ belong to no package and print as before.
 
 **Where:** `src/features/takeoff/print/printSheets.ts` (`faded`, `footer`, `withFooter`, `cropTo`),
 `src/pages/ProjectTakeoff.tsx` (`printRows`, `printFooter`, `runPrint`). No migration, no api change.
+
+### D-1541 — Print follows the sheet's "Whose work" filter, and says whose work in the footer (the founder, 2026-12-28; follows D-1540, D-1233)
+
+**Before:** with Others' work on the plans = Only mine, the sheet left another person's shapes, markups and dimensions off
+the plans (D-1233), but Print drew everyone's.
+
+1. **Only mine prints only that person's work:** another person's shapes leave the paper as they leave the sheet (an
+   item left with none is not printed), and so do their markups and dimensions. A shape or markup with no known author
+   stays, as on the sheet. Earthwork inputs print whole, because the sheet's earthwork layer draws everyone's.
+2. **"All pages with takeoffs"** and the Print pages dialog's takeoff marks count only the work the sheet shows.
+3. **Footer:** ` · Only <name>'s work` is added after the bid package part (D-1540), the person's full name, else their
+   email. With no packages it stands alone.
+
+**Unchanged:** Fade others prints everyone's work at full strength, as before; Calculate and the quantities.
+
+**Where:** `src/pages/ProjectTakeoff.tsx` (`printedWork`, `printRows`, `printFooter`, `runPrint`). No migration, no api change.
