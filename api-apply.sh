@@ -9,7 +9,9 @@
 #                                  api image (no network, removed after; the same packages the running api uses). There:
 #                                  ruff check ., ruff format --check ., mypy app, alembic heads (exactly one), and the
 #                                  import check: `import main`, `app.worker.celery_app` and every module in its Celery
-#                                  include list, with the bench api's own environment. All pass: a pass is recorded for
+#                                  include list, with the bench api's own environment; where the api has the AI apps
+#                                  feature (F58), its contract gate (`python -m app.features.agent.contract --check`,
+#                                  D-1550: a breaking change to the MCP tools needs a major version). All pass: a pass is recorded for
 #                                  exactly these staged files over exactly the api as it is. Never writes into the api.
 #                                  The container is a run of a bench image (hard rule 12, D-1279 Q27), so the check takes
 #                                  its own founder-active quiet first, as gate-commit.sh does, and spends it.
@@ -131,7 +133,9 @@ for name in names:
     importlib.import_module(name)
 print(\"imports: main, app.worker.celery_app and %d included modules\" % len(names))
 "; e=$?
-echo "GATES ruff_check=$a ruff_format=$b mypy=$c alembic_heads_exit=$d heads=$n imports=$e"' 2>&1
+f=0
+if [ -f app/features/agent/contract.py ]; then python -B -m app.features.agent.contract --check; f=$?; fi
+echo "GATES ruff_check=$a ruff_format=$b mypy=$c alembic_heads_exit=$d heads=$n imports=$e contract=$f"' 2>&1
   )
   rc=$?
   printf '%s\n' "$out"

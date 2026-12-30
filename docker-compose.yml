@@ -183,6 +183,16 @@ services:
       LOCKED_PROJECTS: '{"042c8817-4a65-47ba-95d8-686ecf986246":["estimator@bench.intelcost.io","umeralam.q@gmail.com"]}'
       # The drives' and the fingerprint's guard list, at the path mounted below (drives/guard_list.py).
       INTELCOST_GUARD_LIST: /run/intelcost/guard-list.json
+      # AI apps over MCP (F58, D-1557). On for the bench, test-only: fx.* throwaways and the workspaces
+      # fx.* accounts own, never a locked project. Access tokens last 10 minutes here, so refresh is
+      # driven often; the plan's own hour elsewhere. MCP Inspector's page may call /mcp. The tunnel
+      # (mcp-tunnel.sh) recreates the api with its https address in AGENT_PUBLIC_URL and AGENT_ISSUER.
+      AGENT_ENABLED: "${AGENT_ENABLED:-true}"
+      AGENT_TEST_ONLY: "${AGENT_TEST_ONLY:-true}"
+      AGENT_PUBLIC_URL: "${AGENT_PUBLIC_URL:-http://localhost:8000/mcp}"
+      AGENT_ISSUER: "${AGENT_ISSUER:-http://localhost:8000}"
+      AGENT_ACCESS_TTL: "${AGENT_ACCESS_TTL:-600}"
+      AGENT_ALLOWED_ORIGINS: '["http://localhost:6274"]'
       # Geo. Empty by default, which is what makes the bench inert and every signup
       # Tier 1. Point them at the fake to drive the MaxMind branches (F2-S5, F2-S8):
       #   FAKE_VPN=1 docker compose --profile fakes up -d maxmind-fake

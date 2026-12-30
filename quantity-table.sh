@@ -328,6 +328,13 @@ docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-deletion-d1
 # the sheet scale; a box resized so its line crosses; a box deleted, its line back to the box around it; one viewport's
 # scale undone alone; no sheet scale (outside 0 and stale); a sheet with no viewport as before.
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-viewports-d1412.py api" </dev/null || { echo "FAIL  viewports through the api (above)"; exit 1; }
+# D-1550 (F58 Phase 1, the MCP rows): the named rows of the table and the generated ones on the same pages and scales,
+# stored through the takeoff routes on a throwaway (blank pages in the bench bucket, removed at the end) and read back
+# through the MCP endpoint after the real sign-in (a registered client, consent with the owner's switch, PKCE): the
+# contract's 20 tools listed; each mark's points in sheet points and its own measure; a refresh that works; Disconnect
+# refusing both new tokens; one call log row a call. The browser's pass compares each item's quantity with both engines
+# and the hand answer. An api without the AI apps feature (umer-dev until F58 is merged) or with it off says SKIPPED.
+docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-mcp-d1550.py" <$QT/cases.json >$QT/mcp-py.json || { echo "FAIL  MCP rows (above)"; exit 1; }
 # Union agreements (D-1041): an agreement's craft through the engine, cash vs plan fringe, a craft not in it location-adjusted.
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table.py union" </dev/null || { echo "FAIL  union (above)"; exit 1; }
 # Typed values on a site machine across Apply tier (D-758 follow-up): carried, or named in the notice.

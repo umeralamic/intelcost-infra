@@ -70,6 +70,8 @@ const pythonFx = new Map(JSON.parse(await readFile(`${QT}/fxsystem-py.json`, "ut
 const pythonFraming = JSON.parse(await readFile(`${QT}/framing-py.json`, "utf8"));
 const pythonViewports = JSON.parse(await readFile(`${QT}/viewports-py.json`, "utf8"));
 const pythonSeed = Object.fromEntries(JSON.parse(await readFile(`${QT}/seed-py.json`, "utf8")).map((r) => [r.id, r.value]));
+// D-1550 (F58 Phase 1): the rows stored on a throwaway and read back through the MCP endpoint (drives/qt-mcp-d1550.py).
+const mcpRows = JSON.parse(await readFile(`${QT}/mcp-py.json`, "utf8"));
 const browser = await openBrowser();
 let web;
 let costs;
@@ -3587,6 +3589,37 @@ checkFraming(framingAnswers, pythonFraming, wrong, disagree);
 checkPriceList(priceListAnswers, wrong);
 checkBatch(batchAnswers, wrong);
 
+// MCP rows (D-1550, F58 Phase 1): each stored row's quantity as list_takeoff_items gives it equals the browser's engine
+// (not on a crossing row, which only the api clips), the api's and the hand answer to the 4 places the tools give (a
+// stored 6-place figure rounded once more), and its unit is what its modifiers make. get_takeoff_item's own figures,
+// the marks' points and measures, the sign-in and Disconnect are checked on the api's side.
+const places4 = (got, want) => typeof got === "number" && typeof want === "number" && Math.abs(got - want) <= 5.1e-5 + 1e-9 * Math.max(1, Math.abs(want));
+const AREA_UNITS = ["SF", "SY", "M2"];
+const VOLUME_UNITS = ["CF", "CY", "M3", "GAL"];
+const mcpUnit = (c) => {
+  const m = c.mods ?? {};
+  // A height set after a volume clears it (the api holds one of the two): the height's area stands.
+  if (c.type === "lf" && m.heightFt) return AREA_UNITS.includes(m.resultUnit) ? m.resultUnit : "SF";
+  if (m.volumeDepthFt) return VOLUME_UNITS.includes(m.resultUnit) ? m.resultUnit : "CY";
+  return { lf: "LF", sf: "SF", count: "EA" }[c.type];
+};
+if (!mcpRows.skipped) {
+  if (mcpRows.rows.length !== mcpRows.chosen) wrong.push(`mcp: ${mcpRows.rows.length} rows read back of ${mcpRows.chosen} stored`);
+  for (const r of mcpRows.rows) {
+    const i = CASES.findIndex((c) => c.id === r.id);
+    if (i < 0) {
+      wrong.push(`mcp ${r.id}: no such row`);
+      continue;
+    }
+    const c = CASES[i];
+    const api = python.get(c.id);
+    if (!places4(r.qty, api)) wrong.push(`mcp ${c.id}: list_takeoff_items ${r.qty}, the api's engine ${api}`);
+    if (!c.crossing && !places4(r.qty, web[i])) wrong.push(`mcp ${c.id}: list_takeoff_items ${r.qty}, the browser's engine ${web[i]}`);
+    if (c.expect !== undefined && !places4(r.qty, c.expect)) wrong.push(`mcp ${c.id}: list_takeoff_items ${r.qty}, expected ${c.expect}`);
+    if (r.unit !== mcpUnit(c)) wrong.push(`mcp ${c.id}: unit ${r.unit}, expected ${mcpUnit(c)}`);
+  }
+}
+
 const worked = CASES.filter((c) => c.expect !== undefined).length;
 if (disagree.length || wrong.length) {
   for (const line of [...disagree, ...wrong]) console.log(`FAIL  ${line}`);
@@ -3607,3 +3640,8 @@ console.log(`framing rows (D-1503): ${FRAMING_CASES.length} rows, both engines e
 console.log(`price list pick rows (D-1528): ${PRICELIST_CASES.length} rows, conversions and money right`);
 console.log(`batch grid rows (D-1531): ${BATCH_CASES.length} rows, paste, cell checks, mapping, keys and "Priced from" right`);
 console.log(`viewport rows (D-1427): ${VIEWPORT_SUB_CASES.length} sub-item previews at each shape's own scale, equal to the stored engine and right`);
+console.log(
+  mcpRows.skipped
+    ? `SKIPPED  MCP rows (D-1550): ${mcpRows.skipped}`
+    : `MCP rows (D-1550): ${mcpRows.rows.length} items stored through the takeoff routes and read back through list_takeoff_items (${mcpRows.read_one} through get_takeoff_item) equal the browser's engine, the api's and the hand answers to the 4 places the tools give, units right`,
+);

@@ -10,11 +10,14 @@
 #
 # app: npm run check:round-dots (D-1481: pdf.js still has the hook the round-cap dot fix uses, and the fix still draws
 # the dots; a pdf.js upgrade that drops it is refused, not only warned), npm run lint, npm run typecheck, npm run build
-# (host). api: ruff check ., ruff format --check ., mypy app and
-# alembic heads = exactly one head, in the bench api container after its own founder-active quiet (poetry on the
+# (host). api: ruff check ., ruff format --check ., mypy app,
+# alembic heads = exactly one head, and (D-1550, F58) the MCP contract gate `python -m app.features.agent.contract
+# --check` when the tree has it, in the bench api container after its own founder-active quiet (poetry on the
 # host instead, when it exists). Each gate runs with pipefail and its exit code is read; the first non-zero stops.
 #
-# Refuses before any gate: a branch other than umer-dev; an unstaged change to a tracked file or an untracked file
+# Refuses before any gate: a branch other than umer-dev (D-1561: app and api commits, and --dry-run, also on the
+# local branch f58-mcp; never --verify-head there, which is for pushes, and pushes stay umer-dev only, gate-push.sh);
+# an unstaged change to a tracked file or an untracked file
 # that is not ignored (the gates read the working tree, so it must be the staged tree); nothing staged (unless
 # --dry-run); a quantity table running. Holds the heavy lock (adopted if --owner already holds it) for the gates.
 # app and api, the first gate (D-1462): data_files refuses an added or renamed-in data file (see data_files below).
@@ -91,7 +94,12 @@ esac
 gates_hash="$(bash "$here/qt-key.sh" --gates)" && [ -n "$gates_hash" ] || die "qt-key.sh --gates gave no hash of the gate scripts"
 cd "$repo" || die "no repo at $repo"
 branch="$(git branch --show-current)"
-[ "$branch" = "umer-dev" ] || die "$repo_kind is on '$branch', not umer-dev"
+case "$repo_kind:$branch:${verify_head:+verify}" in
+  *:umer-dev:*) ;;
+  # D-1561: F58 Phase 1 is committed locally on f58-mcp until the founder says merge (D-1557).
+  app:f58-mcp: | api:f58-mcp:) ;;
+  *) die "$repo_kind is on '$branch', not umer-dev" ;;
+esac
 unstaged="$(git diff --name-only)"
 [ -z "$unstaged" ] || die "unstaged changes to tracked files (the gates would read them, the commit would not):
 $unstaged"
@@ -332,6 +340,8 @@ elif command -v poetry >/dev/null 2>&1; then
   n="$(printf '%s\n' "$heads" | grep -c '(head)')"
   [ "$n" -eq 1 ] || die "alembic heads shows $n heads, not exactly one"
   summary="$summary alembic_heads=1"
+  # The MCP contract gate (D-1550): only where the tree has F58's agent package.
+  if [ -f app/features/agent/contract.py ]; then gate contract poetry run python -m app.features.agent.contract --check; fi
 else
   # The bench api container: one exec after its own quiet (hard rule 12; the stamp is spent at once).
   ( cd "$here" && INTELCOST_GUARD_LIST="${INTELCOST_GUARD_LIST:-$root/.private/guard-list.json}" ./founder-active.sh ) ||
@@ -344,7 +354,9 @@ mypy app; c=$?
 h=$(alembic heads 2>&1); d=$?
 printf "%s\n" "$h"
 n=$(printf "%s\n" "$h" | grep -c "(head)")
-echo "GATES ruff_check=$a ruff_format=$b mypy=$c alembic_heads_exit=$d heads=$n"' 2>&1)"
+e=0
+if [ -f app/features/agent/contract.py ]; then python -B -m app.features.agent.contract --check; e=$?; fi
+echo "GATES ruff_check=$a ruff_format=$b mypy=$c alembic_heads_exit=$d heads=$n contract=$e"' 2>&1)"
   rc=$?
   printf '%s\n' "$out"
   [ "$rc" -eq 0 ] || die "the exec into the api container exited $rc"
