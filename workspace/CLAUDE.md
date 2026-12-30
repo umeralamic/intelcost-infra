@@ -177,6 +177,10 @@ No comparison against the legacy app before building a screen (D-1307): legacy i
      `lock.sh`, `gate-commit.sh`, `gate-push.sh`, `qt-key.sh` or the hook mirror (`workspace/.claude/hooks/`) is refused
      unless a QT passed on exactly those files with the live hooks equal to the mirror; a hook or lock change also
      needs a deliberate attempt in its report that shows the new refusal.
+   - **A hook or gate-script edit waits for the founder's yes (D-1563):** before saving any edit under `.claude/hooks/`
+     or to `gate-commit.sh`, `gate-push.sh`, `migration-proof.sh`, `quantity-table.sh`, `app-apply.sh`, `api-apply.sh`
+     or `founder-gate.*`, show him the full diff and why, and wait for his explicit yes. The hook judges the command it
+     is given, not what a script runs inside (D-1564), so this review is what stands between a gate script and a push.
    - **Report the windows:** every report names each window in which the founder's saves could fail (a reload, a
      code-before-migration gap, a stopped service), with its start and end times in UTC.
 

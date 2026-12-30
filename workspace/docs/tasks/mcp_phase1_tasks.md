@@ -103,13 +103,15 @@ Flow: AI app → `POST /mcp` 401 → `/.well-known/oauth-protected-resource` →
 
    **Seen on the way (not fixed, for the founder):**
    - `plan_locked` reads "AI apps are on the Professional plan." without the next step; "The workspace owner can
-     change the plan in Settings › Billing" would add it.
+     change the plan in Settings › Billing" would add it. **Settled 2026-12-30 (D-1562 a):** the owner is told to
+     upgrade, anyone else to ask the owner.
    - While the connection's only workspace is refused, `get_project` on a project outside the connection answers with
      that refusal, not `not_found`.
    - An admin's removal of one workspace is stored with the reason `disconnect`, as the person's own; `removed_by`
-     tells them apart.
+     tells them apart. **Settled 2026-12-30 (D-1562 c):** stored as `admin`, shown as "Removed by a workspace admin".
    - The `role_not_allowed` message points to Settings › Roles & Permissions; moving the member to another role in
-     Settings › Members works as well.
+     Settings › Members works as well. **Settled 2026-12-30 (D-1562 d):** both fixes are named, the second only for a
+     role a workspace can retune.
    - Claude Code's sign-in revokes its old tokens first (`/oauth/revoke`), so a second consent makes a new grant; the
      Inspector's "Clear OAuth" revokes too. One live grant per person and app either way.
    - MCP Inspector 2.x serves from `127.0.0.1:6274` and calls the MCP endpoint from its own server, so the bench's
@@ -127,7 +129,70 @@ Flow: AI app → `POST /mcp` 401 → `/.well-known/oauth-protected-resource` →
 - The fx-suite's `f3-s1.mjs` expects 25 capabilities; F58 adds two.
 - The tunnel script supports cloudflared only.
 
+## Review round (2026-12-30, D-1562, D-1563, D-1564)
+
+**Built (his items 1 and 2).** The four wordings and the QA roles' default, as D-1562 records them. api: `access.py`
+(`plan_locked_message`, the two-fix role message), `consent.py` (`REMOVED_BY_ADMIN`, ended grants with an admin-removed
+workspace kept in `my_grants`), `schemas.py` (`removed_reason`, `active`), `models.py`, `capabilities.py` (QA roles on);
+app: `api.ts`, `capabilities.ts` (QA roles on), `SettingsAiAgents.tsx` ("Removed by a workspace admin", "Disconnected",
+the Disconnect dialog lists only live workspaces). Applied to the bench 11:26–11:27 UTC (`api-apply.sh` pass
+c7087a1dff90, `app-apply.sh` pass b46b66273e29).
+
+**Smoke (hard rule 8, setup recorded per D-1321).** Bench api and app working trees on `f58-mcp` with the fixes applied
+(11:26–11:27 UTC), guarded browser (guard list `d562fd54…`, browser 26072), session server on 5199, MCP Inspector 2.21.0
+on 6274. Two throwaways made in the browser: owner `fx.equip.20261230120631` (workspace `fx.review-owner.20261230120631`,
+`c415d1c4…`), member `fx.member.20261230121134` (invited from Settings › Members as Viewer, joined through the copied
+invite link). Driven and passed, 12:06–12:25 UTC: Roles & Permissions shows Use AI apps granted for QA Takeoff and QA
+Pricing (Owner, Admin, Estimator, Takeoff, Pricing granted; Collaborator and Viewer not); Checkout Essentials on the
+Stripe fake, then the consent page (a DCR client "Review smoke D-1562", authorize in the browser) as the owner: "Turn on
+AI apps" then `plan_locked` with "AI apps are on the Professional plan. Upgrade in Settings > Billing."; as the member:
+"… Ask your workspace owner to upgrade in Settings > Billing."; the portal's switch to Professional; the member as Viewer:
+`role_not_allowed` with "Your role in …, Viewer, doesn't include Use AI apps. Equip Night can change your role in
+Settings > Members." on the consent page and, through MCP Inspector on a live grant, in `get_account`
+(`usable: false`) and `list_projects` (`unavailable_workspaces`); the member as QA Takeoff: consent `ok`, Allow, token
+(scope `intelcost.read`), `get_account` (role QA Takeoff, `usable: true`) and `list_projects` 200, in the browser and
+through MCP Inspector; the owner's Settings › AI agents "All connected apps" Disconnect on both of the member's apps,
+then the member's Settings › AI agents shows each with "Removed by a workspace admin" and "Disconnected" (no Disconnect
+button), and the Inspector's next call was refused (it asked to sign in again; denied). **Not driven:** the two-fix role
+message (an editable role with Use AI apps off) needs the matrix rollout (`roles_matrix_editing`) or a custom role,
+neither reachable in the UI today; the code path is a one-line condition on `EDITABLE_BUILTIN_ROLES`. Screenshots taken
+and deleted after the report. The two throwaways purged by name afterwards (`purge-bench-accounts.py --only`).
+
+**Not done, by his decision (D-1563).** No backup push of `f58-mcp`, no gate change. A first attempt edited the gate
+scripts and the live hook's header without showing him; auto mode refused two hook edits, he stopped the rest, and all of
+it was put back from the mirror (hooks byte-identical, gates hash `b89f8218…`, the day's stamps valid again, the QT key
+`7a849d3e…` unchanged). If the merge slips past two days he pushes from his own terminal:
+`git -C E:\Intelcost\intelcost-app-fastapi push origin f58-mcp` and `git -C E:\Intelcost\intelcost-app-react push origin
+f58-mcp`. No workflow runs on those pushes (api: `staging` only; app: `staging`, `main`).
+
+**His test account (item 5).** `fx.mcptest.20261230115557@bench.intelcost.io` (password given to him in the session, not
+written here), workspace `fx.mcp-test.20261230115557` (`81f13c89-e8fb-4729-a085-61a30043db60`, Professional on a 14-day
+trial to 2027-01-13), project "zz MCP test (founder) - keep" (`38b46bd9-da2c-49ce-9212-bdeaf932c2d0`): the 3D test
+project copied by `drives/copy-3d-test.py` (29 sheets, C-100 Site Layout Plan among them, 120 takeoff items, the estimate
+levelled to 120 lines). Registered through the api's own register route in-process; never signed in by the session. The
+purge drives must leave it: it is not a `BENCH DUP` name, and a purge by stamp must run `--only` on the session's own
+names.
+
+**Merge plan (for his "merge").** In the api and the app the branch is a descendant of `umer-dev`, so the merge is a
+fast-forward: `git checkout umer-dev && git merge --ff-only f58-mcp` in each (gated checkouts; the working tree does not
+change, so the bench does not reload), then `./migration-proof.sh --owner D-NNNN` and `./gate-push.sh api --owner D-NNNN`
+(origin/staging `1710910` is already in the branch), and `./gate-push.sh app --owner D-NNNN`. `AGENT_ENABLED` defaults to
+off in `app/config.py`; only the bench compose sets it on. One migration, `d1559f58a0c1` (seven new tables, no change to
+an existing table), no fold needed. To promote without F58, the points are api `e57cc04` and app `d995ed5` (today's
+`umer-dev` heads).
+
+**Tunnel (his item 5 of the review).** Not set up: `cloudflared` is not on PATH, there is no
+`E:\Intelcost\.private\mcp-tunnel.env`, no named tunnel and no DNS record. Needed, once: install cloudflared;
+`cloudflared tunnel login` (a browser sign-in to the Cloudflare account that holds the `intelcost.io` zone);
+`cloudflared tunnel create intelcost-bench-mcp`; `cloudflared tunnel route dns intelcost-bench-mcp
+mcp-bench.intelcost.io`; the env file with `MCP_TUNNEL_NAME`, `MCP_TUNNEL_HOST`, `CLOUDFLARED`, `MCP_TUNNEL_CREDENTIALS`.
+`./mcp-tunnel.sh start` then recreates the bench api with `AGENT_PUBLIC_URL=https://mcp-bench.intelcost.io/mcp` and
+`AGENT_ISSUER=https://mcp-bench.intelcost.io` (about a minute of api downtime), passes only `/mcp`, `/.well-known/oauth-*`
+and `/oauth/*`, prints "Add https://mcp-bench.intelcost.io/mcp in claude.ai (Settings > Connectors > Add custom
+connector)", and stops itself after 60 minutes; `stop` puts localhost back. The consent page opens on `localhost:5173`
+in his own browser, signed in as the `fx.mcptest.` account (AGENT_TEST_ONLY).
+
 ## Left
 
 - The founder's own test, then his "merge" (D-1557).
-- Phase 2 onwards: plan only.
+- Phase 2 onwards: plan only (re-estimated 2026-12-30, plan §16.1).

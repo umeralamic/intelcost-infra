@@ -3,6 +3,9 @@
 **Draft, not sent.** Umer sends it when F58 Phase 1 is merged into `umer-dev` (D-1557). Nothing here is needed before then:
 the feature is off unless `AGENT_ENABLED=true`, so the merged code is dark on a box that does not set it.
 
+**In one line, for the promotion note:** F58 Phase 1 is dark code plus one migration, `d1559f58a0c1` (seven new tables
+only, no change to any existing table); nothing to configure, nothing to run, until a box sets `AGENT_ENABLED=true`.
+
 ## What it is
 
 People connect their own AI app (Claude, ChatGPT, Gemini CLI, Copilot, Cursor) to their IntelCost workspace. The app

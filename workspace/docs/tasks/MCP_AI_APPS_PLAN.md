@@ -975,6 +975,19 @@ re-estimated bottom-up.
   is on staging. Its submissions go in after Phase 3 and after the marketing deploy.
 - **Review waits** come on top.
 
+**Re-estimate of 2026-12-30 (after Phase 1).** Phase 1 took about 13 builder hours (2026-12-29 21:32 to 2026-12-30 10:37
+UTC) against 9–13 days: roughly one day. Most of it was glue over existing engines (an OAuth server, the protocol, read
+tools over existing services, one settings page), which is where the estimate was most wrong. The later phases hold work
+that does not shrink the same way, so the factor is not applied flat:
+
+| Phase | Was | Now | The genuinely hard parts, and why |
+|---|---|---|---|
+| 2. Doing takeoff | 17–22 | 5–8 | **The command layer** (1.5–2): every takeoff write path moves behind commands under the invariants (one sentinel species, `vertices_json` and `shape_meta` parallel, analytic quantities); a regression there corrupts quantities, so each step needs the full quantity table and a smoke, not speed. **Runner v1** (2–4, the widest range): canvas, pdf.js and OpenCV in Node with no browser, image-mode Auto Count at parity with the browser's workers (threads, memory, the same peaks and symmetry results on the QT row), a new `worker-agent` image built under the bench rules; it may end as "vector in the runner, image mode stays in the browser" if parity does not come in one go. Runner v0, AI state and the pending exclusion in both engines (1–1.5); write tools and the app's AI look and Review (1–1.5). |
+| 3. AI Playbooks and runs | 9–12 | 2–3 | Tables, panel and Runs tab are ordinary UI; the 17 playbook files are content the founder reviews (his time, not the builder's). |
+| 4. Estimating writes | 8–11 | 2–3 | Change sets are ordinary; **the price-effect preview** (the estimate's delta before a change set applies, computed the way the app would) is the one hard day. |
+| 5. Setup page, listings, platform testing | 6–8 | 1–2 builder days | The work is small; the waits are not: the marketing deploy (D-1555), platform reviews and the domain challenge are weeks of calendar time outside the builder. |
+| **Total 2–5** | **40–53** | **10–16** | plus his review waits and the external waits |
+
 ### 16.2 What Phase 1 gives testers on staging
 
 - **Connect** Claude (web, desktop, Code), ChatGPT (developer mode), Gemini CLI, Copilot in VS Code and Cursor to
