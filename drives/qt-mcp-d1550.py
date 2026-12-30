@@ -19,9 +19,10 @@ AI apps are off (`apps_off`), the owner's switch turned on, consent approved Vie
 verifier. Then over the MCP endpoint at protocol 2026-07-28 (stateless): tools/list names the contract's 20 tools;
 list_takeoff_items lists every stored item, none stale; get_takeoff_item, for each named row, gives the same quantity
 and unit, and each mark's points in sheet points (the stored point times the page, 2 places), its deduct flag and its
-own measure (the api's engine on that shape at the sheet's scale, 4 places). The refresh token turns into a new pair that
-works; the person's Disconnect then refuses the new access token (401) and the new refresh token (invalid_grant); the
-call log holds one row per call. The calls stay under the 120 a minute a grant may make.
+own measure (the api's engine on that shape at the sheet's scale, 4 places). Those reads stay under the 120 calls a
+minute a grant may make; then get_guide is called until the limit refuses one (`rate_limited`, the wait in seconds and
+"Too many calls. Try again in ..."). The refresh token turns into a new pair that works; the person's Disconnect then
+refuses the new access token (401) and the new refresh token (invalid_grant); the call log holds one row per call.
 
 stdout: {"rows": [{"id", "qty", "unit"}], "chosen": n} for the browser's pass, which compares each quantity with the
 browser's engine, the api's (python.json) and the hand answer, to the 4 places the tools give, and each unit with what
@@ -479,6 +480,24 @@ async def run(out: Any) -> int:
                 want = float(len(vertices)) if c["type"] == "count" else round(own, 4)
                 check(f"mcp-{c['id']}-measured-{j}", (mark["measured"], mark["measured_unit"]), (want, UNITS[c["type"]]))
 
+        # The grant's calls past the minute's 120 are refused with the wait (11.7). At most two windows' worth: the minute
+        # can turn once during the loop and start the count again. tools/list and the token routes are not counted, so
+        # the rows after this still run.
+        limited: dict[str, Any] = {}
+        for _ in range(2 * settings.agent_rate_reads_per_minute + 1):
+            r = await mcp("tools/call", {"name": "get_guide", "arguments": {}}, "get_guide")
+            result = r.json().get("result", {})
+            if result.get("isError"):
+                limited = dict(result.get("structuredContent", {}).get("error", {}))
+                break
+        check("mcp-rate-limited", limited.get("code"), "rate_limited")
+        wait = limited.get("retry_after")
+        check(
+            "mcp-rate-limited-wait",
+            (isinstance(wait, int) and 0 < wait <= 60, str(limited.get("message", "")).startswith("Too many calls. Try again in ")),
+            (True, True),
+        )
+
         # A refresh turns into a new pair that works; the person's Disconnect then refuses both new tokens.
         r = await token({"grant_type": "refresh_token", "refresh_token": pair["refresh_token"]})
         fresh = r.json()
@@ -492,7 +511,7 @@ async def run(out: Any) -> int:
         r = await token({"grant_type": "refresh_token", "refresh_token": str(fresh.get("refresh_token"))})
         check("mcp-disconnect-refuses-refresh", (r.status_code, r.json().get("error")), (400, "invalid_grant"))
 
-        # One call log row a call that signed in (the refused one has no account), each one `ok`.
+        # One call log row a call that signed in (the refused one has no account): `ok`, and the one `rate_limited`.
         async with SessionFactory() as session:
             uid = await session.scalar(select(User.id).where(User.email == email))
             logged = (
@@ -500,7 +519,7 @@ async def run(out: Any) -> int:
                     select(AgentCallLog.outcome, func.count()).where(AgentCallLog.user_id == uid).group_by(AgentCallLog.outcome)
                 )
             ).all()
-        check("mcp-call-log", dict(logged), {"ok": calls - 1})
+        check("mcp-call-log", dict(logged), {"ok": calls - 2, "rate_limited": 1})
     except Exception as exc:  # a setup failure is a failed row set, never a pass
         wrong.append(f"FAIL  mcp-setup: {type(exc).__name__}: {str(exc)[:240]}")
     finally:
