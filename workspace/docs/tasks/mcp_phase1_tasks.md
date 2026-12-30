@@ -12,6 +12,14 @@ permission and the owner on consent), D-1560 (our own protocol code, 2026-07-28 
 **Feature off by default:** `AGENT_ENABLED=false` unless set. Off, the MCP endpoint, the OAuth server and Settings ›
 AI agents are not mounted, and Role settings leaves out "Use AI apps" and the owner's switch.
 
+**The bench runs `f58-mcp`:** the api and app checkouts are on it, and the bench database is at its migration
+`d1559f58a0c1` (umer-dev's head is `d1531b6e2f40`). Switching the api checkout to `umer-dev` for a fix reloads the
+running api safely (uvicorn only), the workers run no migration step, and the gates read the migration files, not the
+database. But the api container, if it starts on umer-dev's code (a restart, a recreate, an auto-restart after an OOM),
+stops before it serves: `at_head` sees a revision that code does not know, and the migration step cannot find it. So:
+no restart or recreate of the api while its checkout is on `umer-dev`; or downgrade the bench to `d1531b6e2f40` first
+(it drops the 7 agent tables, with the bench's grants and call log) and upgrade again after switching back.
+
 ## Scope
 
 - **OAuth 2.1 server:** discovery metadata (protected resource, authorization server), CIMD and DCR clients, PKCE S256,
