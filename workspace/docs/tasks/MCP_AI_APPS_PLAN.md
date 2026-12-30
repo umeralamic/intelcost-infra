@@ -384,8 +384,9 @@ accept tool") now applies to change sets and proposed assemblies (§9).
   through `api-apply.sh` under the founder gate, as few whole-file saves.
 - **Built 2026-12-30** (the first push; D-1569's day): the two command modules and the assembly service as above, no
   contract change (20 tools at 1.0.0), no migration; the checks, the smoke's setup and the commit are in
-  [mcp_phase2_tasks.md](mcp_phase2_tasks.md). Committed on the api's `umer-dev`, **not pushed** until the founder has
-  tried assemblies, sub-items and cost components on his own test project and says "push".
+  [mcp_phase2_tasks.md](mcp_phase2_tasks.md). Committed on the api's `umer-dev` as `82b6165` and pushed 2026-12-30
+  16:52 UTC on the founder's word; **his hand test of it (assemblies, sub-items and cost components on his own test
+  project) is still owed and must come before any staging promotion that includes api `82b6165`.**
 
 ## 9. Estimating writes (Phase 2)
 

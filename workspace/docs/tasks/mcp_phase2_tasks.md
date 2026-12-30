@@ -1,10 +1,15 @@
 # F58 Phase 2: estimating writes (the command layer and the assembly service first)
 
 **Status:** the first push is built on the api's `umer-dev` (2026-12-30): the command layer and the assembly service,
-routes thin, no new behaviour, no new tool, no `mat_key`, no migration. **Committed locally as api `82b6165` (through
+routes thin, no new behaviour, no new tool, no `mat_key`, no migration. **Committed as api `82b6165` (through
 `gate-commit.sh api --owner D-1569`: ruff, ruff format, mypy, one alembic head, contract 20 tools at 1.0.0, all 0; pass
-stamp `api-6129136679c0`), not pushed:** the push waits for the founder's hand test of assemblies, sub-items and cost
-components on his own test project and his "push". The bench serves this tree since the apply at 15:31 UTC.
+stamp `api-6129136679c0`) and pushed to `origin/umer-dev` at 16:52 UTC on the founder's word** (first the migration proof
+`migration-proof.sh --owner D-1569`: scratch database to head `d1559f58a0c1`, `alembic check` clean, one head, the bench
+at head, schema 6124 lines and 0 differ, stamp `migproof-6129136679c0`; then `gate-push.sh api`, which reused the
+commit's gate pass). The bench serves this tree since the apply at 15:31 UTC.
+**Owed: the founder's hand test of this push** (the 10 steps of the 2026-12-30 report: assemblies, sub-items and cost
+components on his own test project, "zz MCP test (founder) - keep") **is still to be done, and must be done before any
+staging promotion that includes api `82b6165`.** Every report reminds him until he says it is done.
 MCP impact: none.
 The rest of Phase 2 (`mat_key` on assembly components and where-used, change sets, proposed assemblies, runner v0 and
 `worker-agent`, Review AI work, the `founder-active.sh` fix as a diff first) follows in the plan's order after that.

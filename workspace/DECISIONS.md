@@ -43934,3 +43934,73 @@ package would make the AI split one piece of work into several sets and the revi
   amended; D-1551's one-package line is superseded by this.
 - When built, `propose_estimate_changes` takes a scope instead of one package: MCP impact, changed tool (additive; there
   is no write tool in the contract today).
+
+### D-1570 — A refused "Link assembly" shows the api's refusal inside the dialog, which stays open (the founder, 2026-12-30; F10; follows D-112, D-746)
+
+**Status:** decided by the founder, 2026-12-30; built the same day, app only, its own commit.
+**Area:** Takeoff, Assemblies, app
+
+**Context.** "Link assembly" copies a library assembly's sub-items and rates onto an item (D-112). The api refuses it on
+an item that is not an estimate line (a utility structure, a run or a Site Feature, D-746) with a `409` and a message
+that says so. The app showed that message only as a toast and left the dialog open; in the 2026-12-30 smoke of the
+command layer (the task file's record) the dialog stayed open with no message in it, so the estimator could not tell
+why nothing happened.
+
+**Decision.**
+
+1. **The refusal is shown inside the dialog,** under the list and above its buttons, as an alert: the api's message, or
+   "The assembly was not linked." when the failure carried none. The dialog stays open with the pick kept, so the person
+   can pick another assembly or cancel.
+2. **No toast for a refused link.** One message, in the place the person is looking. A successful link still closes the
+   dialog with its success toast and warnings as before.
+3. **The message clears** when the dialog closes (Cancel, Escape or the overlay) and when a new link is attempted; a
+   message never carries over to another item.
+
+**Consequences.**
+- `src/features/assembly/AssemblyDialogs.tsx` (`LinkAssemblyDialog` and `LinkList` take an `error`),
+  `src/pages/ProjectTakeoff.tsx` (the link mutation's error is passed in; the mutation is reset on close). No api change.
+- MCP impact: none.
+
+### D-1571 — An assembly component keeps its price-list pick and is priced through the project's order when applied; where-used exact by uuid, by name for older placements (2026-12-30; F58 Phase 2, plan §9.4 items 1 and 2; follows D-1568 5, D-1528, D-1531)
+
+**Status:** decided 2026-12-30, being built the same day: the Phase 2 piece after the command layer and the assembly
+service (plan §9.4 1 and 2; `mat_key` on assembly components, where-used, `applied_assembly_uuid`).
+**Area:** Estimating, Assemblies, Materials, F58
+
+**Context.** D-1568 5 decided that assembly components link to price-list items and that apply prices a keyed
+component through the normal order; D-1568 3 that where-used is exact from Phase 2 on. The build needed three details
+D-1568 left open: what of a pick a template keeps, what a keyed component costs when the order cannot price it, and what
+the usage route answers.
+
+**Decision.**
+
+1. **The pick travels, the snapshot does not.** `assembly_component` gains `mat_key`, `mat_manufacturer` and
+   `mat_locked` (nullable and additive; `mat_locked` defaults to false). They join `COMPONENT_COPY_FIELDS`, so Save as
+   assembly carries an item component's pick into the template and apply carries it back onto the item. An item's price
+   fields (`sell_unit`, `price_source`, `price_basis`, `price_release`, `price_snapshot`) never enter a template: they
+   are made again where the assembly is applied.
+2. **A template's price is a fallback.** A material component on an assembly keeps a `unit_price` as today: typed, or,
+   when picked from a list in the assembly editor, the workspace's price at pick time (priced by the server from the
+   pick as an item's is, with no project, so no project price and no location factor). When the assembly is applied, a
+   keyed component is priced through the project's order (D-1528 2, D-1531: the estimate's own price, the project's
+   price lists, the workspace's, then IntelCost's; a locked one only among that manufacturer's items) and carries the
+   basis and snapshot as a picked component does. A key the order cannot price keeps the template's frozen price with
+   no basis; a component without a key keeps its frozen price as before. No price is invented (D-1568 6).
+3. **Where-used.** `GET …/assembly/{uuid}/usage` answers the items and projects that carry the assembly: exact through
+   the new nullable `takeoff_item.applied_assembly_uuid`, which apply sets beside the name it already kept (D-930);
+   items placed before this build match by that stored name and are counted as approximate. Counts for the workspace
+   and per project (uuid, name, items, of which approximate); a project in Trash counts like any other.
+4. **The app's component dialog offers the price-list picker on an assembly** (narrowed to the assembly's
+   classification node, as an item's is), worded "Priced where the assembly is applied" in place of "Priced as it saves".
+
+**Consequences.**
+- Migration `d1571a4e8b20` (schema only, additive). Api: `assembly/models.py` (the columns, `COMPONENT_COPY_FIELDS`),
+  `assembly/schemas.py` (`TemplateComponentWrite`, the read's pick fields, `AssemblyUsage`), `assembly/service.py`
+  (the pick on a template write, pricing in `copy_host_components`, `usage`), `assembly/routes.py` (the usage route),
+  `materials/line_sync.py` (`template_pick_fields`, `price_component`), `materials/service.py` (`resolve_pick` and
+  `resolve_one` take no project), `takeoff/models.py`, `takeoff/schemas.py`, `takeoff/routes.py` (the uuid read).
+  App: `features/estimate/ComponentDialog.tsx`, `features/assembly/TemplateComponents.tsx`.
+- Every existing assembly behaves as before: no key, frozen price. Seed from… (`copy-costs`) prices a keyed component
+  the same way, through the same copy.
+- MCP impact: none (no tool reads or writes a template's components yet; `list_assemblies` with components and
+  `propose_assembly` come with D-1568's later steps).
