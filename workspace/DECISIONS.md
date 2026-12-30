@@ -43096,6 +43096,8 @@ authorization spec (2025-11-25) needs an OAuth 2.1 authorization server. Options
 ### D-1544 — AI apps work on the server, through named tools (the founder, 2026-12-29; F58)
 
 **Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Amended by D-1567 (2026-12-30):** 33 named tools in all (20 built, 13 planned), not "about forty"; the takeoff
+write tools are parked. The design itself stands.
 **Area:** Architecture, Backend
 
 **Context.** Two designs (the plan, section 3):
@@ -43117,6 +43119,10 @@ And two tool styles: a few tools plus a script API, or a list of named tools.
 ### D-1545 — Work that runs only in the browser today runs off it as the app's own TypeScript, in an internal runner (the founder, 2026-12-29; F58; keeps D-05)
 
 **Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Amended by D-1567 (2026-12-30):** only runner v0 is planned: `src/lib/estimate` (totals, computed line costs, Needs
+attention, the price effect of a change set) and the pure earthwork volume modules (for `run_calculate`), both already
+free of React and network calls, so no canvas factory and no pdf.js or opencv.js loader; about 1 GB, not 3. Runner v1
+(Auto Count, Auto Trace, the boundary, and those two injections) is parked with AI takeoff. The rest stands.
 **Area:** Architecture, Takeoff, Infrastructure
 
 **Context.** Auto Count, Auto Trace, the boundary, Calculate and the estimate totals run only in the browser
@@ -43142,6 +43148,9 @@ from the first, because pdf.js and PyMuPDF read paths differently. Options: the 
 ### D-1546 — One exception to "no new toolbar buttons": AI Playbooks (the founder, 2026-12-29; F58; amends the standing rule of D-1425)
 
 **Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Amended by D-1567 (2026-12-30):** the button reads **"AI Workflows"**. Same placement (the View group beside Markups
+and Legend), same rules (shown only when the workspace allows AI apps and its plan includes them; hideable in
+Settings › Toolbar); still the one exception.
 **Area:** Frontend
 
 **Context.** Since D-1425 (2026-11-28), new options go into existing dialogs or right-click actions, never onto a new toolbar
@@ -43158,6 +43167,13 @@ button. F58's panel needs a way in.
 ### D-1547 — F58's labels and tool names, in our own words (the founder, 2026-12-29; F58; hard rule 9, D-328)
 
 **Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Amended by D-1567 (2026-12-30), "playbook" becomes "workflow" throughout:** toolbar button "AI Workflows"; tabs
+"Workflows" and "Runs"; groups "IntelCost workflows", "Workspace workflows", "My workflows"; "+" with "Folder" and
+"Workflow"; each workflow's editor has Name, "Instructions" (the written steps), Defaults and What to return; a
+Settings link "Set up AI Workflows". Tools `list_workflows` and `get_workflow` (were `list_playbooks`, `get_playbook`);
+`get_runs`, `claim_run`, `update_run` unchanged. Tables `agent_workflow_folder`, `agent_workflow`,
+`agent_workflow_version`, `agent_run`. "Send to AI", the five statuses, "Connect an AI app", the consent labels and
+"Start my IntelCost runs." are unchanged. The prompts and the "Download for Claude" skill use "workflow" wording.
 **Area:** Frontend, Backend
 
 **Context.** The request's working labels repeated, word for word, another product's labels for this same feature. Hard
@@ -43198,6 +43214,10 @@ Statuses on the wire: `waiting`, `working`, `ready_to_review`, `done`, `failed`.
 ### D-1548 — IntelCost playbooks are product text in the api repo (the founder, 2026-12-29; F58; hard rule 15)
 
 **Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Amended by D-1567 (2026-12-30):** the files are `app/features/agent/workflows/<folder>/<slug>.md` ("IntelCost
+workflows"), the customer rows `agent_workflow`; v1 holds 8 workflows (Review Takeoff, Review Estimate, Price with my
+lists, Add sub-items and cost components, Build an assembly, Assign crews and production, Verify Scale, Find Legends).
+The 15 takeoff workflows of the first list are parked. The rule itself stands.
 **Area:** Backend, Data model
 
 **Context.** Rule 15 puts every dataset in the data bucket and asks before any data goes into a repo. The built-in playbooks
@@ -43237,6 +43257,12 @@ front matter: id, version, title, folder, defaults, returns, and the tools used.
 ### D-1550 — How F58 is checked: a contract gate, MCP rows in the quantity table, hand-driven smoke tests through an MCP client (the founder, 2026-12-29; F58; amends D-70 for this surface)
 
 **Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Amended by D-1567 (2026-12-30):** item 2's `add_takeoff` and `run_auto_count` rows are parked with AI takeoff; the
+Phase 2 rows prove instead that a pending change set changes no line or total in either engine, that an accepted change
+set equals the same edit made by hand, that a proposed assembly accepted and applied equals the hand-made one, that the
+price-effect preview equals the engines' before-and-after, and that `run_calculate` equals the Calculate button (plan
+§9.7). Item 4's fourth value is `workflow update` (was `playbook update`). The gate (item 1) is built and reads a
+workflow file where it read a playbook.
 **Area:** Infrastructure
 
 **Context.** Hard rule 8 (D-70, D-78) allows the gates, the quantity table and one Playwright MCP smoke test, and no
@@ -43275,6 +43301,11 @@ scripted tests. An MCP surface also needs its contract held still, and its user 
 ### D-1551 — AI work counts only once a person accepts it in the app; no accept tool, ever (the founder, 2026-12-29; F58)
 
 **Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Amended by D-1567 (2026-12-30):** the rule now applies to **change sets and proposed assemblies**, which are the
+only AI writes while AI takeoff is parked: a pending change set changes no line and no total in either engine, a
+proposed assembly stays outside the library, and a person accepts each in "Review AI work". The item fields
+`ai_state` and `ai_batch_id`, the `agent_batch` table and "the AI makes its own items" are parked with AI takeoff. "No
+accept tool, ever" stands unchanged.
 **Area:** Takeoff, Estimating
 
 **Context.** AI apps add takeoff and propose estimate changes. An estimate must never carry work nobody checked, and text
@@ -43298,6 +43329,8 @@ injected into a drawing must not be able to approve itself.
 
 **Status:** decided (the founder, F58 plan section 17, 2026-12-29); item 1's plan keys confirmed by the founder later the
 same day. Plan only.
+**Amended by D-1567 (2026-12-30):** item 1's trial-cap rule for AI items is moot while AI takeoff is parked: a pending
+change set adds no item, so it adds nothing to a trial's measurement cap. The rest stands.
 **Area:** Auth, Backend
 
 **Decision.**
@@ -43385,7 +43418,17 @@ the thinking.
 
 ### D-1557 — F58's phases: Phase 1 without the runner; Phase 2 opens with the command layer as its own push (the founder, 2026-12-29; F58)
 
-**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only.
+**Status:** decided (the founder, F58 plan section 17, 2026-12-29). Plan only. **Phase 1 built on `f58-mcp` from
+2026-12-29 and merged into `umer-dev` and pushed on 2026-12-30 on the founder's word** (api `e57cc04` → `881a1d2`, app
+`d995ed5` → `3e9c1f9`, a fast-forward by a gated branch switch; `migration-proof.sh` clean first).
+**Amended by D-1567 (2026-12-30), the phases after Phase 1:** Phase 2 is **estimating writes** (not AI takeoff), still
+opening with the command layer as its own push, now scoped to the write paths the change sets apply through (item
+fields, sub-items, components, spreads) plus the assembly service lifted out of `assembly/routes.py`; the geometry
+commands wait with AI takeoff. Phase 3 is AI Workflows and Runs (was Phase 3 AI Playbooks); Phase 4 is the setup page,
+the listings and platform testing (was Phase 5); the old Phase 4 (estimating writes) is folded into the new Phase 2.
+Days: Phase 2 7–10, Phase 3 2–3, Phase 4 1–2 plus the waits; 10–15 in all (the table of this entry is superseded). The
+"only add" migration rule stands: Phase 2 adds nullable columns to `assembly_component`, `assembly_template` and
+`takeoff_item` and new tables, chained after `umer-dev`'s head; a change to an existing column still stops and asks.
 **Area:** Architecture
 
 **Decision.**
@@ -43639,6 +43682,10 @@ gate-script change, so it goes through D-1563.
 
 **Status:** decided by the founder, 2026-12-30, in his message after the review round (D-1562 to D-1564), while his own
 Phase 1 test through Claude Code was under way on the bench.
+**Amended by D-1567 (2026-12-30):** item 2 is moot while runner v1 and image-mode Auto Count are parked; if AI takeoff
+is picked up again, the note and his decision come first, as written. Item 3's chosen fix (any `/mcp` request on the
+bench counts as founder activity) is scheduled in Phase 2 (plan §9.8), shown as a diff first under D-1563. Item 1
+stands.
 **Area:** F58 AI apps over MCP; bench working rules
 
 **Context.** The review round left him two open threads: the Cloudflare tunnel that would let claude.ai reach the bench
@@ -43737,3 +43784,121 @@ for a developer-tool anchor. The ChatGPT finding raises the weight of the ChatGP
 is the only way an estimator on an individual ChatGPT plan reaches IntelCost. The founder's staging test of ChatGPT
 needs a Business, Enterprise or Edu workspace. The Copilot administrator route is a Phase 5 question (a static OAuth
 client may be needed).
+
+### D-1567 — F58 re-planned: people do the takeoff; the AI reviews it, builds and prices the estimate; AI takeoff parked; AI Playbooks become AI Workflows (the founder, 2026-12-30; amends D-1544 to D-1548, D-1550 to D-1552, D-1557 and D-1565)
+
+**Status:** decided by the founder, 2026-12-30 ("F58 re-plan, plan only, build nothing"). Docs only: the plan, the
+backlog, the board, the task file and this log. Nothing built, no restart.
+**Area:** F58 AI apps over MCP; product scope; Estimating
+
+**Context.** Phase 1 (sign-in, read and view) merged into `umer-dev` the same day. The 2026-12-29 plan's Phase 2 was AI
+takeoff: `add_takeoff` and its kin, AI items pending on the sheet, and runner v1 (canvas, pdf.js and OpenCV in Node, a
+3 GB image) for Auto Count, Auto Trace and the boundary. The 2026-12-30 re-estimate named runner v1 the hardest and
+widest part (2 to 4 of Phase 2's 5 to 8 days), the image-mode placement on scans was still his to decide (D-1565 2), and
+AI accuracy on drawings was a risk the design could only hedge.
+
+**Decision.**
+
+1. **The AI does not do takeoff for now. People do the takeoff in the app.** The AI reads and reviews it, builds and
+   prices the estimate on top of it, and can propose and save assemblies (D-1568). It does not measure, count, trace or
+   draw.
+2. **Parked in the backlog, not deleted, to revisit later** (FEATURES.md 🗓 "F58 parked: AI takeoff"): `add_takeoff`,
+   `edit_ai_takeoff`, `preview_takeoff`, `run_auto_count`, `run_auto_trace`, `make_boundary`, `suggest_sheet_details`,
+   `delete_ai_items` and the undo of AI marks (`undo_ai_batch`, `list_ai_batches`), "Follow the AI", the AI mark look,
+   item-property setting (pitch, height and the like), area and room detection, runner v1 (canvas, pdf.js and OpenCV
+   in Node), the image-mode Auto Count decision (moot), and the takeoff workflows (Walls, Doors & Windows,
+   Rooms/Flooring, Framing, Roof, Siding, Ceilings, Paving, Curb & Gutter, Earthwork Boundary, Utility Runs, Electrical
+   Counts, Plumbing Fixtures, HVAC, Name Sheets). With them: `takeoff_item.ai_state` and `ai_batch_id`, `agent_batch`,
+   the pending-item exclusion in both engines, D-1539 in the services for geometry writes, the mark caps and the Auto
+   Count QT row.
+3. **The phases (plan §16.1):**
+
+   | Phase | Scope | Days |
+   |---|---|---|
+   | 1. Sign-in, read and view | Done, merged 2026-12-30 | about 1 (taken) |
+   | 2. Estimating writes | The command layer and the assembly service as the first push (full QT), the service before any assembly tool; change sets on existing items made by people (sub-items, cost components, an assembly applied, price-list items, classification, crews and production); custom assemblies (D-1568); auto pricing through the normal order, no price found flagged, never invented; `preview_estimate_changes` with the price effect, `run_calculate`, runner v0, `get_estimate_summary` and the runner parts of `check_estimate`; "View and suggest changes" on consent; Review AI work (accept and reject per change, accept all, undo a batch, open a proposed assembly in the normal assembly editor); workspace-library changes gated by the app's capability; no accept tool; the D-1565 fix, shown as a diff first (D-1563) | 7–10 |
+   | 3. AI Workflows and Runs | Renamed from AI Playbooks (item 4); tables, panel, Runs tab, tools, prompts, the Claude skill; 8 built-in workflows the founder reviews (Review Takeoff and Review Estimate as read-only reports, Price with my lists, Add sub-items and cost components, Build an assembly, Assign crews and production, Verify Scale and Find Legends as read-only reports) | 2–3 |
+   | 4. Setup page, listings, platform testing | The listing text and the three starter prompts need no AI takeoff ("Review my takeoff for missing sheets and double counts", "Build an assembly for a 6-inch concrete slab on grade and price it with my lists", "Find estimate lines with no crew or no price"); the Claude directory first, then ChatGPT; blocked by the marketing deploy (D-1555) | 1–2, plus the waits |
+
+   Runner v0 holds `src/lib/estimate` and, for `run_calculate`, the pure earthwork volume modules; nothing else (D-1545
+   as amended). Where an earlier entry says "Phase 4" (estimating writes) or "Phase 5" (the listings), read the new
+   Phase 2 and Phase 4.
+4. **AI Playbooks become AI Workflows** (D-1546, D-1547 and D-1548 as amended): toolbar button "AI Workflows", tabs
+   "Workflows" and "Runs", groups "IntelCost workflows", "Workspace workflows", "My workflows", "+" with "Folder" and
+   "Workflow", an editor with Name, Instructions, Defaults and What to return, "Send to AI", the five statuses, the
+   Settings link "Set up AI Workflows", "Start my IntelCost runs."; tools `list_workflows`, `get_workflow`, `get_runs`,
+   `claim_run`, `update_run`; the MCP impact value `workflow update`.
+5. **Tools.** 33 in all: the 20 built, Phase 2's `get_assembly`, `get_estimate_summary`, `preview_estimate_changes`,
+   `propose_estimate_changes`, `propose_assembly`, `list_change_sets`, `withdraw_change_set`, `run_calculate`
+   (contract 1.1.0, with additive outputs on `get_takeoff_item`, `list_estimate_lines`, `list_assemblies`,
+   `check_takeoff`, `check_estimate`), and Phase 3's five (1.2.0). None removed or renamed.
+
+**Consequences.**
+- The plan is rewritten around this scope (§1, §6, §8 parked, §9 estimating writes, §10 workflows, §13 to §17);
+  FEATURES.md's F58 row and the new parked row; MANAGER.md's F58 row; the Phase 1 task file's Left; CLAUDE.md's MCP
+  impact line.
+- **Nothing in the contract changes now** (20 tools, 1.0.0). Phase 2's migrations add nullable columns
+  (`assembly_component.mat_key` and its pick fields, `assembly_template.ai_state`, `ai_change_set_id`,
+  `proposed_for_id`, `takeoff_item.applied_assembly_uuid`) and new tables (`agent_change_set`, `agent_change`), chained
+  after `umer-dev`'s head (D-1557's "only add" rule).
+- **Two points the plan states and the founder may want to move** (reported 2026-12-30): `run_calculate` needs the pure
+  earthwork volume modules in runner v0, not `src/lib/estimate` alone; and the "in use" display for an edited assembly
+  is new (the app shows none today, and placed items never change, D-112 Q5), so the plan shows where-used and says
+  "placed items keep their copies" rather than "whether they change".
+- Cost and risk: parking removes runner v1's parity and memory risk, AI accuracy on drawings, the image-mode question
+  and geometry writes by a new writer; about 4 to 6.5 builder days leave and about 3 to 4 return with the assembly
+  work; the server cost per pass falls from about $0.10–0.30 to $0.02–0.05 and the runner from 3 GB to about 1 GB
+  (plan §16.3).
+
+### D-1568 — Custom assemblies through AI apps: proposed, opened in the normal editor, saved to the workspace library only when a person with the assembly capability accepts (the founder, 2026-12-30; F58 Phase 2; follows D-1551, D-1567; keeps D-112)
+
+**Status:** decided by the founder, 2026-12-30, in the F58 re-plan. Plan only: nothing built.
+**Area:** Estimating, Assemblies, F58
+
+**Context (the code, read 2026-12-30).** Assemblies are a **workspace library** (`assembly_template.workspace_id`) plus
+the global Starter Pack (`workspace_id` null, platform admin only); there is no project-level assembly. Applying one
+**copies** its sub-items and components onto the item and never links back (D-112 Q5; only `takeoff_item.applied_assembly`,
+a name string, remembers it), so editing an assembly never changes a placed item. An assembly component carries a frozen
+`unit_price` and **no price-list key**; labor keeps the crew makeup and is priced at the project's rates on apply
+(D-298); equipment keeps the library class. There is no blank create (only "Save as assembly" from an item and a copy of a
+starter), no where-used route and no service module: the logic is in `assembly/routes.py`, which imports the takeoff
+route's `_announce`. The editor is a set of dialogs over a saved assembly. Editing needs `canEditTakeoff`, and
+`canEditEstimates` for costs and components (the Pricing role cannot edit assemblies; the Takeoff role cannot edit their
+costs).
+
+**Decision.**
+
+1. **One tool, `propose_assembly`,** with three forms: **new** (name, folder, classification node, unit, type, sub-items
+   with formulas and units, components of every kind with materials linked to price-list items, labor with a crew and
+   production, equipment, subcontract, disposal, other; equipment links), **edit** (an existing assembly's uuid and the
+   parts to replace), and **from item** ("save this item's sub-items and components as an assembly", as the app's
+   "Save as assembly"). The formulas are the app's own language (plan §9.4); `{ref:…}` tokens and anything the engines
+   reject are refused at proposal time.
+2. **A proposal is a pending `assembly_template` row** (`ai_state = pending`, `ai_change_set_id`; an edit also
+   `proposed_for_id`), hidden from the library list and from Apply until accepted. Nothing in the library changes until
+   then; the live assembly stays untouched under an edit. Withdraw or reject deletes the pending row.
+3. **Review in the app opens the normal assembly editor on the pending row,** so the person can change anything before
+   accepting. An edit shows the differences against the live assembly, **where it is used** (items and projects, exact
+   for items applied from Phase 2 on through `takeoff_item.applied_assembly_uuid`, by name and marked approximate for
+   older ones) and the sentence **"Items already placed from this assembly keep their copies; nothing already placed
+   changes."** That is the app's rule and it stands; re-applying an edited assembly to placed items would be a new
+   decision.
+4. **Accept saves to the workspace library** (the only place IntelCost keeps assemblies), marked **"affects every
+   project"**, by a person holding `canEditTakeoff`, and `canEditEstimates` where the proposal carries costs and
+   components, as the app's own routes ask. An edit keeps the assembly's uuid.
+5. **Materials link to price-list items.** `assembly_component` gains the material pick fields (`mat_key`,
+   `mat_manufacturer`, `mat_locked`; a nullable, additive migration), carried on save-as and apply; apply prices a keyed
+   component through the normal order (the project's price, its lists, the workspace default, IntelCost) at apply time,
+   and a component with no key keeps its frozen price as today. The app's component dialog offers the price-list picker
+   on an assembly too. (This is the unbuilt line of `materials_tasks.md`, "assembly components gain `mat_key`".)
+6. **No price is invented.** A component the order cannot price is proposed unpriced and flagged "Missing price".
+
+**Consequences.**
+- **The assembly service comes first** (`app/features/assembly/service.py`, in Phase 2's first push, D-1557 as
+  amended), then `mat_key`, where-used (`GET …/assembly/{uuid}/usage`, modelled on the classification usage route),
+  the pending rows, `propose_assembly`, `get_assembly`, and `list_assemblies` with sub-items (additive).
+- **The plan's earlier capability line was wrong:** "a change to a workspace library needs `canManageWorkspace`" holds
+  for crews only; assemblies ask `canEditTakeoff` (and `canEditEstimates`), price lists `canManageWorkspaceLibrary`.
+  Plan §9.2 carries the right table.
+- The quantity table proves that a proposed assembly accepted and applied equals the hand-made one (D-1550 as amended).
+- MCP impact when built: new tool (`propose_assembly`, `get_assembly`), changed tool (`list_assemblies`, additive).

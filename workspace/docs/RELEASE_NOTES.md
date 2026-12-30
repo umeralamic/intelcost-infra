@@ -2,6 +2,46 @@
 
 What a tester sees change, newest first. Each entry names its decisions in `DECISIONS.md`.
 
+## Tester candidate: framing, price lists and sharper sheets (2026-12-20; updated 2026-12-30)
+
+Prepared for the promotion of `umer-dev` to staging at api `e57cc04` and app `d995ed5` (the points without F58, whose
+code is dark and goes with its own note). The tester text, the smoke checklist and Abdullah's note are in
+`intelcost-infra/morning-report-2026-12-20/`, outside git (D-1259).
+
+**What's new**
+
+- **Framing members.** Draw an area in the new **Framing members** mode, then click **Draw member** and two points along
+  one joist, rafter or stud; IntelCost fills the area at your spacing and shows each member's length. Turn them, cut
+  openings (trimmers and headers added), split them, add blocking, bridging and hangers; on Estimating the members are
+  priced like any other component (D-1503 to D-1518, D-1522).
+- **Price lists.** More than one price list per workspace, for example one per supplier; each project picks which lists
+  it uses and in what order; every price shows where it came from (D-1528 to D-1531).
+- **Add many prices at once.** Paste rows from a spreadsheet, or pick a CSV or Excel file; the columns are guessed,
+  rows that need fixing are marked, the mapping is remembered; a batch can be undone (D-1531).
+- **Cost components in the measurement dialog,** with an **Other** kind that starts at 1 LS (D-1494, D-1496, D-1497).
+
+**What changed**
+
+- **Sheets open faster and stay sharp** when you zoom, and open sharp straight away when you come back (D-1453,
+  D-1463, D-1470, D-1471, D-1474 to D-1479, D-1524).
+- **Overlays stay crisp** at deep zoom, and "As drawn" can take a colour (D-1446, D-1474 to D-1479).
+- **Dot patterns now show.** Stippled paving and legend boxes show their dots, as the PDF does (D-1480, D-1519, D-1520).
+- **Smoother zoom:** the wheel zooms where the cursor is, and the status bar has a zoom menu (D-1490, D-1493, D-1500 to
+  D-1502).
+- **Auto Count's panel** looks like the other panels, with four cards a row and more than one selection (D-1498,
+  D-1499).
+- **Price labels** say where each price came from: typed on the item, your workspace list, or the IntelCost price
+  (D-1506).
+- **Downloads recover** from a dropped connection instead of starting over (D-1525).
+- **Whose work:** a picker in place of "Show all" lists one person's work in the panels (D-1515).
+- **Bid packages.** The Sheets panel lists the markings of the package you're on, with "N on other packages" under a
+  sheet that has more; the status line says when the package hides marks; another package's eye draws its markings
+  faded, for reference only (D-1539).
+- **Print matches the sheet:** the package you're on at full strength, a reference package faded, the others left off;
+  Only mine and Fade others followed; a footer names the bid package and what was faded or left off (D-1540 to D-1542).
+- **Shared equipment pool:** usage overrides set before this release should be re-checked; an older Calculate could
+  remove them, now fixed (D-1538).
+
 ## Tester candidate: panels, utilities and sheets (2026-11-13)
 
 Tagged `tester-candidate-2026-11-13`. The fixture suite still has to pass on the test laptop before this goes to

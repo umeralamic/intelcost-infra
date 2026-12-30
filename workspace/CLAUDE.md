@@ -301,7 +301,7 @@ fixtures, test suites or test scripts. After each block, in this order:
    A change to an MCP tool is driven through Claude Code or MCP Inspector instead (D-1550, hard rule 8).
 
 **MCP impact (D-1550 4).** Every feature report and every ✅ row in `FEATURES.md` carries one line: `MCP impact: none`,
-`new tool`, `changed tool` or `playbook update`.
+`new tool`, `changed tool` or `workflow update` (was `playbook update` until D-1567 renamed AI Playbooks to AI Workflows).
 
 **The fixture suite is paused (D-1057):** no `fx-suite.sh` run on this laptop (release or alone) until the founder
 says so; it moves to the test laptop, and release to testers or main stays blocked until it passes there. Only the

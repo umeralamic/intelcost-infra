@@ -10,7 +10,10 @@ scratch database migrated to head equals the bench's schema, 6124 lines, 0 diffe
 today's gate pass. The feature is off unless `AGENT_ENABLED=true`, which only the bench compose sets. The infra support
 (compose env, `mcp-tunnel.sh`, the gate and QT changes) is on infra's `umer-dev` (`4500079`, `3345bd5` and the docs
 commits after them), pushed the same day. The local `f58-mcp` branches remain as pointers to the same commits. To
-promote `umer-dev` without F58: api `e57cc04`, app `d995ed5`.
+promote `umer-dev` without F58: api `e57cc04`, app `d995ed5`. **Re-planned 2026-12-30 (D-1567, D-1568, docs only):**
+the AI does not do takeoff for now; Phase 2 is estimating writes (the command layer and the assembly service first),
+Phase 3 AI Workflows and Runs (was AI Playbooks), Phase 4 the setup page, listings and platform testing; AI takeoff is
+parked. The plan carries the detail; this file stays Phase 1's record.
 
 **Plan:** [MCP_AI_APPS_PLAN.md](MCP_AI_APPS_PLAN.md). **Decisions:** D-1543 to D-1558 (the plan), D-1559 (the role
 permission and the owner on consent), D-1560 (our own protocol code, 2026-07-28 stateless), D-1561 (gate-commit on
@@ -41,7 +44,8 @@ no restart or recreate of the api while its checkout is on `umer-dev`; or downgr
   permission: says so and names who can change it.
 - **Settings › AI agents:** the explanation, the empty state, the person's apps with Disconnect, owners' and admins'
   view of every member's apps, the owner's switch with its two confirms (audit logged), "Allow suggested changes"
-  greyed "Coming soon", How to connect with the MCP address and per-app steps; AI Playbooks hidden; no API keys section.
+  greyed "Coming soon", How to connect with the MCP address and per-app steps; AI Workflows (then called AI Playbooks)
+  hidden; no API keys section.
 - **The MCP endpoint:** checks the plan and subscription, the owner's switch, the role permission and membership on
   every call; rate limits (120 calls a minute a grant, 30 sheet views a minute and 600 a day, 100 OCR sheets a day a
   workspace, 20 registrations an hour an IP); one call log row a call (arguments as a hash, kept 90 days).
@@ -244,12 +248,13 @@ after his test (a purge is a command inside the api container).
 - The setup UX change (D-1566) is done: applied 13:41 UTC, smoked, committed on `f58-mcp` as app `3e9c1f9`
   (gates lint, typecheck, build all 0; pass stamp `app-c778737424cc`). The smoke's throwaway
   `fx.equip.20261230134702` was purged by name at 14:09 UTC (1 account, 1 workspace; his test account kept).
-- Phase 2 onwards: plan only (re-estimated 2026-12-30, plan §16.1). Before runner v1: the image-mode Auto Count
-  placement note for his decision (D-1565 2, plan §8.5).
+- Phases 2 to 4: plan only, as re-planned 2026-12-30 (D-1567, D-1568; plan §16.1). Phase 2 (estimating writes) opens
+  with the command layer and the assembly service as their own push, before any write tool. The image-mode Auto Count
+  note (D-1565 2) is moot while runner v1 is parked with AI takeoff.
 - His claude.ai and ChatGPT tests: on staging after the merge, not through the bench tunnel (D-1565 1).
 - While his own test runs (from his message of 2026-12-30 until he says he is done): no api or app save, reload or
-  restart, whatever `founder-active.sh` reports (D-1565 3). The fix he chose for later, not built: any `/mcp` request on
-  the bench counts as founder activity.
+  restart, whatever `founder-active.sh` reports (D-1565 3). The fix he chose, not built: any `/mcp` request on the
+  bench counts as founder activity; it is scheduled in Phase 2 (plan §9.8), shown as a diff first (D-1563).
 
 Done 2026-12-30, 12:59 UTC: the guard list's `keep_workspaces` holds his test workspace `81f13c89…` (the diff shown, his
 yes, saved exactly as shown; the account purge keeps it).
