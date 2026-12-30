@@ -233,18 +233,18 @@ grants. "View and suggest changes" also needs the owner's "Allow suggested chang
 | 13 | `list_estimate_lines` | List estimate lines | read | 1 | The stored inputs (quantity, components, typed rates, crew, production). Phase 2 adds the computed unit and extended costs from the runner |
 | 14 | `search_prices` | Search price lists | read | 1 | Price lists and items (F57), by text or classification node, in the project's pricing order |
 | 15 | `list_crews` | Crews and production | read | 1 | Crews, rates and the library's production ranges |
-| 16 | `list_assemblies` | List assemblies | read | 1 | Assemblies by folder with unit, classification and counts. Phase 2 adds each one's sub-items with their formulas, and which sub-item a component belongs to (additive) |
+| 16 | `list_assemblies` | List assemblies | read | 1 | Assemblies by folder with unit, classification and counts. **Phase 2 added each one's sub-items with their formulas, and which sub-item a component belongs to (additive; built 2026-12-30, D-1573); a pending proposal is left out** |
 | 17 | `search_classifications` | Search classifications | read | 1 | Nodes of the workspace's classification trees |
 | 18 | `check_takeoff` | Check takeoff | read | 1 | Unscaled sheets with marks; discipline sheets with no takeoff; possible double counts (shapely, on the api); items with no classification; items with no sub-items or components (Phase 2) |
 | 19 | `check_estimate` | Check estimate | read | 1, 2 | Phase 1, from stored data: lines with no crew or no price, missing prices, stale Calculate. Phase 2 adds the app's Needs attention list and the totals, through runner v0 |
 | 20 | `get_job` | Job status | read | 1 | Progress and result of a long job (OCR; Calculate and previews from Phase 2) |
-| 21 | `get_assembly` | One assembly in full | read | 2 | Properties, sub-items with formulas and units, components by sub-item, equipment links, where it is used (§9.4) |
+| 21 | `get_assembly` | One assembly in full | read | 2 | **Built 2026-12-30 (D-1573).** Properties, sub-items with formulas and units, components by sub-item, equipment links, where it is used (§9.4); by uuid or exact name, the workspace's own first, then the starter set, never a pending proposal |
 | 22 | `get_estimate_summary` | Estimate totals | read | 2 | Totals by group from runner v0, with an option to include pending change sets as a preview |
 | 23 | `preview_estimate_changes` | Preview estimate changes | read | 2 | The price effect of a change set that is not yet proposed, or of a pending one: line by line and the totals, through runner v0 (§9.5) |
 | 24 | `propose_estimate_changes` | Propose estimate changes | write | 2 | A change set on existing items and lines: sub-items, cost components, an assembly applied, price-list picks or new price-list items, classification, crews and production; held until a person accepts (§9.1) |
-| 25 | `propose_assembly` | Propose an assembly | write | 2 | A new assembly, an edit to an existing one, or "save this item's sub-items and components as an assembly"; stored pending, outside the library, until a person accepts (§9.4, D-1568) |
-| 26 | `list_change_sets` | List change sets | read | 2 | The caller's change sets and proposed assemblies with their state and counts |
-| 27 | `withdraw_change_set` | Withdraw a change set | destructive | 2 | Withdraws the caller's own pending change set or proposed assembly |
+| 25 | `propose_assembly` | Propose an assembly | write | 2 | **Built 2026-12-30 (D-1573): forms `new`, `edit` and `from_item`.** A new assembly, an edit to an existing one, or "save this item's sub-items and components as an assembly"; stored pending, outside the library, until a person accepts (§9.4, D-1568); one change set of one change a call |
+| 26 | `list_change_sets` | List change sets | read | 2 | The caller's change sets and proposed assemblies with their state and counts; for an assembly change, its form, name, pending row and live assembly (D-1573 6) |
+| 27 | `withdraw_change_set` | Withdraw a change set | destructive | 2 | Withdraws the caller's own pending change set or proposed assembly (whose pending row goes, D-1573 5) |
 | 28 | `run_calculate` | Run Calculate | write | 2 | Earthwork Calculate and the line sync through runner v0, the same as the Calculate button; a job (§9.5) |
 | 29 | `list_workflows` | List workflows | read | 3 | IntelCost, workspace and personal workflows, by folder |
 | 30 | `get_workflow` | Get a workflow | read | 3 | One workflow: instructions, defaults, what to return, version |
@@ -257,9 +257,10 @@ grants. "View and suggest changes" also needs the owner's "Allow suggested chang
 parts live on inside `propose_estimate_changes`; its points and name parts are parked), `list_ai_batches`,
 `undo_ai_batch`, `delete_ai_items`.
 
-**Contract versions (D-1550, D-1572 9).** 1.0.0 holds tools 1 to 20 (built). Phase 2 bumps once per additive piece:
-**1.1.0 holds tools 24, 26 and 27 (change sets, built 2026-12-30)**; the proposed-assemblies piece and runner v0 (with
-the additive outputs on 12, 13, 16, 18, 19) bump again. Phase 3 follows (tools 29 to 33). No tool is removed or renamed.
+**Contract versions (D-1550, D-1572 9, D-1573 7).** 1.0.0 holds tools 1 to 20 (built). Phase 2 bumps once per additive
+piece: **1.1.0 holds tools 24, 26 and 27 (change sets, built 2026-12-30)**; **1.2.0 holds tools 21 and 25 and the
+sub-items on 16 (proposed assemblies, built 2026-12-30; 25 tools)**; runner v0 (with the additive outputs on 12, 13, 18,
+19) bumps again. Phase 3 follows (tools 29 to 33). No tool is removed or renamed.
 
 **Server instructions.** The MCP `initialize` result (and `server/discover`) carries short instructions: start with
 `get_account` and `get_guide`; the takeoff is the person's, read it before proposing; preview before proposing; propose,
@@ -471,18 +472,21 @@ saved assembly (`TemplatePropertiesDialog`, `TemplateCostsDialog`, `TemplateClas
 2. **Built 2026-12-30 (D-1571).** **Where-used:** `GET …/assembly/{uuid}/usage` returns the items and projects that carry it, modelled on the
    classification usage route. Exact from Phase 2 on through a new nullable `takeoff_item.applied_assembly_uuid` set by
    apply; items placed earlier are matched by the stored name (`applied_assembly`), marked approximate.
-3. **`propose_assembly`** takes one of three forms, with the formula rules of §9.4's language below:
+3. **Built 2026-12-30 (D-1573; items 3, 5 and 6 of this list, and the routes and reads item 4 needs).** **`propose_assembly`**
+   takes one of three forms, with the formula rules of §9.4's language below:
    - **new:** name, folder, classification node, unit, type, its sub-items (name, formula, unit) and its components
      (materials with a price-list pick, labor with a crew and production, equipment, subcontract, disposal, other), and
      equipment links;
    - **edit:** the assembly's uuid and the same fields, as a whole replacement of the parts named;
    - **from item:** an item's uuid, a name and folder: the item's sub-items and components become the assembly, as the
      app's "Save as assembly" does.
-   The proposal is stored as a real `assembly_template` row with `ai_state = pending` and `ai_change_set_id` (two new
-   nullable columns), **hidden from the library list and from Apply until accepted.** An edit stores the proposed version
-   as a pending row linked to the original (`proposed_for_id`), so the original stays live and untouched. Nothing in the
-   library changes until a person accepts.
-4. **Review.** In "Review AI work" a proposed assembly shows its name, classification, unit, sub-items and components
+   The proposal is stored as a real `assembly_template` row with `ai_state = pending` and `ai_change_id` (the change it
+   belongs to; D-1573 1 named the change, not the set, as the exact link), **hidden from the library list and from Apply
+   until accepted.** An edit stores the proposed version as a pending row linked to the original (`proposed_for_id`), so
+   the original stays live and untouched. Nothing in the library changes until a person accepts. Every check runs
+   before a row is added (migration `d1573c4a9f10`; the proving rows are in `drives/qt-changes-d1572.py`).
+4. **Review** (the screen is §9.6's piece; its routes, `GET …/assembly/{uuid}` on a pending row and the editor's writes on
+   one are built, D-1573 4). In "Review AI work" a proposed assembly shows its name, classification, unit, sub-items and components
    with their resolved prices, and "Open in the assembly editor": the normal dialogs open on the pending row, so the
    person can change anything before accepting. For an edit, the review shows the differences against the live
    assembly, the where-used list (items and projects), and this sentence: **"Items already placed from this assembly
@@ -550,7 +554,15 @@ Waste and rounding are component fields (`wastage_pct`, `round_to`), not formula
   `src/lib/estimate`).
 - Accepting a change set equals the same edit made by hand: a sub-item list, a component with a price pick, an applied
   assembly, a classification, a crew and production; the rows compare the lines after each.
-- A proposed assembly accepted and then applied equals the hand-made assembly applied.
+- A proposed assembly accepted and then applied equals the hand-made assembly applied. **Proved since 2026-12-30 (D-1573 8,
+  `drives/qt-changes-d1572.py`):** a `new` proposal mirroring a hand-made assembly (a sub-item, a material on it priced
+  from the list, a labour component on top) accepted and applied to a twin equals the hand-made assembly applied to
+  another, the marks aside; `from_item` accepted equals Save as assembly; an `edit` accepted keeps the uuid (and a
+  sub-item kept by name its uuid) and its undo restores the content; rejected and withdrawn leave no row; a pending row is
+  out of the library, `list_assemblies`, Apply, where-used and the lookups by name; the flags, the folder and
+  classification, and the refusals (`{ref`, a key not of the form, an unknown folder, a starter edit); a component
+  formula reads `QTY` (kept on the pending row), `QTY *` is refused in an assembly and in a `cost_components` change,
+  and `QTY` in a sub-item is refused. 78 checks with D-1572's rows, 33 MCP calls.
 - The price effect `preview_estimate_changes` reports equals the difference of the two engines' totals before and after
   the accept.
 - `run_calculate` on the quantity table's earthwork copy equals the Calculate button's lines.

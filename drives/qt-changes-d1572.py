@@ -25,6 +25,27 @@ included. Then the rows of D-1572 8:
   spread, classification, the applied-assembly marks, the line's rates, sub-items); the item's history carries `via`
   naming the set.
 - The set undone restores the AI twin to its state before the set (uuids aside); the set reads `undone`.
+
+Then the rows of D-1573 8, proposed assemblies on the same rails (a second source item with a sub-item, a component on
+the sub-item priced from the list and a labour component on top, saved as an assembly by the app's route):
+
+- `propose_assembly` form `new` with the same parts is pending: its row reads in full through `GET …/assembly/{uuid}`
+  (`pending`), and is out of the library, of `list_assemblies`, of Apply and where-used, and of `get_assembly` by name;
+  accepted, it is live and listed, and applied to a twin it equals the hand-made assembly applied to another (the
+  assembly marks aside); `get_assembly` reads it with its sub-items, components and where-used; the set undone deletes
+  it and the twin keeps its copies.
+- Form `from_item` on the same source accepted equals the hand-made assembly (uuids, name and times aside); undone, gone.
+- Form `edit` of the hand-made assembly by name (a new name, a sub-item kept by name and one added, the components
+  replaced, tags) leaves the live assembly untouched while pending; accepted, the live row keeps its uuid and the kept
+  sub-item its uuid, the pending row is gone, `list_assemblies` shows the new sub-items; undone, the assembly reads as
+  before the edit (the components' uuids aside).
+- A rejected and a withdrawn proposal leave no row; a priced proposal with no price and no crew carries `missing_price`
+  and `no_crew`; a folder and a classification land on the pending row; a `{ref:…}` formula, a key not of the form and
+  an unknown folder are refused `invalid_arguments`; an edit of a starter assembly `starter_read_only`.
+- A component's formula reads QTY, its host's net quantity, as the app's component env does: a proposed assembly's
+  component `ceil(QTY / 8)` is pending with the formula kept; a component formula that does not read (`QTY *`) is
+  refused `invalid_arguments` in an assembly and in a `cost_components` change alike, and QTY in a sub-item's formula
+  is refused, since a sub-item never has it.
 - The throwaways are removed.
 
 The two engines read those stored inputs and nothing else (D-1572 8): identical inputs are identical lines in both;
@@ -74,6 +95,8 @@ DROP_COMPONENT = {"uuid", "item_uuid", "created_by_uuid"}
 """What two equal components on different items differ in."""
 CHILD_KEYS = ("formula_text", "unit", "unit_pinned", "classification_ref_id", "position", "effective_quantity", "formula_qty", "formula_error")
 ITEM_KEYS = ("classification_ref_id", "class_folder_uuid", "applied_assembly", "applied_assembly_uuid", "unit", "effective_quantity", "is_locked")
+ASSEMBLY_DROP = {"uuid", "name", "created_at", "pending", "proposed_for"}
+"""What two equal assemblies saved from the same item differ in."""
 
 
 def err(line: str) -> None:
@@ -154,16 +177,43 @@ def shape_component(row: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in row.items() if k not in DROP_COMPONENT}
 
 
+def shape_rates(line: dict[str, Any] | None) -> dict[str, Any]:
+    return {k: (line.get(k) if line else None) for k in RATE_FIELDS}
+
+
 def shape(snapshot: dict[str, Any]) -> dict[str, Any]:
-    """A twin's state as it compares with the other twin's, or with its own earlier state: no uuids, no times."""
+    """A twin's state as it compares with the other twin's, or with its own earlier state: no uuids, no times. Its
+    sub-items' components and rates too (D-1573: an assembly's component may sit on a sub-item)."""
     item = snapshot["item"]
-    line = snapshot["line"]
     return {
         "item": {k: item.get(k) for k in ITEM_KEYS},
         "children": [{"name": c.get("name_base") or c["name"], **{k: c.get(k) for k in CHILD_KEYS}} for c in snapshot["children"]],
         "components": [shape_component(c) for c in snapshot["components"]],
+        "child_components": [[shape_component(c) for c in group] for group in snapshot["child_components"]],
         "spread": [{k: s.get(k) for k in SPREAD_FIELDS} for s in snapshot["spread"]],
-        "rates": {k: (line.get(k) if line else None) for k in RATE_FIELDS},
+        "rates": shape_rates(snapshot["line"]),
+        "child_rates": [shape_rates(line) for line in snapshot["child_lines"]],
+    }
+
+
+def unmarked(shaped: dict[str, Any]) -> dict[str, Any]:
+    """A shaped twin without the applied assembly's marks: two twins placed from two assemblies compare (D-1573 8)."""
+    return {**shaped, "item": {**shaped["item"], "applied_assembly": None, "applied_assembly_uuid": None}}
+
+
+def assembly_parts(read: dict[str, Any], keep: bool) -> dict[str, Any]:
+    """An assembly's full read (`GET …/assembly/{uuid}`) as it compares with another's saved from the same item (`keep`
+    False: no uuids, name or times) or with its own earlier state (`keep` True: only the components' uuids are new).
+    Each component names its sub-item by position."""
+    children = [c["uuid"] for c in read["children"]]
+    return {
+        **{k: v for k, v in read.items() if keep or k not in ASSEMBLY_DROP},
+        "children": [c if keep else {k: v for k, v in c.items() if k != "uuid"} for c in read["children"]],
+        "components": [
+            {k: v for k, v in c.items() if k not in ("uuid", "child_uuid")} | {"child": children.index(c["child_uuid"]) if c.get("child_uuid") else None}
+            for c in read["components"]
+        ],
+        "equipment_links": [{k: v for k, v in link.items() if k != "uuid"} for link in read["equipment_links"]],
     }
 
 
@@ -334,12 +384,19 @@ async def run(out: Any) -> int:
             costs = await must("GET", f"{base}/estimate/costs", 200)
             history = await must("GET", f"{base}/takeoff/item/{item}/history", 200)
             lines = [x for x in costs["lines"] if x["item_uuid"] == item]
+            children = sorted((x for x in items if x.get("parent_uuid") == item), key=lambda x: (x["position"], x["uuid"]))
+
+            def of(host: str) -> list[dict[str, Any]]:
+                return sorted((x for x in components if x["item_uuid"] == host), key=lambda x: (x["position"], x["uuid"]))
+
             return {
                 "item": detail,
-                "children": sorted((x for x in items if x.get("parent_uuid") == item), key=lambda x: (x["position"], x["uuid"])),
-                "components": sorted((x for x in components if x["item_uuid"] == item), key=lambda x: (x["position"], x["uuid"])),
+                "children": children,
+                "components": of(item),
+                "child_components": [of(c["uuid"]) for c in children],
                 "spread": [x for x in spreads if x["item_uuid"] == item],
                 "line": lines[0] if lines else None,
+                "child_lines": [next((x for x in costs["lines"] if x["item_uuid"] == c["uuid"]), None) for c in children],
                 "history": history,
             }
 
@@ -529,6 +586,197 @@ async def run(out: Any) -> int:
         check("changes-undone-history-via", sum(1 for e in restored["history"] if e.get("via")) > len(via), True)
         data, refused = await tool("list_change_sets", {"project": project, "status": "undone"})
         check("changes-listed-undone", (refused, [x.get("change_set") for x in data.get("change_sets", [])]), (None, [set1]))
+
+        # ---- Proposed assemblies (D-1573 8), on the same rails --------------------------------------------------
+        # The hand-made assembly: a second source with a sub-item, a material on the sub-item priced from the list and a
+        # labour component on top, saved by the app's route.
+        source2 = await make_item("fx assembly source")
+        await must("PUT", f"{base}/takeoff/item/{source2}/sub-items", 200, json={"sub_items": [{"name": "Sub E", "formula_text": "parent * 3", "unit": "SF"}]})
+        sub_e = next(x["uuid"] for x in await must("GET", f"{base}/takeoff/item", 200) if x.get("parent_uuid") == source2)
+        brick_on_sub = {"kind": "material", "name": "Brick on Sub E", "pricing_mode": "unit", "qty_formula": "parent", "unit": "SF", "material_pick": pick}
+        crew_on_top = {"kind": "labor", "name": "Crew on top", "pricing_mode": "unit", "qty_formula": "parent", "unit": "SF", **production}
+        await add_component(sub_e, brick_on_sub)
+        await add_component(source2, crew_on_top)
+        hand_assembly = await must("POST", f"{w}/assembly/from-item", 201, json={"project_uuid": project, "item_uuid": source2, "name": f"QT hand assembly {stamp}"})
+        check("assembly-hand-parts", (len(hand_assembly["children"]), len(hand_assembly["components"]), hand_assembly["pending"]), (1, 2, False))
+        folder = await must("POST", f"{w}/assembly/folder", 201, json={"name": f"QT folder {stamp}"})
+
+        def assembly_of(data: dict[str, Any]) -> dict[str, Any]:
+            return dict(data.get("assembly") or {})
+
+        # Form new, the hand-made assembly's twin: pending, read in full, out of sight everywhere else.
+        new_name = f"QT proposed assembly {stamp}"
+        new_spec = {
+            "project": project,
+            "form": "new",
+            "name": new_name,
+            "type": hand_assembly["type"],
+            "unit": hand_assembly["unit"],
+            "sub_items": [{"name": "Sub E", "formula_text": "parent * 3", "unit": "SF"}],
+            "components": [{**brick_on_sub, "sub_item": "Sub E"}, crew_on_top],
+            "note": "the hand-made assembly's twin",
+        }
+        data, refused = await tool("propose_assembly", new_spec)
+        new_change = dict(data.get("change") or {})
+        check(
+            "assembly-new-proposed",
+            (refused, data.get("status"), data.get("changes"), data.get("flags"), assembly_of(data).get("form"), assembly_of(data).get("priced"), new_change.get("kind"), new_change.get("affects_every_project"), new_change.get("capability"), [float(m["unit_price"]) if m.get("unit_price") is not None else None for m in (data.get("pricing") or {}).get("materials", [])]),
+            (None, "pending", 1, [], "new", True, "assembly_new", True, "canEditTakeoff", [12.5]),
+        )
+        set_new, pending_new = str(data.get("change_set")), str(assembly_of(data).get("pending"))
+        check("assembly-new-target-is-pending-row", new_change.get("target"), pending_new)
+        read_pending = await must("GET", f"{w}/assembly/{pending_new}", 200)
+        check(
+            "assembly-pending-read",
+            (read_pending["pending"], read_pending["proposed_for"], read_pending["name"], [c["name"] for c in read_pending["children"]], sorted((c["name"], c["mat_key"]) for c in read_pending["components"])),
+            (True, None, new_name, ["Sub E"], [("Brick on Sub E", price["mat_key"]), ("Crew on top", None)]),
+        )
+        lib = await must("GET", f"{w}/assembly", 200)
+        mine = {a["uuid"] for a in lib["mine"]}
+        check("assembly-pending-out-of-library", (pending_new in mine, hand_assembly["uuid"] in mine), (False, True))
+        data, refused = await tool("list_assemblies", {"workspace": workspace_uuid, "include_starter": False})
+        listed = {a["uuid"]: a for a in data.get("assemblies", [])}
+        check(
+            "assembly-pending-out-of-list",
+            (refused, pending_new in listed, [s["name"] for s in listed.get(hand_assembly["uuid"], {}).get("sub_items", [])], sorted(c.get("sub_item") or "" for c in listed.get(hand_assembly["uuid"], {}).get("components", []))),
+            (None, False, ["Sub E"], ["", "Sub E"]),
+        )
+        r = await client.post(f"{w}/assembly/{pending_new}/apply", headers=h, json={"project_uuid": project, "item_uuid": ai})
+        check("assembly-pending-no-apply", r.status_code, 404)
+        r = await client.get(f"{w}/assembly/{pending_new}/usage", headers=h)
+        check("assembly-pending-no-usage", r.status_code, 404)
+        data, refused = await tool("get_assembly", {"assembly": new_name, "workspace": workspace_uuid})
+        check("assembly-pending-not-named", refused, "not_found")
+        data, refused = await tool("propose_assembly", {"project": project, "form": "edit", "assembly": new_name, "tags": ["qt"]})
+        check("assembly-pending-not-editable", refused, "not_found")
+
+        # Accepted: live and listed; applied to a twin it equals the hand-made assembly applied to another.
+        decided = await must("POST", f"{base}/agent/change-set/{set_new}/accept", 200, json={})
+        change_new = decided["change_set"]["changes"][0]
+        check("assembly-new-accepted", (decided["change_set"]["status"], change_new["state"], (change_new.get("after") or {}).get("assembly"), (change_new.get("assembly") or {}).get("pending")), ("accepted", "accepted", pending_new, pending_new))
+        live_new = await must("GET", f"{w}/assembly/{pending_new}", 200)
+        lib = await must("GET", f"{w}/assembly", 200)
+        check("assembly-new-live", (live_new["pending"], live_new["proposed_for"], pending_new in {a["uuid"] for a in lib["mine"]}), (False, None, True))
+        hand2, ai2 = await make_item("fx assembly hand twin"), await make_item("fx assembly ai twin")
+        applied_hand = await must("POST", f"{w}/assembly/{hand_assembly['uuid']}/apply", 200, json={"project_uuid": project, "item_uuid": hand2})
+        applied_ai = await must("POST", f"{w}/assembly/{pending_new}/apply", 200, json={"project_uuid": project, "item_uuid": ai2})
+        check("assembly-applied-counts", ((applied_hand["added_sub_items"], applied_hand["components_copied"]), (applied_ai["added_sub_items"], applied_ai["components_copied"])), ((1, 2), (1, 2)))
+        s_hand, s_ai = await snapshot(hand2), await snapshot(ai2)
+        check(
+            "assembly-applied-marks",
+            (s_hand["item"].get("applied_assembly"), str(s_hand["item"].get("applied_assembly_uuid")), s_ai["item"].get("applied_assembly"), str(s_ai["item"].get("applied_assembly_uuid"))),
+            (hand_assembly["name"], hand_assembly["uuid"], new_name, pending_new),
+        )
+        check("assembly-applied-equals-hand", unmarked(shape(s_ai)) == unmarked(shape(s_hand)), True)
+        if unmarked(shape(s_ai)) != unmarked(shape(s_hand)):
+            wrong.append(f"FAIL  assembly-applied-equals-hand-where: {differences(unmarked(shape(s_hand)), unmarked(shape(s_ai)))}")
+        data, refused = await tool("get_assembly", {"assembly": new_name, "workspace": workspace_uuid})
+        check(
+            "assembly-get",
+            (refused, data.get("uuid"), data.get("from"), [s["name"] for s in data.get("sub_items", [])], sorted((c["name"], c.get("sub_item") or "", (c.get("material_pick") or {}).get("mat_key")) for c in data.get("components", [])), (data.get("usage") or {}).get("items"), (data.get("usage") or {}).get("projects")),
+            (None, pending_new, "workspace", ["Sub E"], [("Brick on Sub E", "Sub E", price["mat_key"]), ("Crew on top", "", None)], 1, 1),
+        )
+        # Undone: the assembly is gone; the twin keeps its copies (D-112 Q5).
+        undone = await must("POST", f"{base}/agent/change-set/{set_new}/undo", 200, json={})
+        r = await client.get(f"{w}/assembly/{pending_new}", headers=h)
+        check("assembly-new-undone", (undone["change_set"]["status"], r.status_code, shape(await snapshot(ai2)) == shape(s_ai)), ("undone", 404, True))
+
+        # Form from_item on the same source: accepted, it equals the hand-made assembly.
+        data, refused = await tool("propose_assembly", {"project": project, "form": "from_item", "item": source2, "name": f"QT proposed from item {stamp}", "note": "the source saved by the app"})
+        check("assembly-from-item-proposed", (refused, data.get("status"), assembly_of(data).get("form"), assembly_of(data).get("item"), assembly_of(data).get("priced")), (None, "pending", "from_item", source2, True))
+        set_from, pending_from = str(data.get("change_set")), str(assembly_of(data).get("pending"))
+        decided = await must("POST", f"{base}/agent/change-set/{set_from}/accept", 200, json={})
+        from_live = await must("GET", f"{w}/assembly/{pending_from}", 200)
+        hand_read = await must("GET", f"{w}/assembly/{hand_assembly['uuid']}", 200)
+        check("assembly-from-item-equals-hand", (decided["change_set"]["status"], assembly_parts(from_live, False) == assembly_parts(hand_read, False)), ("accepted", True))
+        if assembly_parts(from_live, False) != assembly_parts(hand_read, False):
+            wrong.append(f"FAIL  assembly-from-item-equals-hand-where: {differences(assembly_parts(hand_read, False), assembly_parts(from_live, False))}")
+        undone = await must("POST", f"{base}/agent/change-set/{set_from}/undo", 200, json={})
+        r = await client.get(f"{w}/assembly/{pending_from}", headers=h)
+        check("assembly-from-item-undone", (undone["change_set"]["status"], r.status_code), ("undone", 404))
+
+        # Form edit of the hand-made assembly by name: untouched while pending; accepted, the same uuid; undone, as before.
+        before_edit = await must("GET", f"{w}/assembly/{hand_assembly['uuid']}", 200)
+        edited_name = f"QT edited assembly {stamp}"
+        data, refused = await tool(
+            "propose_assembly",
+            {
+                "project": project,
+                "form": "edit",
+                "assembly": hand_assembly["name"],
+                "name": edited_name,
+                "tags": ["qt"],
+                "sub_items": [{"name": "Sub E", "formula_text": "parent * 4", "unit": "SF"}, {"name": "Sub F", "formula_text": "perimeter", "unit": "LF"}],
+                "components": [crew_on_top],
+            },
+        )
+        check("assembly-edit-proposed", (refused, data.get("status"), assembly_of(data).get("form"), assembly_of(data).get("assembly"), dict(data.get("change") or {}).get("target"), assembly_of(data).get("priced")), (None, "pending", "edit", hand_assembly["uuid"], hand_assembly["uuid"], True))
+        set_edit, pending_edit = str(data.get("change_set")), str(assembly_of(data).get("pending"))
+        pe = await must("GET", f"{w}/assembly/{pending_edit}", 200)
+        check(
+            "assembly-edit-pending-read",
+            (pe["pending"], pe["proposed_for"], pe["name"], [(c["name"], c["formula_text"], c["unit"]) for c in pe["children"]], [c["name"] for c in pe["components"]], pe["tags"]),
+            (True, hand_assembly["uuid"], edited_name, [("Sub E", "parent * 4", "SF"), ("Sub F", "perimeter", "LF")], ["Crew on top"], ["qt"]),
+        )
+        check("assembly-edit-live-untouched", await must("GET", f"{w}/assembly/{hand_assembly['uuid']}", 200) == before_edit, True)
+        decided = await must("POST", f"{base}/agent/change-set/{set_edit}/accept", 200, json={})
+        after_edit = await must("GET", f"{w}/assembly/{hand_assembly['uuid']}", 200)
+        r = await client.get(f"{w}/assembly/{pending_edit}", headers=h)
+        check(
+            "assembly-edit-accepted",
+            (decided["change_set"]["status"], r.status_code, after_edit["uuid"], after_edit["name"], [(c["name"], c["formula_text"], c["unit"]) for c in after_edit["children"]], [c["name"] for c in after_edit["components"]], after_edit["tags"], after_edit["children"][0]["uuid"] == before_edit["children"][0]["uuid"]),
+            ("accepted", 404, hand_assembly["uuid"], edited_name, [("Sub E", "parent * 4", "SF"), ("Sub F", "perimeter", "LF")], ["Crew on top"], ["qt"], True),
+        )
+        data, refused = await tool("list_assemblies", {"workspace": workspace_uuid, "query": "edited assembly"})
+        check("assembly-edit-listed-sub-items", (refused, [(a["uuid"], [s["name"] for s in a["sub_items"]]) for a in data.get("assemblies", [])]), (None, [(hand_assembly["uuid"], ["Sub E", "Sub F"])]))
+        undone = await must("POST", f"{base}/agent/change-set/{set_edit}/undo", 200, json={})
+        restored_read = await must("GET", f"{w}/assembly/{hand_assembly['uuid']}", 200)
+        check("assembly-edit-undone", (undone["change_set"]["status"], assembly_parts(restored_read, True) == assembly_parts(before_edit, True)), ("undone", True))
+        if assembly_parts(restored_read, True) != assembly_parts(before_edit, True):
+            wrong.append(f"FAIL  assembly-edit-undone-where: {differences(assembly_parts(before_edit, True), assembly_parts(restored_read, True))}")
+        data, refused = await tool("list_change_sets", {"change_set": set_edit})
+        check("assembly-edit-listed", (refused, data.get("status"), [(c["kind"], (c.get("assembly") or {}).get("form"), (c.get("assembly") or {}).get("pending"), c["state"]) for c in data.get("changes_list", [])]), (None, "undone", [("assembly_edit", "edit", pending_edit, "undone")]))
+
+        # Rejected and withdrawn: no row left. Flags, a folder and a classification on the pending row. The refusals.
+        data, refused = await tool("propose_assembly", {"project": project, "form": "new", "name": f"QT rejected {stamp}", "type": "count", "folder": folder["name"], "classification": node1["code"]})
+        set_rej, pending_rej = str(data.get("change_set")), str(assembly_of(data).get("pending"))
+        pr = await must("GET", f"{w}/assembly/{pending_rej}", 200)
+        check("assembly-rejected-proposed", (refused, assembly_of(data).get("priced"), pr["unit"], pr["folder_uuid"], pr["classification_ref_id"]), (None, False, "EA", folder["uuid"], node1["uuid"]))
+        decided = await must("POST", f"{base}/agent/change-set/{set_rej}/reject", 200, json={})
+        r = await client.get(f"{w}/assembly/{pending_rej}", headers=h)
+        check("assembly-rejected-no-row", (decided["change_set"]["status"], r.status_code), ("rejected", 404))
+        unpriced = [{"kind": "material", "name": "Unpriced", "pricing_mode": "unit", "qty_formula": "parent", "unit": "SF"}, {"kind": "labor", "name": "No crew", "pricing_mode": "unit", "qty_formula": "parent", "unit": "SF"}]
+        data, refused = await tool("propose_assembly", {"project": project, "form": "new", "name": f"QT flags {stamp}", "components": unpriced})
+        check("assembly-flags", (refused, sorted(data.get("flags") or []), data.get("pricing")), (None, ["missing_price", "no_crew"], None))
+        set_wd, pending_wd = str(data.get("change_set")), str(assembly_of(data).get("pending"))
+        data, refused = await tool("withdraw_change_set", {"change_set": set_wd})
+        r = await client.get(f"{w}/assembly/{pending_wd}", headers=h)
+        check("assembly-withdrawn-no-row", (refused, data.get("status"), r.status_code), (None, "withdrawn", 404))
+        data, refused = await tool("propose_assembly", {"project": project, "form": "new", "name": "QT ref", "sub_items": [{"name": "Bad", "formula_text": "{ref:abc} * 2", "unit": "SF"}]})
+        check("assembly-ref-refused", refused, "invalid_arguments")
+        # A component's formula reads QTY, its host's net quantity (the app's component env); a sub-item's never has it.
+        data, refused = await tool("propose_assembly", {"project": project, "form": "new", "name": f"QT component QTY {stamp}", "components": [{"kind": "material", "name": "Bags", "pricing_mode": "unit", "qty_formula": "ceil(QTY / 8)", "unit": "EA", "material_pick": pick}]})
+        pending_qty = str(assembly_of(data).get("pending"))
+        read = await must("GET", f"{w}/assembly/{pending_qty}", 200)
+        check("assembly-component-qty-reads", (refused, [c.get("qty_formula") for c in read["components"]]), (None, ["ceil(QTY / 8)"]))
+        data, refused = await tool("withdraw_change_set", {"change_set": str(data.get("change_set"))})
+        check("assembly-component-qty-withdrawn", (refused, data.get("status")), (None, "withdrawn"))
+        data, refused = await tool("propose_assembly", {"project": project, "form": "new", "name": "QT unread", "components": [{"kind": "material", "name": "Bad", "pricing_mode": "unit", "qty_formula": "QTY *", "unit": "EA"}]})
+        check("assembly-component-unread-refused", refused, "invalid_arguments")
+        data, refused = await tool("propose_assembly", {"project": project, "form": "new", "name": "QT sub QTY", "sub_items": [{"name": "Bad", "formula_text": "QTY * 2", "unit": "SF"}]})
+        check("assembly-sub-item-qty-refused", refused, "invalid_arguments")
+        data, refused = await tool("propose_estimate_changes", {"project": project, "title": "QT unread component", "changes": [{"kind": "cost_components", "target": ai, "payload": {"op": "add", "fields": {"kind": "material", "name": "Bad", "pricing_mode": "unit", "qty_formula": "QTY *", "unit": "EA"}}}]})
+        check("change-component-unread-refused", refused, "invalid_arguments")
+        data, refused = await tool("propose_assembly", {"project": project, "form": "from_item", "item": source2, "name": "QT wrong keys", "sub_items": []})
+        check("assembly-form-keys-refused", refused, "invalid_arguments")
+        data, refused = await tool("propose_assembly", {"project": project, "form": "new", "name": "QT no folder", "folder": f"no such folder {stamp}"})
+        check("assembly-folder-refused", refused, "invalid_arguments")
+        if lib["starter"]:
+            data, refused = await tool("propose_assembly", {"project": project, "form": "edit", "assembly": lib["starter"][0]["uuid"], "name": "QT starter edit"})
+            check("assembly-starter-read-only", refused, "starter_read_only")
+        sets = await must("GET", f"{base}/agent/change-set", 200)
+        lib = await must("GET", f"{w}/assembly", 200)
+        check("assembly-nothing-pending", ([x["uuid"] for x in sets], sorted(a["uuid"] for a in lib["mine"])), ([], sorted([template["uuid"], hand_assembly["uuid"]])))
     except Exception as exc:  # a setup failure is a failed row set, never a pass
         wrong.append(f"FAIL  changes-setup: {type(exc).__name__}: {str(exc)[:300]}")
     finally:
@@ -538,7 +786,7 @@ async def run(out: Any) -> int:
     out.write(json.dumps({"checks": n, "wrong": len(wrong), "mcp_calls": calls}))
     for line in wrong:
         err(line)
-    err(f"Change sets (D-1572, this side): {n} checks, {calls} MCP calls, {'all right' if not wrong else f'{len(wrong)} wrong'}")
+    err(f"Change sets and proposed assemblies (D-1572, D-1573, this side): {n} checks, {calls} MCP calls, {'all right' if not wrong else f'{len(wrong)} wrong'}")
     return 1 if wrong else 0
 
 

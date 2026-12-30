@@ -44120,3 +44120,92 @@ before runner v0 exists.
 - MCP impact: new tool (three: `propose_estimate_changes`, `list_change_sets`, `withdraw_change_set`); contract 1.1.0.
 - Plan §9.1 (the limits, the routes), §9.6 (consent and the switch built here), §9.7 (what is proved now) and the
   contract-versions paragraph are amended; D-1551's "no accept tool, ever" stands.
+
+### D-1573 — Proposed assemblies built: `propose_assembly` (new, edit, from item) is a pending `assembly_template` row linked to its change, hidden from the library and from Apply until a person accepts; `get_assembly`; `list_assemblies` with sub-items; `GET …/assembly/{uuid}` (2026-12-30; F58 Phase 2, D-1568, plan §9.4 items 3 to 6; follows D-1572; contract 1.2.0)
+
+**Status:** decided and built 2026-12-30: the Phase 2 piece after change sets (D-1572). Migration `d1573c4a9f10`
+first, then the api; the smoke's record is in `mcp_phase2_tasks.md`.
+**Area:** Estimating, Assemblies, F58
+
+**Context.** D-1568 decided how an AI app proposes a custom assembly: a pending library row a person reviews in the
+normal editor, saved to the workspace library only when someone with the assembly capability accepts it, nothing
+placed ever changing. D-1572 built the change sets that carry every AI proposal, with accept, reject and undo through
+the app's routes. This piece puts the assembly proposals on those rails.
+
+**Decision.**
+
+1. **Storage: three nullable columns on `assembly_template`** (migration `d1573c4a9f10`, schema only, additive):
+   `ai_state` (`pending`, else null), `ai_change_id` (the `agent_change` row the proposal belongs to; set null when the
+   change goes) and `proposed_for_id` (an edit's live original; set null when it goes). The plan's §9.4 named
+   `ai_change_set_id`; the change is the exact link, one proposal row per change, so the column names the change.
+2. **One tool, `propose_assembly`** (`intelcost.write`): `project` (the project whose Review AI work lists it),
+   `form` (`new`, `edit`, `from_item`) and the parts. **new:** name, folder, classification, type (`count`, `lf`,
+   `sf`, `cy`; `sf` by default), unit (the type's by default), colour, tags, notes, sub-items (name, formula, unit),
+   components (the editor's fields, a `material_pick`, and `sub_item` naming the sub-item it belongs to, else the
+   top) and equipment links (name, usage formula, equipment class). **edit:** the workspace's own assembly by uuid or
+   exact name and the parts to replace, each a whole replacement of that part (a sub-item kept by name keeps its uuid
+   and rates); a Starter Pack assembly is refused `409 starter_read_only` (propose a new one from it). **from_item:**
+   an item of the project, a name, folder, tags and notes: the app's Save as assembly, pending. Each call makes one
+   change set with one change of kind `assembly_new`, `assembly_edit` or `assembly_from_item` through D-1572's
+   `propose` (the same `suggest_off`, limits, write bucket and `agent.change_set.changed`); the change's target is the
+   pending row (new, from item) or the live assembly (edit); `affects_every_project` is true. `propose_estimate_changes`
+   does not take these kinds: an assembly is proposed by its own tool.
+3. **Checked when proposed:** every formula reads in the api's engine with every name available (D-1572 2); a
+   `{ref:…}` token is refused outright (one project's rough measurement breaks in another); units are ones
+   `takeoff/units.py` knows; the classification node and folder exist; the edit's target is the workspace's own and
+   not itself pending; the item is the project's, a parent, not calculated. A material with a pick is priced as the
+   assembly editor prices it (`template_pick_fields`: the workspace's price, no project; the project's order prices it
+   again on apply) and the change carries the result; a material with neither a pick nor a typed price is flagged
+   `missing_price`, a labour component with no crew `no_crew`; nothing is priced by guess. The proposing person must
+   hold `canEditTakeoff`, and `canEditEstimates` where the proposal carries components or rates (`403 not_allowed`),
+   since those are what the accept asks; the change records `priced` so the review greys it for a person who lacks
+   the second.
+4. **The pending row is a real template row, out of sight:** `library()` and `list_assemblies` leave it out,
+   `get_template` refuses it unless asked (`pending_ok`), so Apply, Copy to my assemblies, where-used and the
+   change-set `apply_assembly` lookup by name never find it. The editor's writes (`writable`) take it, so the
+   reviewer can change anything before accepting (D-1568 3). New route `GET …/assembly/{uuid}`: one assembly in
+   full, own, starter or pending; `AssemblyRead` gains `pending` and `proposed_for`.
+5. **Accept** (through the change-set routes, D-1572 5): new and from item: the row becomes live (`ai_state`,
+   `ai_change_id` cleared); edit: the live assembly takes the pending row's fields, sub-items, components and links
+   (a sub-item of the same name keeps its uuid and rates), keeps its uuid, and the pending row is deleted; the
+   library's `workspace.assembly.changed` notice as the editor sends it; `before` holds the live assembly's full
+   content for an edit. **Undo:** new and from item: the live assembly is deleted (items placed from it keep their
+   copies, D-112 Q5); edit: the content restored from `before`. **Reject and withdraw delete the pending row.** A
+   pending row deleted by hand before the accept refuses the accept (`409 proposal_gone`): reject the change.
+6. **Reads.** `get_assembly` (`intelcost.read`): one assembly by uuid or exact name (own first, then starter; never a
+   pending one): properties, rates, sub-items with formulas and units, components with their sub-item and pick,
+   equipment links, where-used. `list_assemblies` gains each assembly's `sub_items` and each component's `sub_item`
+   (additive). `list_change_sets` and the review's change read carry, for these kinds, the form, the name, the
+   pending row's uuid and the live uuid; the review opens the editor on the pending row through the new route.
+   `get_guide` gains the topic `assemblies` (the three forms and §9.4's formula language).
+7. **Contract 1.2.0** (25 tools). MCP impact: new tool (`propose_assembly`, `get_assembly`); changed tool
+   (`list_assemblies`, `list_change_sets`, `withdraw_change_set`: wording and additive output).
+8. **Proof:** `drives/qt-changes-d1572.py` gains the assembly rows under its one pending `quantity-table.sh` line
+   (D-1563): a proposed assembly accepted and applied equals the hand-made assembly applied (the mark names aside);
+   from item accepted equals Save as assembly; an edit accepted keeps the uuid and its undo restores the content; a
+   rejected and a withdrawn proposal leave no row; a pending row is out of the library, the tool list and Apply.
+9. **"Both engines" (plan §9.4):** the api's engine checks the formula now; the app's engine reads the same text
+   when the person opens the editor, and the QT's twin comparison is what proves the two agree; runner v0 is what
+   brings the app's engine to the api side.
+
+**Consequences.**
+- Files. Api: `alembic/versions/d1573c4a9f10_assembly_proposals.py`; `assembly/models.py`, `assembly/schemas.py`
+  (`pending`, `proposed_for`), `assembly/service.py` (`get_template(pending_ok)`, `library` filter, `read_assembly`,
+  `copy_template`, `save_as_assembly(pending)`, `snapshot`, `restore`, `replace_from`, `promote`), `assembly/routes.py`
+  (`GET /{uuid}`); `agent/assemblies.py` (the specs, the draft, accept, undo, discard), `agent/checks.py` (the checks
+  `changes.py` and `assemblies.py` share, lifted out of `changes.py`: the parse, the formula read, the `{ref` refusal,
+  the unit and the classification node, so neither imports the other), `agent/changes.py` (the three kinds on the
+  rails; the pending row built once every change of the set passed, its `ai_change_id` set after the rows flush),
+  `agent/tools/assemblies.py` (the two tools), `agent/tools/changes.py` and `agent/tools/account.py` (the shared flags
+  from `checks`; the guide's wording), `agent/tools/estimate.py` (`list_assemblies`), `agent/tools/__init__.py`,
+  `agent/guide.py`, `agent/registry.py` (1.2.0), `agent/schemas.py` (`ChangeRead.assembly`), `agent/contract.json`;
+  `takeoff/formula.py` (`FormulaEnv.qty`, the browser's `env.qty`: a cost component's formula reads `QTY`, a sub-item's
+  never). Infra: `drives/qt-changes-d1572.py` (the assembly rows and the QTY rows: 78 checks with D-1572's, 33 MCP
+  calls). App: nothing in this piece (Review AI work opens the editor on the pending row).
+- Plan §9.4 items 3 to 6 marked built, §6's rows 21 and 25, the contract-versions paragraph and §9.7 amended.
+- Found in the smoke and fixed in the same piece (the second api apply, 22:23 UTC): the guide's formula sentence named
+  `PERIM`, `COUNT` and unit-suffixed numbers, which the engine does not have, and a component formula reading `QTY` was
+  refused as an unknown identifier, though the app's component env defines it as the host's net quantity. Now
+  `checks.formula_reads(component=True)` reads component formulas with `QTY` (an assembly's components, and the formulas
+  a `cost_components` change gives, which D-1572 did not read at all), a sub-item's formula still refuses it, and topics
+  `changes` and `assemblies` share one formula list, §9.4's. Proved by the drive's QTY rows and a Claude Code run.

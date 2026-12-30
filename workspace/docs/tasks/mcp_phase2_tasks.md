@@ -107,8 +107,94 @@ before that push the day's migrations `d1571a4e8b20` and `d1572b7c3e90` are fold
 `d1559f58a0c1`; the bench downgraded to the pushed head, then upgraded on the merged file; D-851) and
 `migration-proof.sh` runs. MCP impact: new tool (3: `propose_estimate_changes`, `list_change_sets`,
 `withdraw_change_set`); contract 1.1.0.
-The rest of Phase 2 (proposed assemblies, runner v0 and `worker-agent`, Review AI work, the `founder-active.sh` fix as a
-diff first) follows in the plan's order after that.
+**The fourth piece, proposed assemblies (D-1573; D-1568; plan §9.4 items 3 to 6), built 2026-12-30.** `propose_assembly`
+(forms `new`, `edit`, `from_item`) makes a pending `assembly_template` row linked to its change: out of the library, of
+`list_assemblies`, of Apply and of where-used until a person accepts it through the change-set routes, in the editor if
+they like (the editor's writes take a pending row); accept makes it live (an edit replaces the live assembly's content and
+keeps its uuid and a kept sub-item's), undo deletes it or restores the content, reject and withdraw delete the row.
+Migration `d1573c4a9f10` (schema only: `assembly_template.ai_state`, `ai_change_id`, `proposed_for_id`) was applied
+first and run on the bench 21:08:02–21:08:07 UTC (founder fingerprint `575fb1ea471f2be8`, 18 projects, identical before
+and after); the api code followed in two applies, 21:33:37–21:34:13 UTC (16 files; check `0494a71215a10a1e4e65`: ruff 0,
+format 0, mypy 0, heads 1, imports 0, contract 0 with 25 tools at 1.2.0) and 22:23:03–22:23:52 UTC (17 files; check
+`17bb4d8294b0e981f716`, the same gates 0), the api answering 200 after each. Formatting and the contract rewrite ran in a
+throwaway container of a scratch copy (the last run 22:12:11–22:15:28 UTC), never on the host. Built:
+`app/features/agent/assemblies.py` (the specs, the draft with every check, accept, undo, discard), `agent/checks.py` (the
+checks `changes.py` and `assemblies.py` share), `agent/tools/assemblies.py` (tools 21 `propose_assembly` on
+`intelcost.write` and 25 `get_assembly` on `intelcost.read`), `list_assemblies` with each assembly's `sub_items` and each
+component's `sub_item`, `GET …/assembly/{uuid}` (own, starter or pending; `AssemblyRead.pending`, `proposed_for`),
+`assembly/service.py` (`get_template(pending_ok)`, the library filter, `snapshot`, `restore`, `replace_from`, `promote`,
+`discard`), `ChangeRead.assembly` (form, name, pending and live uuids), guide topic `assemblies`; contract 1.2.0. **Found in
+the smoke and fixed in the second apply:** the guide's formula sentence named `PERIM`, `COUNT` and unit-suffixed numbers,
+which the engine does not have, and a component formula reading `QTY` (its host's net quantity, which the app's component
+env defines) was refused as an unknown identifier. Now `takeoff/formula.py`'s `FormulaEnv` has `qty` as the browser's
+`env.qty` (set only by a component's env; a sub-item's formula still refuses `QTY`), `checks.formula_reads(component=True)`
+reads an assembly's component formulas and the formulas a `cost_components` change gives (`changes._formulas_read`; D-1572
+read none of a component's), and topics `changes` and `assemblies` share one formula list, the plan §9.4's.
+**Drive `drives/qt-changes-d1572.py`** (its `quantity-table.sh` line still waits for the founder's yes, D-1563): the
+assembly rows, run 1 at 21:42:54–21:43:47 UTC **73 checks, 28 MCP calls, all right**; the QTY rows added (a component
+`ceil(QTY / 8)` pending with the formula kept, `QTY *` refused in an assembly and in a `cost_components` change, `QTY` in a
+sub-item refused), run 2 against the fixed api at 22:24:23–22:25:18 UTC **78 checks, 33 MCP calls, all right**. QT
+`QT_OWNER=D-1573 ./quantity-table.sh` against the first apply: 21:44:41–22:06:21 UTC, exit 0, 0 failure lines, the
+headline `quantity table: 344 rows … passed`, the MCP rows 278 checks on 143 items with 124 MCP calls, pass stamp
+`qt-3254557cbb54`; against the fixed api and the extended drive: 22:25:38–22:47:10 UTC, exit 0, 0 failure lines, the
+same headline, the MCP rows 278 checks with 146 MCP calls, pass stamp `qt-5225b0386d90`.
+**Smoke by hand through Claude Code against the bench (hard rule 8, D-1550; the guarded browser, D-1467, D-1473; setup
+recorded per D-1321; 21:46 to 22:28 UTC; 0 refusals):** api tree `f17dd91` plus the files above, app `3926314` (unchanged
+in this piece), bench database `d1573c4a9f10`.
+  - Throwaway `fx.equip.20261230214849@bench.intelcost.io`, workspace `fx.asm.20261230214922`
+    (`61a21243-5f8c-496d-9f8e-8de8e4dc1ee4`), project "zz assembly smoke D-1573" (`7a111d00-ec61-4199-b903-6f2db663b11f`)
+    with one blank 8.5 × 11 in page (`b3ec3a7a-c779-4b27-b311-74909819bf3e`) at 0.1 ft per point and two SF rectangles of
+    the drive's `RECT` (290.8224 SF each): "Slab on grade" (`abb1b76c-4da4-4030-8e32-ac2557bfb12d`, sub-item "Vapor
+    barrier" `parent * 1.1` SF, material component "CMU block" `parent * 1.125` EA picked from the price list) and "Paving"
+    (`a0283c6a-03aa-419e-8b36-219fdf4d4275`); price list item "Smoke CMU block" (`56c218f3-70da-4a9e-975c-cb66006ad014`,
+    `mat_key fx-smoke-cmu-20261230214922`, 3.25 an EA); CSI nodes 01 and 01.01 (`ea13f511-bbba-4235-80d2-4d5172661b0c`).
+  - Settings › AI agents: "Allow AI apps" through its dialog and "Allow suggested changes" on (21:50:45 UTC). Claude Code
+    2.1.358: `claude mcp add --transport http -s local intelcost-d1573 http://localhost:8000/mcp`, `claude mcp login
+    intelcost-d1573 --no-browser` in a node-pty; the consent page "Allow Claude Code?" with View only selected, "View and
+    suggest changes" picked, the workspace ticked, Allow → the CLI's callback → "Authenticated" (21:51:17); `claude mcp
+    list` Connected. Passed.
+  - Run 1 (21:52:17–21:53:02): `get_account` access `suggest`, `suggest_allowed` true, server 1.2.0; `get_guide
+    assemblies`; `propose_assembly` new "Smoke CMU wall D-1573" (sf, classification 01.01, tags, sub-items Block
+    `parent * 1.125` EA and Mortar `parent * 0.02` CY, components CMU block with the pick on Block, Mortar mix without a
+    price on Mortar, Masons labour without a crew) → set `ec689060-9ff4-41d2-a3b2-7efb4af6d2a3`, pending row
+    `d62a0c8c-89b4-4300-855f-08c33e51580b`, flags `missing_price` and `no_crew`, pricing CMU block 3.25;
+    `list_assemblies` → none; `get_assembly` by its name → `not_found`. From the page: the pending row reads in full
+    (`pending` true, 2 sub-items, 3 components, the `mat_key`), the library empty, `/usage` and `/apply` 404, a `PATCH` of
+    its notes 200 (the reviewer's editor write), the app's pending list shows the set with `can_accept` true, the assembly
+    brief and the flags; accept → accepted, the row live (`pending` false), the library lists it. Passed.
+  - Run 2 (21:55:22–21:56:42): `get_assembly` reads it in full (sub-items with uuids, components with `sub_item` and the
+    pick); `list_assemblies` 1 with `sub_items`; `propose_assembly` edit (a new name, sub-items Block, Mortar and Rebar
+    `parent * 0.5` LF, components CMU block and Rebar #4 0.85) → set `3011b874-9fb0-48a3-8903-30c4a792af1f`, pending
+    `f0d3b7a3-f025-42a1-a784-9c7292594b21`, no flags; `from_item` on the slab "Smoke slab assembly D-1573" → set
+    `591a5b9d-8814-42c7-bed2-e221e5bd8ce4`, `priced` true; a sub-item `{ref:abc} * 2` → `invalid_arguments` naming the
+    rough measurement; a new count assembly → set `1dd0275f…`, `withdraw_change_set` → withdrawn; `list_change_sets` → 4
+    sets newest first. From the page (21:57:22): the pending edit reads with `proposed_for` the live uuid while the live
+    assembly is untouched; the withdrawn row 404; accept the edit → the live row renamed with Block's uuid kept, the
+    pending row 404; undo → the original name and parts back; accept `from_item` → "Smoke slab assembly D-1573" live with
+    Vapor barrier and the keyed CMU block; the library 2; pending sets none. Passed.
+  - Run 3a (21:57:55–21:58:13): a new count assembly "Smoke rejected D-1573" → pending; from the page: reject → rejected,
+    the row 404; `?status=all` lists rejected, withdrawn, accepted, undone and accepted. The takeoff panel's Assemblies
+    tab lists "Smoke CMU wall D-1573" under 01.01 and "Smoke slab assembly D-1573" under Unclassified (21:59:30). Passed.
+  - Run 3b (22:08:15–22:08:34), "Allow suggested changes" switched off (22:06:42): `get_account` `suggest_allowed` false;
+    `propose_assembly` → `suggest_off` naming the owner and Settings › AI agents. Passed.
+  - Run 4 (22:26:31–22:27:26), after the fix, a fresh sign-in (22:26:05) and the switch on again: `get_guide assemblies`
+    carries the engine's names and `QTY`; `propose_assembly` with a component `ceil(QTY / 8)` picked from the list →
+    pending `e3aefb4c-786a-48f5-a9ca-666ede3d7a99`, priced 3.25, no flags; a component `QTY *` → `invalid_arguments`
+    "Unexpected end of formula"; a sub-item `QTY * 2` → `invalid_arguments` "Unknown identifier QTY";
+    `propose_estimate_changes` with a `cost_components` add of `QTY *` → `invalid_arguments` on `fields.qty_formula`, and
+    of `ceil(QTY / 8)` → pending (flagged `missing_price`, no pick); both sets withdrawn. From the page (22:27:57): the
+    withdrawn pending row 404, the library still the two accepted assemblies, no pending set, the slab's components
+    unchanged. Passed.
+  - Cleanup: `claude mcp remove intelcost-d1573 -s local` (from the scratch folder it was added in), the throwaway purged
+    by name after the QT, the screenshots deleted.
+**Commits:** api `da15efb` (`gate-commit.sh api --owner D-1573`, 22:47:34–22:48:19 UTC: ruff, format, mypy, one head,
+contract 25 tools at 1.2.0, all 0; pass stamp `api-3e0fd78650ce`) on `umer-dev`, **to go with the next push**; the app is
+unchanged in this piece; infra: the drive and the mirror in their own commit. Before that push the day's migrations
+`d1571a4e8b20`, `d1572b7c3e90` and `d1573c4a9f10` are folded into one file (down_revision `d1559f58a0c1`; the bench
+downgraded to the pushed head, then upgraded on the merged file; D-851) and `migration-proof.sh` runs. MCP impact: new tool (`propose_assembly`, `get_assembly`); changed tool (`list_assemblies`,
+`list_change_sets`, `withdraw_change_set`: wording and additive output); contract 1.2.0, 25 tools.
+The rest of Phase 2 (runner v0 and `worker-agent`, Review AI work, the `founder-active.sh` fix as a diff first) follows in
+the plan's order after that.
 
 **Plan:** [MCP_AI_APPS_PLAN.md](MCP_AI_APPS_PLAN.md) §8.4 (this push), §9 (the rest of Phase 2). **Decisions:** D-1557 as
 D-1567 scoped it (the command layer first, as its own push), D-1568 (the assembly service comes first), D-1569 (change
@@ -192,13 +278,13 @@ sets may cover the whole project or several bid packages; plan only). **Phase 1'
 
 ## Left (Phase 2, in the plan's order, after the founder's "push")
 
-Done: `mat_key` and where-used (D-1571), change sets with the consent's access choice and the owner's switch (D-1572).
+Done: `mat_key` and where-used (D-1571), change sets with the consent's access choice and the owner's switch (D-1572),
+proposed assemblies with `propose_assembly`, `get_assembly` and `list_assemblies` with sub-items (D-1573).
 
-1. Proposed assemblies (D-1568): pending rows, `propose_assembly`, `get_assembly`, `list_assemblies` with sub-items.
-2. Runner v0 and `worker-agent`: `get_estimate_summary`, `preview_estimate_changes`, `run_calculate`.
-3. Review AI work (the app): the review screen over the change-set routes (list, read, accept, reject, undo), grouped by
-   bid package (D-1569), the `via` shown in an item's history.
-4. The `founder-active.sh` fix (D-1565: any `/mcp` request counts as founder activity), shown as a diff first (D-1563).
-5. A tester release-notes line for assemblies pricing from price lists; a draft note for Abdullah on the two new staging
+1. Runner v0 and `worker-agent`: `get_estimate_summary`, `preview_estimate_changes`, `run_calculate`.
+2. Review AI work (the app): the review screen over the change-set routes (list, read, accept, reject, undo), grouped by
+   bid package (D-1569), the `via` shown in an item's history, the editor opened on a pending assembly row (D-1573).
+3. The `founder-active.sh` fix (D-1565: any `/mcp` request counts as founder activity), shown as a diff first (D-1563).
+4. A tester release-notes line for assemblies pricing from price lists; a draft note for Abdullah on the two new staging
    containers (`worker-agent`, `takeoff-runner`), not sent.
-6. The `quantity-table.sh` line for `drives/qt-changes-d1572.py`, once the founder has said yes to its diff (D-1563).
+5. The `quantity-table.sh` line for `drives/qt-changes-d1572.py`, once the founder has said yes to its diff (D-1563).
