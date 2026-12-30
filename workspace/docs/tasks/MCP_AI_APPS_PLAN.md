@@ -365,32 +365,45 @@ accept tool") now applies to change sets and proposed assemblies (§9).
 - **The gap.** `takeoff/routes.py` does work beyond the service call (`history.record`, the realtime announce, the
   folder codes), against api hard rule 1 ("Routes are thin"); `assembly/routes.py` holds all of the assembly logic and
   imports the takeoff route's private `_announce`. A tool that called only a service would skip history and realtime.
-- **The fix, scoped to what Phase 2 applies through.** `app/features/takeoff/commands.py` holds `update_item` (the
-  fields a change set touches: classification, the applied assembly, name only where the app's own route allows it),
-  `set_sub_items` and the component and spread commands (`add_component`, `update_component`, `delete_component`,
-  `set_spread`), each doing exactly what its route does today. The routes become thin calls into it. **The geometry
-  commands** (`create_item`, `apply_shapes`, `add_geometry`, `update_geometry`, `delete_item`) **wait with AI takeoff.**
+- **The fix, scoped to what Phase 2 applies through.** Two modules, one per feature, so takeoff never imports the
+  estimate's internals: `app/features/takeoff/commands.py` holds `update_item` (the item fields, with the replay check
+  and the history row), `set_sub_items`, and the lookups and notices the routes shared (`uuid_of`, `announce`,
+  `tree_changed`, `code_folders`, `crews_follow`); `app/features/estimate/commands.py` holds the component and spread
+  commands (`add_component`, `update_component`, `delete_component` with the last-material choice, `set_spread`,
+  `delete_spread`) and the pricing gate (`may_price`). Each does exactly what its route did, in the same order, the
+  presence claim (D-32) and the capability gate first, so a later change-set accept meets the same rules. The routes are
+  thin calls into them. **The geometry commands** (`create_item`, `apply_shapes`, `add_geometry`, `update_geometry`,
+  `delete_item`) **wait with AI takeoff.**
 - **The assembly service** (`app/features/assembly/service.py`) is written in the same push: it lifts save-as, update,
-  children, costs, components, equipment links, copy and apply out of `routes.py`, with their history and realtime
-  calls, and the routes become thin. New behaviour (create from a payload, where-used, `mat_key`) comes in §9.4's own
-  step, after this push proves nothing changed.
+  children, costs, components, equipment links, copy, apply, copy-costs and the folders out of `routes.py`, with their
+  history and realtime calls (apply announces through the takeoff command layer, not the route's private helper), and
+  the routes become thin. New behaviour (create from a payload, where-used, `mat_key`) comes in §9.4's own step, after
+  this push proves nothing changed.
 - **Proof.** The app's behaviour is unchanged: the full quantity table and a smoke test. The push goes out on its own
   through `gate-commit.sh` and `gate-push.sh`, when the founder says, before any write tool is written. Every save goes
   through `api-apply.sh` under the founder gate, as few whole-file saves.
+- **Built 2026-12-30** (the first push; D-1569's day): the two command modules and the assembly service as above, no
+  contract change (20 tools at 1.0.0), no migration; the checks, the smoke's setup and the commit are in
+  [mcp_phase2_tasks.md](mcp_phase2_tasks.md). Committed on the api's `umer-dev`, **not pushed** until the founder has
+  tried assemblies, sub-items and cost components on his own test project and says "push".
 
 ## 9. Estimating writes (Phase 2)
 
-### 9.1 Change sets (D-1551, D-1567)
+### 9.1 Change sets (D-1551, D-1567, D-1569)
 
-- **One write tool, `propose_estimate_changes`,** takes a project, a bid package (every change names one; an item
-  outside the package's subtree is refused with `409 outside_bid_package`, D-1539's rule in the api for AI writes), a
-  short title, and a list of changes `{kind, target, payload}`. Nothing is applied. The api checks each change for shape
+- **One write tool, `propose_estimate_changes`,** takes a project, a **scope** (the whole project, or one or more of its
+  bid packages; D-1569), a short title, and a list of changes `{kind, target, payload}`. **Each change names its item's
+  bid package:** the api fills it from the item at proposal time (the package the item's sheet belongs to, D-1539's rule)
+  and keeps it on the change; an item outside the packages the set names, or a package that is not the project's, is
+  refused with `409 outside_bid_package` at proposal, and again at accept if the item moved packages in between (the
+  message names the item, its package and the set's packages). Nothing is applied. The api checks each change for shape
   (the target exists, the formulas parse in both engines, the units are known, the capability the accept will need is
   one the user holds), computes its price effect through runner v0 when asked, and stores it pending.
-- **Tables.** `agent_change_set` (workspace, project, grant, app name, user, run, workflow and its version, bid package,
-  title, status `pending`, `accepted`, `partly_accepted`, `rejected`, `withdrawn`, `undone`; counts; times) and
-  `agent_change` (change set, kind, target uuid, payload, `before` filled at accept, state `pending`, `accepted`,
-  `rejected`, who and when). A proposed assembly is a change set of one change (§9.4).
+- **Tables.** `agent_change_set` (workspace, project, grant, app name, user, run, workflow and its version, **scope:**
+  `scope_kind` `project` or `packages` and the named package uuids, title, status `pending`, `accepted`,
+  `partly_accepted`, `rejected`, `withdrawn`, `undone`; counts; times) and `agent_change` (change set, kind, target
+  uuid, **the item's bid package**, payload, `before` filled at accept, state `pending`, `accepted`, `rejected`, who and
+  when). A proposed assembly is a change set of one change (§9.4).
 - **History.** `takeoff_item_event` and `audit_log` records at accept carry `via` (app, grant, run, workflow, change
   set), so the Activity feed says which AI app proposed it and who accepted it.
 - **Limits.** 500 changes per change set, 20 pending change sets per user and project; the write rate limit of §11.7.
@@ -502,6 +515,9 @@ Waste and rounding are component fields (`wastage_pct`, `round_to`), not formula
   notice's form), the Estimating tab's Needs attention, and Settings › AI agents.
 - **Lists** the project's pending change sets and proposed assemblies, newest first, each with the AI app, the person who
   connected it, the workflow if any, the title, the counts and the price effect.
+- **Grouped by bid package (D-1569):** a set's changes sit under one heading per package, in the project's package
+  order, with the price effect per package and for the set; Accept all and Reject all per package as well as per set. A
+  set that names one package reads as a flat list.
 - **Per change:** what changes (before and after, the resolved price and its source, the formula), Accept, Reject. Per
   change set: Accept all, Reject all. A greyed change names the capability it needs.
 - **Undo a batch:** an accepted change set is undone from the stored before states through the same commands, one
@@ -634,8 +650,9 @@ Sheets) are parked with AI takeoff (§8.1).
    caps and the AI rate limits; an expired trial or lapsed subscription refuses every call with `subscription_inactive`
    and keeps the grants; "Allow suggested changes" gates every write tool per workspace. A pending change set adds
    nothing to a trial's measurement cap, since it adds no items.
-3. **The bid package rule (D-1539)** in the api for every change set: an item outside the named package's subtree is
-   refused.
+3. **The bid package rule (D-1539, D-1569)** in the api for every change set: a set names its scope (the whole project
+   or one or more bid packages), each change carries its item's package, and an item outside the named packages is
+   refused at proposal and again at accept.
 4. **What MCP never does:** measure, count, trace or draw (for now, D-1567); accept (D-1551); unlock; delete or change a
    person's work except through an accepted change set; change roles, settings, sharing or billing; move money; export
    files; call IntelCost's own credit-charged AI tools (D-1556).
@@ -644,8 +661,8 @@ Sheets) are parked with AI takeoff (§8.1).
    size and a hash, except change-set payloads, which stay with their change set), kept 90 days.
 6. **Untrusted input.** Sheet text, OCR text, item names, notes, file names and workflow text (whoever wrote it) are
    returned as data, marked `untrusted: true`, and the server instructions say so. The real protection is on the server:
-   AI writes are pending only, limited to the caller's own change sets and the named package, capped, and undoable. No
-   write tool takes a URL. The only outside fetch is the hardened CIMD read.
+   AI writes are pending only, limited to the caller's own change sets and the packages each set names (D-1569), capped,
+   and undoable. No write tool takes a URL. The only outside fetch is the hardened CIMD read.
 7. **Rate limits.** Redis buckets, 429 with `retry_after`. The founder sets the per-plan values:
 
    | Limit | Default |

@@ -43902,3 +43902,35 @@ costs).
   Plan §9.2 carries the right table.
 - The quantity table proves that a proposed assembly accepted and applied equals the hand-made one (D-1550 as amended).
 - MCP impact when built: new tool (`propose_assembly`, `get_assembly`), changed tool (`list_assemblies`, additive).
+
+### D-1569 — A change set may cover the whole project or several bid packages; each change still names its item's package, the review groups the changes by package, and an item outside the named packages is refused (the founder, 2026-12-30; F58 Phase 2; follows D-1539, D-1551, D-1567; amends plan §9.1, §9.6, §11.3 and §11.6)
+
+**Status:** decided by the founder, 2026-12-30, before Phase 2's change sets are built. Plan only: nothing built.
+**Area:** Estimating, Bid packages, F58
+
+**Context.** D-1551 and the plan (§9.1) had every change set name **one bid package**, with an item outside that
+package's subtree refused as `409 outside_bid_package` (D-1539's rule carried into the api for AI writes). An
+estimator's AI review often covers the whole estimate, or a base bid with its alternates, in one pass; one set per
+package would make the AI split one piece of work into several sets and the reviewer accept them one by one.
+
+**Decision.**
+
+1. **A change set names its scope:** the whole project, or one or more of its bid packages. In the `agent_change_set`
+   design (§9.1) the single "bid package" column becomes a scope (`scope_kind` `project` or `packages`, and the named
+   package uuids); a project scope covers every package the project has when the set is accepted.
+2. **Each change still names its item's bid package.** The api fills it from the item at proposal time (the package
+   the item's sheet belongs to, D-1539's rule) and keeps it on the change. An item outside the packages the set names,
+   or a package that is not the project's, is refused with `409 outside_bid_package` at proposal, and again at accept if
+   the item moved packages in between. The message names the item, its package and the set's packages.
+3. **The review groups the changes by package** (§9.6): one heading per package in the project's package order, the
+   price effect per package and for the set, Accept all and Reject all per package as well as per set. A set that names
+   one package reads as it did.
+4. **Previews follow the scope:** `get_estimate_summary` and `preview_estimate_changes` with a pending set include its
+   changes for the packages it names, nothing outside them.
+5. `outside_bid_package` stays the error code (plan §12's error list).
+
+**Consequences.**
+- Plan §9.1 (the tool's input and the table), §9.6 (the grouped review), §11.3 (the rule) and §11.6 (the limit) are
+  amended; D-1551's one-package line is superseded by this.
+- When built, `propose_estimate_changes` takes a scope instead of one package: MCP impact, changed tool (additive; there
+  is no write tool in the contract today).
