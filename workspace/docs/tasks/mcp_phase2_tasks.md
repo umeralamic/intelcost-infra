@@ -11,8 +11,34 @@ commit's gate pass). The bench serves this tree since the apply at 15:31 UTC.
 components on his own test project, "zz MCP test (founder) - keep") **is still to be done, and must be done before any
 staging promotion that includes api `82b6165`.** Every report reminds him until he says it is done.
 MCP impact: none.
-The rest of Phase 2 (`mat_key` on assembly components and where-used, change sets, proposed assemblies, runner v0 and
-`worker-agent`, Review AI work, the `founder-active.sh` fix as a diff first) follows in the plan's order after that.
+
+**The second piece, `mat_key` on assembly components and where-used (D-1571; plan §9.4 items 1 and 2), built
+2026-12-30.** Migration `d1571a4e8b20` (schema only, additive: `assembly_component.mat_key`, `mat_manufacturer`,
+`mat_locked`; `takeoff_item.applied_assembly_uuid` with an index) was applied first and run on the bench at 17:31 UTC
+(founder fingerprint `575fb1ea471f2be8`, 18 projects, identical before and after); the api code followed at 17:40:52 UTC
+(answering again 17:41:31), the app at 17:42:04. An assembly component keeps its price-list pick; the assembly editor's
+material dialog offers the picker, narrowed to the assembly's classification node, worded "Priced where the assembly is
+applied"; a pick is resolved by the server with no project (key, manufacturer, lock, and the workspace's price as the
+frozen fallback); apply and Seed from… price a keyed component through the project's order with its basis and snapshot,
+an unkeyed one exactly as before; apply keeps the template's uuid on the item; `GET …/assembly/{uuid}/usage` counts
+where-used by project, exact by uuid and approximate by name for items placed before. Gates: api-apply checks passed
+(`9faaaedadb0fb5c3c8d2` migration, `5f0c48f06589f8a99502` code), app-apply check `75613ea4ca5afc360566`; QT `QT_OWNER=D-1571 ./quantity-table.sh` exit 0, no failure lines, 47 sections right, stamp `qt-7a849d3ed3de`; **api
+`b584ec5`, app `22633a7` on `umer-dev`, to go with the next push.** Smoke (guarded browser, 0 refusals, 17:33 to 17:48 UTC):
+throwaway `fx.equip.20261230173344`, workspace `fx.mat.20261230173344` (`52cafef0`), a copy of the 3D test project
+(`ae321272`); "Exterior Wall" (LF, node 09.01) saved as the assembly "D-1571 smoke wall" (`72ffbd1a`) and applied by the
+old code to "Wall Type B" (name stored, no uuid); after the apply, Assemblies › Costs… › Material › the picker ("Narrowed
+to 09.01, the nodes under it and above it"), search "aggregate", the IntelCost material "Aggregate base, delivered" (per
+TON), Use this material, "Picked: Aggregate base, delivered. Priced where the assembly is applied.", Add: the template
+component carries `mat_key` `aggregate_base`, unlocked, `unit_price` 26.77 (IntelCost's price with no project); Link
+assembly on "Exterior Wall (2)" (sheet A101): toast "Linked D-1571 smoke wall · 3 sub-items added, rates copied.", the
+item's component priced 27.5728 (26.77 × the project's location factor 1.02999, ZIP 10005), `price_source` intelcost,
+`price_basis` "IntelCost price · Q4 2026 · grade A", release Q4 2026, `sell_unit` TON, the snapshot kept, the panel row
+"Aggregate base, delivered 153.21 TON", history `assembly_linked`; `applied_assembly_uuid` set; usage before the link
+items 1, approximate 1; after it items 2, projects 1, approximate 1. Not driven: a key the order cannot price (every
+IntelCost key is priced), a manufacturer-locked pick (no price list in a fresh workspace), Seed from… (the same
+`copy_host_components` path as apply). MCP impact: none.
+The rest of Phase 2 (change sets, proposed assemblies, runner v0 and `worker-agent`, Review AI work, the
+`founder-active.sh` fix as a diff first) follows in the plan's order after that.
 
 **Plan:** [MCP_AI_APPS_PLAN.md](MCP_AI_APPS_PLAN.md) §8.4 (this push), §9 (the rest of Phase 2). **Decisions:** D-1557 as
 D-1567 scoped it (the command layer first, as its own push), D-1568 (the assembly service comes first), D-1569 (change

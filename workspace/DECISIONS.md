@@ -43963,8 +43963,10 @@ why nothing happened.
 
 ### D-1571 — An assembly component keeps its price-list pick and is priced through the project's order when applied; where-used exact by uuid, by name for older placements (2026-12-30; F58 Phase 2, plan §9.4 items 1 and 2; follows D-1568 5, D-1528, D-1531)
 
-**Status:** decided 2026-12-30, being built the same day: the Phase 2 piece after the command layer and the assembly
-service (plan §9.4 1 and 2; `mat_key` on assembly components, where-used, `applied_assembly_uuid`).
+**Status:** decided and built 2026-12-30: the Phase 2 piece after the command layer and the assembly service (plan
+§9.4 1 and 2; `mat_key` on assembly components, where-used, `applied_assembly_uuid`). Migration `d1571a4e8b20` on the
+bench since 17:31 UTC (founder fingerprint identical before and after); api `b584ec5`, app `22633a7` on `umer-dev`, to go with
+the next push; the smoke's record is in `mcp_phase2_tasks.md`.
 **Area:** Estimating, Assemblies, Materials, F58
 
 **Context.** D-1568 5 decided that assembly components link to price-list items and that apply prices a keyed

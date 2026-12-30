@@ -450,13 +450,14 @@ saved assembly (`TemplatePropertiesDialog`, `TemplateCostsDialog`, `TemplateClas
 
 **What Phase 2 adds, in this order.**
 
-1. **The assembly service** (§8.4), then **`mat_key` on assembly components:** a migration adds the material pick fields
+1. **Built 2026-12-30 (the service as the first push, D-1557 as D-1567 scoped it; `mat_key` as D-1571).** **The assembly
+   service** (§8.4), then **`mat_key` on assembly components:** a migration adds the material pick fields
    (`mat_key`, `mat_manufacturer`, `mat_locked`) to `assembly_component`, nullable; `COMPONENT_COPY_FIELDS` carries them
    on save-as and apply; apply resolves the price through §9.3's order at apply time instead of carrying a frozen
    `unit_price` only (the frozen price stays as the fallback where no key is set, so every existing assembly behaves as
    before). The app's component dialog shows the price-list picker on an assembly too (`canPick` no longer needs a
    project). This is `materials_tasks.md` item "assembly components gain `mat_key`", not built before.
-2. **Where-used:** `GET …/assembly/{uuid}/usage` returns the items and projects that carry it, modelled on the
+2. **Built 2026-12-30 (D-1571).** **Where-used:** `GET …/assembly/{uuid}/usage` returns the items and projects that carry it, modelled on the
    classification usage route. Exact from Phase 2 on through a new nullable `takeoff_item.applied_assembly_uuid` set by
    apply; items placed earlier are matched by the stored name (`applied_assembly`), marked approximate.
 3. **`propose_assembly`** takes one of three forms, with the formula rules of §9.4's language below:
@@ -900,7 +901,7 @@ engines; the later phases hold work that does not shrink the same way, so the fa
 | Piece | Days | The hard part |
 |---|---|---|
 | First push: the command layer (item fields, sub-items, components, spreads) and the assembly service lifted out of `routes.py`, routes thin, app unchanged, full QT and smoke | 1–1.5 | 1,203 lines of assembly route logic moved without a behaviour change; proved by the QT |
-| `mat_key` on assembly components (additive migration), where-used, `applied_assembly_uuid` | 0.75–1 | apply must price as before where no key is set |
+| `mat_key` on assembly components (additive migration), where-used, `applied_assembly_uuid`: **built 2026-12-30 (D-1571)** | 0.75–1 | apply must price as before where no key is set |
 | Change sets: tables, `propose_estimate_changes`, `list_change_sets`, `withdraw_change_set`, the kinds of §9.2, auto pricing, the accept and undo through the commands, the QT rows | 1–1.5 | each kind equals the hand-made edit, to the cent |
 | Proposed assemblies: pending `assembly_template` rows, `propose_assembly` (new, edit, from item), `get_assembly`, `list_assemblies` with sub-items, the formula checks in both engines | 1–1.5 | the edit form against a live assembly |
 | Runner v0 and `worker-agent` (new images under the bench rules), `get_estimate_summary`, `check_estimate`'s runner parts, `preview_estimate_changes`, `run_calculate` | 1.5–2.5 | **the price-effect preview**, computed the way the app would before anything is applied; two new containers on the bench |
