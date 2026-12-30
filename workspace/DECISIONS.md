@@ -44006,3 +44006,117 @@ the usage route answers.
   the same way, through the same copy.
 - MCP impact: none (no tool reads or writes a template's components yet; `list_assemblies` with components and
   `propose_assembly` come with D-1568's later steps).
+
+### D-1572 — Change sets built: `agent_change_set` and `agent_change`, the tools `propose_estimate_changes`, `list_change_sets` and `withdraw_change_set`, the kinds of §9.2 accepted and undone through the commands, `via` on item history, "View and suggest changes" on consent and the owner's switch wired (2026-12-30; F58 Phase 2, plan §9.1 to §9.3 and §9.7; follows D-1551, D-1567, D-1569; contract 1.1.0)
+
+**Status:** decided and built 2026-12-30: the Phase 2 piece after `mat_key` and where-used (D-1571). Migration
+`d1572b7c3e90` first, then the api, then the app; the smoke's record is in `mcp_phase2_tasks.md`.
+**Area:** Estimating, Takeoff, F58
+
+**Context.** D-1551 made every AI write a proposal a person accepts in IntelCost, D-1567 narrowed the writes to the
+estimate on a takeoff people made, and D-1569 let one change set cover the whole project or several bid packages. The
+plan (§9.1 to §9.3) names the tool, the tables, the kinds and the capability each accept asks. Building it needed the
+details the plan left open: the exact shape of the rows, what each change keeps for its undo, how the accept and undo
+reach the commands, how `via` is recorded, which access and switch gate a write, and what the quantity table proves
+before runner v0 exists.
+
+**Decision.**
+
+1. **Two tables, schema only (migration `d1572b7c3e90`, additive).** `agent_change_set`: the workspace and project,
+   the grant and user that proposed it, the app's name, `run_uuid`, `workflow_key` and `workflow_version` (null until
+   Phase 3 fills them), `scope_kind` (`project` or `packages`) with `scope_packages` (the named package uuids), a title
+   of at most 120 characters, `status` (`pending`, `accepted`, `partly_accepted`, `rejected`, `withdrawn`, `undone`),
+   the counts (`changes`, `accepted`, `rejected`), and who closed it and when. `agent_change`: its set and position,
+   `kind`, `target_uuid` and `target_label` (the item, component, price or crew it is about, named as it was at
+   proposal), `package_uuid` (the item's bid package at proposal; the project's default package for an item with none,
+   D-1539; null for a workspace-wide kind), `payload`, `flags` (`missing_price`, `no_crew`), `pricing` (the price the
+   normal order resolved at proposal, with its source and basis; never applied), `affects_every_project`, `capability`
+   (the one the accept asks), the AI's `note`, `before` and `after` (filled at accept), `state` (`pending`, `accepted`,
+   `rejected`), and who decided it and when. `takeoff_item_event` gains a nullable `via` JSONB.
+2. **One write tool, `propose_estimate_changes`** (`intelcost.write`; not read-only, not destructive, not idempotent):
+   a project, a title, the bid packages it covers (by uuid, exact name or path; none means the whole project) and up to
+   500 changes `{kind, target, payload, note}`. Each change is checked for shape before anything is stored: the target
+   exists in the project and is not locked (D-06), its package is inside the set's scope (`409 outside_bid_package`,
+   naming the item, its package and the set's packages), a formula evaluates in the api's engine against an environment
+   where every name resolves (so only a syntax error, an unknown function or an unknown unit refuses), a unit is one
+   `takeoff/units.py` knows, an assembly, classification node, price list item or crew named exists, and the capability
+   the accept will ask is one the proposing person holds (`403 not_allowed`, the capability named). A material with a
+   price pick or a `mat_key` is priced through the normal order (D-1528 2, D-1531) and the change carries the result as
+   `pricing`; no price found flags `missing_price`; a typed `unit_price` reads as `typed`; a labour component with no
+   crew flags `no_crew`. Nothing is applied. Limits: 500 changes a set (the schema), 20 pending sets per person and
+   project (`409 too_many_pending`), and a write bucket of 30 calls a minute per grant (`agent_rate_writes_per_minute`),
+   spent by every tool that is not read-only. The set is announced as `agent.change_set.changed` on the project topic.
+3. **`list_change_sets`** (`intelcost.read`): the caller's own sets across the connection's usable workspaces, newest
+   first, by project and status, in pages; with one `change_set` named it returns that set with every change and its
+   state. **`withdraw_change_set`** (`intelcost.write`, destructive, idempotent): the caller's own pending set becomes
+   `withdrawn`; a set already decided answers `409 not_pending`. No tool accepts (D-1551).
+4. **The kinds, their payloads, what each accept does and what its undo lands.** Every accept and undo goes through
+   the command layer of D-1557 (`takeoff/commands.py`, `estimate/commands.py`) or the assembly, materials and crew
+   services the matching route calls, so the presence claim (D-32), the history row, the folder codes and the realtime
+   notices are the ones a hand edit makes.
+
+   | Kind | Target and payload | Accept | Undo |
+   |---|---|---|---|
+   | `sub_items` | the item; `sub_items`: the whole list as `PUT …/sub-items` takes it (`uuid`, `name`, `formula_text`, `unit`, `classification_ref_id`) | `commands.set_sub_items` | the list before, through the same command (a deleted sub-item comes back as a new row) |
+   | `cost_components` | `op` `add` (target the item; `component`: the fields of `ComponentSave`, a `material_pick` allowed), `update` (target the component; the fields to change) or `remove` (target the component; `choice` and `keep` as `/remove` takes them) | `commands.add_component`, `update_component`, `delete_component` | add: `delete_component`; update: `restore_component` (new in `estimate/commands.py`: the fields before, price fields included); remove: `add_component` with the component's fields before (a new row) |
+   | `apply_assembly` | the item; `assembly` by uuid or exact name | `assembly/service.apply_assembly` | the sub-items before through `set_sub_items`, the copied components deleted, the line's rates and the applied-assembly marks restored; a shared machine the apply made stays and is named in the result |
+   | `price_pick` | the component; `material_pick` | `commands.update_component` with the pick | `restore_component` (the exact price fields before, the snapshot included) |
+   | `price_list_item` | a price list item, or none for a new one; the fields of `PriceIn` | `materials/service.save_price` on the workspace's lists | new: `delete_price`; changed: `save_price` with the item as it was |
+   | `classification` | the item; `classification` by uuid or code | `commands.update_item` | `update_item` with the node before |
+   | `crew_production` | the item; `component` (a labour component of it) with `crew`, `production_rate`, `production_basis`, `crew_day_hours`, and or `spread` (the fields of `SpreadFields`) | `commands.update_component` and `set_spread` | `restore_component`; the spread before through `set_spread`, or `delete_spread` when there was none |
+   | `workspace_crew` | a workspace crew, or none for a new one; `CustomCrewIn` or `CustomCrewUpdate` | `crew_settings.create_crew` or `update_crew` | new: `delete_crew`; changed: `update_crew` with the fields before |
+
+   The capability each accept asks is §9.2's: `canEditTakeoff` for `sub_items`, `classification` and
+   `apply_assembly` (its rates and components only with `canEditEstimates`, the route's rule); `canEditEstimates` for
+   `cost_components`, `price_pick` and `crew_production`; `canManageWorkspaceLibrary` for `price_list_item` and
+   `canManageWorkspace` for `workspace_crew`, both marked "affects every project". `assembly_new`, `assembly_edit` and
+   `assembly_from_item` come with the proposed-assemblies piece (D-1568).
+5. **Accept, reject and undo are app routes,** on the person's own session, under
+   `…/project/{p}/agent/change-set`: the project's sets (pending by default) with their changes, grouped by package
+   on the client; `accept` and `reject` with the changes named or every pending one; `undo` of an accepted set. A call
+   is all or nothing: a change refused at accept (its item moved out of the scope, `409 outside_bid_package` again; a
+   lock; a presence claim) rolls the whole call back and names the change. Accept-all skips the changes the person may
+   not accept and reports them; a named one they may not accept is refused `403`. Reject asks `canEditTakeoff` or
+   `canEditEstimates`. The set's status follows its changes: every one accepted is `accepted`, some `partly_accepted`,
+   every one rejected `rejected`; undo of an accepted or partly accepted set lands each accepted change's undo in
+   reverse order and marks the set `undone`. "Review AI work" (the screen, §9.6) is the later piece; until it lands the
+   routes are driven by hand and by the quantity table.
+6. **`via`.** The accept and undo routes set `history.VIA` for the request (a `ContextVar`, as `REPLAYED_AT`), and
+   every `takeoff_item_event` row written in that request carries `via` (`app`, `grant`, `change_set`, `change`,
+   `proposed_by`; `run` and `workflow` from Phase 3), so the item's history says which AI app proposed the change and
+   who accepted it. One audit row per call (`agent.change_set_accepted`, `agent.change_set_rejected`,
+   `agent.change_set_undone`) carries the same `via` and the counts. `ItemEventRead` gains `via` (additive).
+7. **Access and the switch.** Consent offers "View only" and "View and suggest changes" (`access` `suggest`, scope
+   `intelcost.read intelcost.write`; the grant's access is shown in `get_account`, Settings and the admin's table).
+   A write tool is listed only to a grant with the write scope (`tools/list` filters on scope, as before) and refuses
+   with `suggest_off` in a workspace whose owner has not turned "Allow suggested changes" on; the api's setting write
+   takes `suggest_allowed` (turning it off withdraws nothing: pending sets stay, and no new one can be proposed). The
+   app's consent page gains the choice and the Settings switch is wired. Both were planned with §9.6; they come here
+   because nothing else can exercise a write tool on the bench or let a tester try one.
+8. **What the quantity table proves now (§9.7, this piece).** A new drive, `drives/qt-changes-d1572.py`, on its own
+   throwaway through the real sign-in with `suggest`: a pending set leaves an item's sub-items, components, spread and
+   classification byte-identical; the set accepted equals the same edits made by hand on a twin item (a sub-item list,
+   a material component with a price pick, a labour component with a crew and production, a classification, a spread,
+   an applied assembly); its undo restores the before state; a scope that leaves the item out is refused
+   `outside_bid_package`; a second set is withdrawn; the throwaways are removed. The two engines read those stored
+   inputs and nothing else, so identical inputs mean identical lines and totals in both; the direct comparison of totals
+   (§9.7's fourth row) comes with runner v0, the first thing that computes a total on the api side (§9.5).
+9. **Contract 1.1.0 for this piece.** The plan's "Phase 2 is 1.1.0" becomes one minor bump per additive piece:
+   1.1.0 here (tools 24, 26, 27), the proposed-assemblies piece and runner v0 bump again. No tool is removed or renamed.
+
+**Consequences.**
+- Migration `d1572b7c3e90` (two tables, one column). Api: `agent/models.py` (`AgentChangeSet`, `AgentChange`),
+  `agent/changes.py` (the service: shape checks, pricing, propose, list, withdraw, accept, reject, undo, the kinds),
+  `agent/tools/changes.py` (the three tools), `agent/tools/__init__.py`, `agent/app_routes.py` and `agent/schemas.py`
+  (the review routes and their reads; `Access` gains `suggest`; the setting write gains `suggest_allowed`),
+  `agent/consent.py` and `agent/grants.py` (`ACCESS_SUGGEST`, `set_suggest_allowed`), `agent/access.py`
+  (`SUGGEST_OFF`), `agent/limits.py` (`write`), `agent/guide.py` (access-aware instructions, the `changes` topic),
+  `agent/tools/account.py` (the real access), `agent/registry.py` (`SERVER_VERSION` 1.1.0, an object schema builder),
+  `agent/contract.json`, `estimate/commands.py` (`restore_component`), `takeoff/history.py` (`via`, `VIA`),
+  `audit/service.py` (three actions), `config.py` (`agent_rate_writes_per_minute`), `models_registry.py`. App:
+  `pages/OAuthConsent.tsx` (the access choice), `pages/SettingsAiAgents.tsx` (the switch), `features/agent/api.ts`.
+  Infra: `drives/qt-changes-d1572.py`; its line in `quantity-table.sh` is a gate-script edit, shown to the founder as a
+  diff and saved only on his yes (D-1563), so the drive is committed first and the line follows.
+- MCP impact: new tool (three: `propose_estimate_changes`, `list_change_sets`, `withdraw_change_set`); contract 1.1.0.
+- Plan §9.1 (the limits, the routes), §9.6 (consent and the switch built here), §9.7 (what is proved now) and the
+  contract-versions paragraph are amended; D-1551's "no accept tool, ever" stands.

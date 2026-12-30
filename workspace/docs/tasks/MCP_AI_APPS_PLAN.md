@@ -257,8 +257,9 @@ grants. "View and suggest changes" also needs the owner's "Allow suggested chang
 parts live on inside `propose_estimate_changes`; its points and name parts are parked), `list_ai_batches`,
 `undo_ai_batch`, `delete_ai_items`.
 
-**Contract versions (D-1550).** 1.0.0 holds tools 1 to 20 (built). Phase 2 is 1.1.0 (tools 21 to 28, and additive
-outputs on 12, 13, 16, 18, 19). Phase 3 is 1.2.0 (tools 29 to 33). No tool is removed or renamed.
+**Contract versions (D-1550, D-1572 9).** 1.0.0 holds tools 1 to 20 (built). Phase 2 bumps once per additive piece:
+**1.1.0 holds tools 24, 26 and 27 (change sets, built 2026-12-30)**; the proposed-assemblies piece and runner v0 (with
+the additive outputs on 12, 13, 16, 18, 19) bump again. Phase 3 follows (tools 29 to 33). No tool is removed or renamed.
 
 **Server instructions.** The MCP `initialize` result (and `server/discover`) carries short instructions: start with
 `get_account` and `get_guide`; the takeoff is the person's, read it before proposing; preview before proposing; propose,
@@ -410,6 +411,16 @@ accept tool") now applies to change sets and proposed assemblies (§9).
 - **Limits.** 500 changes per change set, 20 pending change sets per user and project; the write rate limit of §11.7.
 - **Previews may include pending change sets,** marked as previews (`get_estimate_summary`, `preview_estimate_changes`).
   Exports and the Estimating tab do not.
+- **Built 2026-12-30 (D-1572).** Migration `d1572b7c3e90` (the two tables as above, `scope_packages` holding the named
+  packages' uuids and names, `flags`, `pricing`, `affects_every_project` and `capability` on each change; `via` on
+  `takeoff_item_event`). The tools: `propose_estimate_changes` (24; the checks of D-1572 2, nothing priced by runner v0
+  yet: a material pick or `mat_key` is priced through the normal order at proposal and carried as `pricing`, `missing_price`
+  and `no_crew` are flags), `list_change_sets` (26; the caller's own sets, one in full) and `withdraw_change_set` (27).
+  Limits as written, plus a write bucket of 30 calls a minute per grant (`agent_rate_writes_per_minute`). The person's
+  side is the app routes under `…/project/{p}/agent/change-set`: the project's sets **with their changes** (pending by
+  default; `?status=` one state or `all`), one set, `accept`, `reject` and `undo`, each all or nothing, accept-all skipping
+  what the person may not accept and reporting it. `history.VIA` (a `ContextVar`) marks every item event the accept and
+  undo write; one audit row per call. Realtime `agent.change_set.changed` on the project topic.
 
 ### 9.2 Kinds, and the capability the accept asks
 
@@ -527,8 +538,11 @@ Waste and rounding are component fields (`wastage_pct`, `round_to`), not formula
 - **Proposed assemblies:** §9.4 step 4.
 - **Realtime:** `agent.change_set.changed` keeps the list and the Estimating tab in step; an accepted change reaches the
   open tab through the item events.
-- **Consent and Settings:** "View and suggest changes" appears on consent; the owner's "Allow suggested changes" switch
-  is wired (today greyed "Coming soon"); a View-only grant sees no write tool.
+- **Consent and Settings (built 2026-12-30, D-1572 7):** consent offers "View only" and "View and suggest changes" (the
+  least to start with); the owner's "Allow suggested changes" switch is wired (off, every write tool refuses `suggest_off`
+  and the connection reads only; nothing is withdrawn); a View-only grant sees no write tool. The screen itself (the list,
+  the grouping, Accept and Reject, Undo) is the later piece; until it lands the routes are driven by hand and by the
+  quantity table.
 
 ### 9.7 What the quantity table proves (D-1550, amended)
 
@@ -541,6 +555,14 @@ Waste and rounding are component fields (`wastage_pct`, `round_to`), not formula
   the accept.
 - `run_calculate` on the quantity table's earthwork copy equals the Calculate button's lines.
 - The rows withdraw or undo what they made at the end.
+- **Proved since 2026-12-30 (D-1572 8, `drives/qt-changes-d1572.py`):** on a throwaway through the real sign-in with View
+  and suggest changes, a pending set leaves the item byte-identical; the set accepted equals the same six edits made by
+  hand on a twin item (a material component added with a price pick, a price pick, a labour component's crew and
+  production with a spread, a classification, an applied assembly, a sub-item list); its undo restores the before
+  state; `suggest_off` before the owner's switch; a scope that leaves the item out is refused `outside_bid_package`; a
+  second set is withdrawn (idempotent), its workspace crew never made; the throwaways are removed. The two engines read
+  those stored inputs and nothing else, so identical inputs are identical lines in both; the direct comparison of totals
+  (the fourth row above) comes with runner v0, the first thing that computes a total on the api side.
 
 ### 9.8 The `founder-active.sh` fix (D-1565 3, in this phase)
 

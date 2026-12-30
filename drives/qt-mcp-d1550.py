@@ -16,7 +16,8 @@ that misses its section (409), and that refusal is its row.
 
 The sign-in is the real one: the client registered (RFC 7591), /oauth/authorize, the consent read while the workspace's
 AI apps are off (`apps_off`), the owner's switch turned on, consent approved View only, the code exchanged with its PKCE
-verifier. Then over the MCP endpoint at protocol 2026-07-28 (stateless): tools/list names the contract's 20 tools;
+verifier. Then over the MCP endpoint at protocol 2026-07-28 (stateless): tools/list names the contract's read tools (a
+View only grant sees no write tool, D-1572; the write tools are the change-set rows' drive, qt-changes-d1572.py);
 list_takeoff_items lists every stored item, none stale; get_takeoff_item, for each named row, gives the same quantity
 and unit, and each mark's points in sheet points (the stored point times the page, 2 places), its deduct flag and its
 own measure (the api's engine on that shape at the sheet's scale, 4 places). Those reads stay under the 120 calls a
@@ -438,7 +439,9 @@ async def run(out: Any) -> int:
             return dict(result["structuredContent"])
 
         r = await mcp("tools/list")
-        check("mcp-tools-list", sorted(t["name"] for t in r.json()["result"]["tools"]), sorted(contract["tools"]))
+        # A View only grant lists the contract's read tools; the write tools stay out of its sight (D-1572 7).
+        readable = sorted(name for name, tool_ in contract["tools"].items() if tool_.get("scope", "intelcost.read") == "intelcost.read")
+        check("mcp-tools-list", sorted(t["name"] for t in r.json()["result"]["tools"]), readable)
 
         listed: dict[str, dict[str, Any]] = {}
         cursor = None
