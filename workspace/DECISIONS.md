@@ -43659,12 +43659,14 @@ image mode stays in the browser").
    whatever `founder-active.sh` reports. **Finding, for the record:** `founder-active.sh` recognises founder activity by
    requests to `/api/workspace/<a founder workspace>` and to the protected projects in the api log; MCP calls go to
    `/mcp`, and his test workspace is an `fx.*` one, not a founder workspace, so his MCP testing is invisible to the gate.
-   Today his word covers it. Options, none chosen: (i) list his test workspace under the guard list's
-   `founder_workspaces`, which makes his app-screen activity there count, but still not `/mcp`; (ii) teach
-   `founder-active.sh` to count `/mcp` requests, or read `agent_call_log`, for a founder-listed account. The hook's
-   verdict depends on `founder-active.sh`, so the session shows a diff and waits before changing it, as D-1563 asks for
-   the gate scripts.
+   Today his word covers it. **The fix he chose (2026-12-30, no build now):** when `founder-active.sh` is fixed, any
+   `/mcp` request on the bench counts as founder activity, whoever makes it; it is not tied to a grant or a listed
+   workspace (the bench's MCP callers are the founder and the session's smokes, and a smoke waiting on itself costs
+   nothing). Not chosen: listing his test workspace under `founder_workspaces`, which would count his app-screen
+   activity but still not `/mcp`. The hook's verdict depends on `founder-active.sh`, so when the fix is built the
+   session shows the diff and waits for his yes, as D-1563 asks for the gate scripts.
 
 **Consequences.** Plan §8.5, §12.2 and §12.3, the Phase 1 task file (Tunnel, Left) and the Abdullah note §6 carry the
-lines. The guard list's `keep_workspaces` entry for his test workspace (D-1562) was shown to him as a diff and waits for
-his yes; it is recorded here when saved.
+lines. The guard list's `keep_workspaces` entry for his test workspace (D-1562) was shown to him as a diff and saved on
+his yes at 12:59 UTC, 2026-12-30: the account purge keeps the workspace from now on. The guard list digest did not
+change, since it covers the protective tables and not `keep_workspaces`.

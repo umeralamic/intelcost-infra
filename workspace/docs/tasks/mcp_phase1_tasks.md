@@ -202,7 +202,9 @@ claude.ai and ChatGPT on staging instead; the script stays unused and its prereq
 - Phase 2 onwards: plan only (re-estimated 2026-12-30, plan §16.1). Before runner v1: the image-mode Auto Count
   placement note for his decision (D-1565 2, plan §8.5).
 - His claude.ai and ChatGPT tests: on staging after the merge, not through the bench tunnel (D-1565 1).
-- The guard list's `keep_workspaces` entry for his test workspace `81f13c89…`: shown to him as a diff on 2026-12-30,
-  waiting for his yes.
 - While his own test runs (from his message of 2026-12-30 until he says he is done): no api or app save, reload or
-  restart, whatever `founder-active.sh` reports (D-1565 3).
+  restart, whatever `founder-active.sh` reports (D-1565 3). The fix he chose for later, not built: any `/mcp` request on
+  the bench counts as founder activity.
+
+Done 2026-12-30, 12:59 UTC: the guard list's `keep_workspaces` holds his test workspace `81f13c89…` (the diff shown, his
+yes, saved exactly as shown; the account purge keeps it).
