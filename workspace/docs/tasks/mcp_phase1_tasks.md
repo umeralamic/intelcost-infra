@@ -214,20 +214,28 @@ cards with `data-connect-group`, `data-connect-status` and `data-connect-plan`, 
 data-connect-developers>` with Claude Code, Codex, Cursor, Gemini CLI and Copilot in VS Code; no Grok) and
 `src/pages/SettingsAiAgents.tsx` (the anchor effect opens the fold when the hash names a developer tool). The api is
 untouched: `_APPS` and the connect links stay, `#gemini` and `#copilot` now land on the chat apps.
-`app-apply.sh check` on the stage passed at 13:52 UTC (`CHECK tsc=0 eslint=0 files=2 removes=0`, pass
-`e77fcaca3acd2f886b3d`; a pass lives 30 minutes and is keyed to the app's tree, so the check runs again just before the
-apply). **Apply and commit wait for his "done testing" (D-1565 3):** the apply reloads the app's dev server. Then
-`gate-commit.sh app` on `f58-mcp`, nothing pushed.
+`app-apply.sh check` on the stage passed at 13:19 UTC (`CHECK tsc=0 eslint=0 files=2 removes=0`, pass
+`e77fcaca3acd2f886b3d`; a pass lives 30 minutes and is keyed to the app's tree). **Applied on his word** ("apply now,
+app only; the api stays untouched") once the activity check turned quiet, at 13:41:20 UTC: the dev server took both
+files by HMR at 13:41:19 and 13:41:21 UTC, no restart. The api was not touched.
 
-**Smoke to run after the apply** (guarded browser, a throwaway owner): Settings › AI agents shows the four chat cards in
-order with their plan lines, Copilot with "Coming soon", no Grok, "For developers" closed by default and holding five
-tools; `#claude-code` in the URL opens the fold and scrolls to Claude Code; the address Copy button works.
+**Smoke (hard rule 8, setup recorded per D-1321), 13:47–13:50 UTC, passed.** Guarded browser (guard list
+`d562fd54…`, browser 26072), session server on 5199, a fresh throwaway owner `fx.equip.20261230134702` with the
+workspace `fx.ux.20261230134730` made in the browser (the first two sign-ins failed with 401 because the helper reused
+the morning's purged throwaway; its memory was cleared). Settings › AI agents: the four chat cards in order, each with
+its plan line and numbered steps (Claude 3, ChatGPT 4, Gemini 3) and no snippet; Copilot with the "Coming soon" badge
+and its wait-on text; no Grok anywhere in the section; the address `http://localhost:8000/mcp` with Copy ("Address
+copied"); "For developers" closed by default, holding Claude Code, Codex, Cursor, Gemini CLI and Copilot in VS Code with
+one snippet each; opening the page at `#claude-code` opened the fold and scrolled Claude Code to the top; the summary
+closes and opens the fold again. Two screenshots taken and deleted after the report. The throwaway is purged by name
+after his test (a purge is a command inside the api container).
 
 ## Left
 
 - The founder's own test, then his "merge" (D-1557).
-- The setup UX change (D-1566): apply through `app-apply.sh`, smoke, `gate-commit.sh app`, once he says he is done
-  testing.
+- The setup UX change (D-1566) is done: applied 13:41 UTC, smoked, committed on `f58-mcp` as app `3e9c1f9`
+  (gates lint, typecheck, build all 0; pass stamp `app-c778737424cc`). Left of it: purge the smoke's throwaway
+  `fx.equip.20261230134702` by name once his test is done.
 - Phase 2 onwards: plan only (re-estimated 2026-12-30, plan §16.1). Before runner v1: the image-mode Auto Count
   placement note for his decision (D-1565 2, plan §8.5).
 - His claude.ai and ChatGPT tests: on staging after the merge, not through the bench tunnel (D-1565 1).

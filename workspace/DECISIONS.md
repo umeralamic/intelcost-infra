@@ -43673,9 +43673,10 @@ change, since it covers the protective tables and not `keep_workspaces`.
 
 ### D-1566 — "How to connect" lists the chat apps first, in plain language with the plan each needs; developer tools fold away; only apps that take a custom server today are listed
 
-**Status:** decided by the founder, 2026-12-30 ("F58 setup UX change"). Built on `f58-mcp`: staged and checked the same
-day, applied and committed when his own test is done (D-1565 3). The same order carries to the "Connect an AI app" menu
-and the intelcost.io/mcp setup page when they are built.
+**Status:** decided by the founder, 2026-12-30 ("F58 setup UX change"). Built on `f58-mcp`: staged and checked, then
+applied on his word at 13:41 UTC the same day (app only, the api untouched while his test ran), smoked, and committed
+as app `3e9c1f9`. The same order carries to the "Connect an AI app" menu and the intelcost.io/mcp setup page when they
+are built.
 **Area:** Frontend, F58
 
 **Context.** IntelCost's users are mostly non-coders. Settings › AI agents' "How to connect" listed Claude, ChatGPT, then
