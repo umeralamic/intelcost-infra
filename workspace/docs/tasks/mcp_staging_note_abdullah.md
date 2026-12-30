@@ -91,4 +91,6 @@ column changes. It will be folded into the push's one migration file as usual.
 
 ## 6. After it is on
 
-Umer connects one AI app with a test account on staging and drives the checks in the plan (§16) before production.
+Umer connects one AI app with a test account on staging and drives the checks in the plan (§16) before production. His
+own claude.ai and ChatGPT tests run on staging too, not through a bench tunnel (D-1565), so staging is where §3's
+variables are first exercised end to end.

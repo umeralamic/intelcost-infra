@@ -43634,3 +43634,37 @@ while the script's working copy differs from its committed one in infra, so only
 push. (ii) `gate-push.sh` writes a one-time stamp naming the branch before its push, and a git `pre-push` hook in each
 repo (versioned in infra, installed by `workspace-mirror.sh`) refuses a push without it. (iii) Both. Each is a hook or
 gate-script change, so it goes through D-1563.
+
+### D-1565 — F58 after the review: no bench tunnel for now, the claude.ai and ChatGPT tests move to staging; Phase 2's image-mode Auto Count placement is the founder's call
+
+**Status:** decided by the founder, 2026-12-30, in his message after the review round (D-1562 to D-1564), while his own
+Phase 1 test through Claude Code was under way on the bench.
+**Area:** F58 AI apps over MCP; bench working rules
+
+**Context.** The review round left him two open threads: the Cloudflare tunnel that would let claude.ai reach the bench
+(plan §12.2; `mcp-tunnel.sh` built and never started; its unmet prerequisites listed in the Phase 1 task file), and the
+hardest part of the Phase 2 re-estimate, image-mode Auto Count in Node (plan §16.1, "it may end as vector in the runner,
+image mode stays in the browser").
+
+**Decision.**
+1. **No tunnel for now.** He tests claude.ai and ChatGPT against staging, after the merge and Abdullah's setup (plan
+   §12.3; the Abdullah note §3 and §6), not against the bench. `mcp-tunnel.sh` stays in infra unused, and its
+   prerequisites (cloudflared, a named tunnel, DNS for `mcp-bench.intelcost.io`, the env file) stay unmet on purpose.
+2. **Phase 2: where image-mode Auto Count runs is his decision, not the builder's.** Before runner v1 is built, the
+   session puts to him, in one short note, the two placements (in the runner on the server, or browser-only with vector
+   mode alone in the runner), what each costs, and what each means for scanned sheets, where image mode is the only Auto
+   Count that works at all because a scan has no vectors. He decides. The §16.1 fallback is a choice to put to him, never
+   a call the session makes alone.
+3. **While he tests, nothing reloads.** From his message until he says he is done: no api or app save, reload or restart,
+   whatever `founder-active.sh` reports. **Finding, for the record:** `founder-active.sh` recognises founder activity by
+   requests to `/api/workspace/<a founder workspace>` and to the protected projects in the api log; MCP calls go to
+   `/mcp`, and his test workspace is an `fx.*` one, not a founder workspace, so his MCP testing is invisible to the gate.
+   Today his word covers it. Options, none chosen: (i) list his test workspace under the guard list's
+   `founder_workspaces`, which makes his app-screen activity there count, but still not `/mcp`; (ii) teach
+   `founder-active.sh` to count `/mcp` requests, or read `agent_call_log`, for a founder-listed account. The hook's
+   verdict depends on `founder-active.sh`, so the session shows a diff and waits before changing it, as D-1563 asks for
+   the gate scripts.
+
+**Consequences.** Plan §8.5, §12.2 and §12.3, the Phase 1 task file (Tunnel, Left) and the Abdullah note §6 carry the
+lines. The guard list's `keep_workspaces` entry for his test workspace (D-1562) was shown to him as a diff and waits for
+his yes; it is recorded here when saved.

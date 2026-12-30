@@ -462,6 +462,12 @@ In the app, Undo batch can also remove the batch's accepted items, after a confi
 - **Two steps:**
   - runner v0 (`src/lib/estimate` only: estimate totals, computed line costs, Needs attention) comes first in Phase 2
   - runner v1 (Auto Count vector and image, Auto Trace, boundary) follows
+- **Image-mode Auto Count: the founder's call before runner v1 (D-1565).** Before runner v1 is built, the session puts to
+  him, in one short note, where image mode runs: in the runner (on the server), or browser-only, with vector mode alone in
+  the runner. The note gives the cost of each and what each means for scanned sheets: a scan has no vectors, so image mode
+  is the only Auto Count that works on it, and browser-only means an AI app cannot count symbols on a scanned sheet from
+  the server; the AI would have to ask the user to run the count in the open browser, or say so and stop. He decides; the
+  builder never settles it alone, and §16.1's "image mode stays in the browser" is one of the two options, not a default.
 
 **What runs where:**
 
@@ -695,6 +701,9 @@ The zip is built with the api and never committed (D-1259).
   - It stops itself after 60 minutes.
   - The morning report lists a tunnel left running.
 - **The sign-in gate stays on:** invite-only registration and D-1473.
+- **Not now (D-1565, 2026-12-30).** The founder tests claude.ai and ChatGPT on staging instead (§12.3). The script stays
+  in infra unused; its prerequisites (cloudflared, a named tunnel, DNS for `mcp-bench.intelcost.io`, the env file) are
+  listed in the Phase 1 task file and stay unmet on purpose.
 
 ### 12.3 Staging
 
@@ -706,6 +715,8 @@ The zip is built with the api and never committed (D-1259).
 - **Staging tokens never work on production** (5.3).
 - **Phase 1 on staging needs no `worker-agent` and no runner** (D-1557). The staging box must consume the `ocr` queue for the
   scanned-sheet path; Abdullah confirms, since the worker layout lives in the box's deploy script.
+- **The founder's own claude.ai and ChatGPT tests run here (D-1565),** with a staging account, once Abdullah has set
+  §12.5's variables (`AGENT_TEST_ONLY` is false on staging, so no `fx.*` account is needed); not through a bench tunnel.
 
 ### 12.4 Production
 

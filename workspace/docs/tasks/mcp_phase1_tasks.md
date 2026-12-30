@@ -193,9 +193,16 @@ mcp-bench.intelcost.io`; the env file with `MCP_TUNNEL_NAME`, `MCP_TUNNEL_HOST`,
 `AGENT_ISSUER=https://mcp-bench.intelcost.io` (about a minute of api downtime), passes only `/mcp`, `/.well-known/oauth-*`
 and `/oauth/*`, prints "Add https://mcp-bench.intelcost.io/mcp in claude.ai (Settings > Connectors > Add custom
 connector)", and stops itself after 60 minutes; `stop` puts localhost back. The consent page opens on `localhost:5173`
-in his own browser, signed in as the `fx.mcptest.` account (AGENT_TEST_ONLY).
+in his own browser, signed in as the `fx.mcptest.` account (AGENT_TEST_ONLY). **Not now (D-1565, 2026-12-30):** he tests
+claude.ai and ChatGPT on staging instead; the script stays unused and its prerequisites stay unmet on purpose.
 
 ## Left
 
 - The founder's own test, then his "merge" (D-1557).
-- Phase 2 onwards: plan only (re-estimated 2026-12-30, plan §16.1).
+- Phase 2 onwards: plan only (re-estimated 2026-12-30, plan §16.1). Before runner v1: the image-mode Auto Count
+  placement note for his decision (D-1565 2, plan §8.5).
+- His claude.ai and ChatGPT tests: on staging after the merge, not through the bench tunnel (D-1565 1).
+- The guard list's `keep_workspaces` entry for his test workspace `81f13c89…`: shown to him as a diff on 2026-12-30,
+  waiting for his yes.
+- While his own test runs (from his message of 2026-12-30 until he says he is done): no api or app save, reload or
+  restart, whatever `founder-active.sh` reports (D-1565 3).
