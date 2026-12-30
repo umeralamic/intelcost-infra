@@ -136,7 +136,10 @@ Flow: AI app → `POST /mcp` 401 → `/.well-known/oauth-protected-resource` →
 workspace kept in `my_grants`), `schemas.py` (`removed_reason`, `active`), `models.py`, `capabilities.py` (QA roles on);
 app: `api.ts`, `capabilities.ts` (QA roles on), `SettingsAiAgents.tsx` ("Removed by a workspace admin", "Disconnected",
 the Disconnect dialog lists only live workspaces). Applied to the bench 11:26–11:27 UTC (`api-apply.sh` pass
-c7087a1dff90, `app-apply.sh` pass b46b66273e29).
+c7087a1dff90, `app-apply.sh` pass b46b66273e29). Committed on `f58-mcp` through `gate-commit.sh`, after the full QT
+passed (stamp `qt-7a849d3ed3de`, 344 rows, 124 MCP calls all right): api `881a1d2` (ruff, mypy, one alembic head,
+contract ok at 20 tools 1.0.0; pass stamp `api-24bc4f7eee56`) and app `7e4748e` (lint, typecheck, build; pass stamp
+`app-e37aac898b79`), both under gates hash `b89f8218…`. Nothing pushed.
 
 **Smoke (hard rule 8, setup recorded per D-1321).** Bench api and app working trees on `f58-mcp` with the fixes applied
 (11:26–11:27 UTC), guarded browser (guard list `d562fd54…`, browser 26072), session server on 5199, MCP Inspector 2.21.0
