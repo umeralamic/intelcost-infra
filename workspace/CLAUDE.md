@@ -90,6 +90,15 @@ No comparison against the legacy app before building a screen (D-1307): legacy i
    passed, and fix a failure before moving on. **Not covered by this rule:** the gates
    (lint, typecheck, build; ruff, mypy) and the **shared quantity table**
    (`intelcost-infra/quantity-table.sh`), which both run after every group or block.
+   **The MCP surface (F58, D-1550):** where the api has the AI apps feature (on `f58-mcp` until it is merged), its gates
+   include the **contract gate** (`python -m app.features.agent.contract --check`, run by `gate-commit.sh api`, so by
+   `gate-push.sh api`, and by `api-apply.sh check`): it compares the tool registry with `app/features/agent/contract.json`
+   and refuses a removed or renamed tool, a newly required input, a narrowed type, a removed enum value, a missing
+   title, annotation or description, and any change without a version bump (a breaking one needs a major). The quantity
+   table's **MCP rows** store the hand-worked shapes on a throwaway and read them back through the MCP endpoint after the
+   real sign-in. A change to an MCP tool is smoke-tested **by hand through Claude Code or MCP Inspector** against the
+   bench, not the Playwright MCP (the app's own screens keep theirs): its setup recorded (D-1321), its sign-in in the
+   guarded browser with an `fx.*` throwaway (D-1467, D-1473), and never the founder's default browser.
 9. **No competitor names in the repo (D-328).** No competitor's name, screenshot, UI text or
    feature name anywhere in the repos or the workspace files: code, comments, DECISIONS,
    specs, task files, commit messages, fixtures, file names. A decision states the
@@ -285,6 +294,10 @@ fixtures, test suites or test scripts. After each block, in this order:
    behaviour. Report it in one line, with a screenshot or two: what it drove, and whether it passed. A failure is
    fixed before moving on. Wait on what the page shows, never on a clock. **A smoke used as proof records its
    setup** (the copy's source and id, every input and rate typed, the build) so it can be repeated (D-1321).
+   A change to an MCP tool is driven through Claude Code or MCP Inspector instead (D-1550, hard rule 8).
+
+**MCP impact (D-1550 4).** Every feature report and every ✅ row in `FEATURES.md` carries one line: `MCP impact: none`,
+`new tool`, `changed tool` or `playbook update`.
 
 **The fixture suite is paused (D-1057):** no `fx-suite.sh` run on this laptop (release or alone) until the founder
 says so; it moves to the test laptop, and release to testers or main stays blocked until it passes there. Only the

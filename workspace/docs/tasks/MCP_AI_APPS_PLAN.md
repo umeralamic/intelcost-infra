@@ -1,12 +1,15 @@
 # AI apps over MCP: takeoff, estimating and playbooks from the user's own AI (plan)
 
-Dated 2026-12-29. **Plan only: nothing is built.**
+Dated 2026-12-29. **Phase 1 is being built** on the local branch `f58-mcp` (from 2026-12-29, D-1557). Phases 2 to 5 are
+still plan only.
 
 **Decisions.** The founder answered section 17 on 2026-12-29. The answers are logged as D-1543 to D-1558, and each section
 below names the one it follows. The plan keys were confirmed the same day (D-1552). One item stays open: the marketing deploy
 date, which blocks Phase 5 (D-1555).
 
-**When.** Phase 1's build waits until after the staging promotion, on the founder's prompt.
+**When.** Phase 1 is built now, without waiting for the staging promotion, on a local branch `f58-mcp` made from umer-dev
+in the app and the api. It stays off umer-dev until Phase 1 passes and the founder says merge, and `AGENT_ENABLED` is false
+unless set, so the code is dark if it ever merges early (D-1557).
 
 Feature F58 in FEATURES.md, 🗓 Planned.
 
@@ -95,11 +98,11 @@ Phase 2, "Follow the AI" moves the view to the sheet and region the AI is workin
 
 - **In the api.** A new feature package, `app/features/agent/`, holds the MCP endpoint, the tools, the OAuth server, the
   playbooks, the runs and the batches. `main.py` mounts it like the other routers.
-  - Use the official MCP Python SDK in stateless Streamable HTTP mode. Check the SDK version and its Python 3.14 support
-    against its current docs when building.
-  - Each tool call commits inside the call, before its result returns, and then drains realtime events. That follows
-    `commit_and_drain`. It never commits in a `yield` dependency (api trap 1), because the SDK's endpoint does not run
-    through `TransactionalRoute`.
+  - **Our own code, not the SDK (D-1560, replacing "use the official MCP Python SDK").** `app/features/agent/mcp.py` speaks
+    stateless Streamable HTTP with JSON responses: protocol 2026-07-28 without a handshake, and 2025-11-25, 2025-06-18 and
+    2025-03-26 through `initialize`. No new dependency, so no image rebuild on the bench.
+  - The endpoint runs through `TransactionalRoute` like every other router, so a tool call commits before its result
+    leaves (api trap 1). Write tools (Phase 2) drain realtime events after that commit, following `commit_and_drain`.
 - **Addresses:**
 
 | Environment | MCP endpoint | OAuth issuer | Consent page | Setup steps |
@@ -625,8 +628,9 @@ The zip is built with the api and never committed (D-1259).
    - Tools call commands and never the database (rule 6, D-03).
 2. **Owner switch and plan (D-1552).**
    - `canUseAiApps` is masked by plan: `professional` only, and Essentials is refused.
-   - Trials are included. The trial caps (`billing/caps.py`) and the AI rate limits (item 7) apply, and AI items count
-     toward a trial's measurement cap.
+   - Trials are included. The trial caps (`billing/caps.py`) and the AI rate limits (item 7) apply.
+   - An AI item counts toward a trial's measurement cap while it is pending or accepted. A rejected or undone AI item frees
+     its place in the cap again.
    - An expired trial or a lapsed subscription refuses every call with `subscription_inactive` and keeps the grants. Unlike
      the app, which stays view only (D-277 18), AI apps refuse reads too.
    - The owner's switches apply per workspace.
@@ -768,7 +772,7 @@ seen IntelCost.
 | Claude Team or Enterprise | An Owner adds the custom connector for the organization first; then each member connects with their own IntelCost login | Tokens per member, never shared | A member whose workspace has AI apps off gets a clear refusal |
 | Claude Code | `claude mcp add --transport http intelcost https://mcp.intelcost.io/mcp`, then `/mcp` | Loopback redirect on any port | Prompts show as slash commands |
 | ChatGPT | Developer mode or "Add custom MCP server" under Plugins | DCR or CIMD (`client.mode`) | Write tools ask for confirmation; images; production domain challenge |
-| Gemini CLI | `mcpServers` entry with `httpUrl` in `settings.json`, then `/mcp auth` | Loopback | |
+| Gemini CLI | `mcpServers` entry with `url` and `"type": "http"` in `settings.json` (`httpUrl` is deprecated), then `/mcp auth intelcost` | Loopback | |
 | Copilot | VS Code agent mode (`.vscode/mcp.json`, `"type": "http"`); Copilot Studio if the founder wants business users | Loopback (VS Code) | |
 | Cursor | `mcp.json` with `url`, sign-in from its MCP settings | Loopback | |
 | Grok | **Unsupported until it offers OAuth** (D-1558) | | Re-tested when it does |
@@ -937,7 +941,7 @@ re-estimated bottom-up.
 |---|---|
 | OAuth server: metadata, CIMD with its fetch hardening, DCR, authorize, consent page, approve endpoint, tokens with rotation and reuse detection, revoke, multi-workspace grants, migration | 3–4 |
 | Settings › AI agents: owner switches, your apps, all apps, per-workspace disconnect, How to connect | 1–1.5 |
-| MCP endpoint: SDK, per-call auth and context, transactions, rate limiter, call log, server instructions, scope filtering | 1.5–2 |
+| MCP endpoint: the protocol in our own code (D-1560), per-call auth and context, transactions, rate limiter, call log, server instructions, scope filtering | 1.5–2 |
 | Read tools 1–5, 10–13, 15–18 | 1–1.5 |
 | `view_sheet` (tiles, PyMuPDF fallback, marks, grid, caps) and `crop_symbol` | 1–1.5 |
 | `get_sheet_text`, the OCR job path, `get_job`, `find_legends` | 1–1.5 |
@@ -1075,7 +1079,9 @@ month per environment at small scale.
   - Phase 1's consent offers View only (D-1557)
   - the example phrase "Start my IntelCost runs." (D-1547)
   - the singular `/api/oauth/request/` (D-1543)
-- Phase 1's build waits until after the staging promotion, on the founder's prompt (D-1557)
+- Phase 1 is built now on a local branch `f58-mcp`, off umer-dev until Phase 1 passes and the founder says merge (D-1557;
+  this replaces the earlier "waits until after the staging promotion")
+- AI items count toward a trial's measurement cap while pending or accepted; a rejected or undone one frees the cap (D-1552)
 
 **Still open:** the marketing deploy date (D-1555).
 

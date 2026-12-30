@@ -43306,7 +43306,9 @@ same day. Plan only.
    - `capabilities.Plan` and `billing_plan.code` hold `essentials` and `professional`. Legacy's "pro" maps to `professional`,
      and nothing sits above it.
    - **Trials are included.** A workspace on trial counts as Professional. The trial caps (`billing/caps.py`) and the AI rate
-     limits apply, and AI items count toward a trial's measurement cap.
+     limits apply.
+   - **AI items and the trial's measurement cap** (the founder, 2026-12-29): an AI item counts toward the cap while it is
+     pending or accepted. A rejected or undone AI item frees its place in the cap again.
    - **An expired trial or a lapsed subscription refuses every call** with a clear error, `subscription_inactive`: "This
      workspace's IntelCost subscription is inactive. AI apps work again when it is renewed."
      - The grants are kept, so they work again on renewal without reconnecting.
@@ -43419,7 +43421,16 @@ the thinking.
 - **Phase 1's consent offers View only.** "View and suggest changes" appears with Phase 2's write tools. Confirmed by the
   founder, 2026-12-29.
 - **The push still goes through `gate-push.sh`,** when the founder says (push only when told).
-- **Phase 1's build waits until after the staging promotion,** on the founder's prompt (2026-12-29).
+- **Phase 1 is built now, without waiting for the staging promotion** (the founder, 2026-12-29; replaces "waits until after
+  the staging promotion"):
+  - It is built on a local branch, `f58-mcp`, made from umer-dev in the app and the api.
+  - It stays off umer-dev until Phase 1 passes and the founder says merge. Its commits are local only. Pushing
+    `f58-mcp` to the remote as a backup needs the founder's yes each time, and it is never merged by that push.
+  - A fix needed on umer-dev meanwhile: commit the F58 work, switch to umer-dev, fix, gate and push as normal, switch
+    back, and rebase `f58-mcp` on umer-dev. Each switch is reported.
+  - **Dark by default:** `AGENT_ENABLED` is false unless set, so the code is dark if it ever merges early.
+  - **Its migrations chain after umer-dev's head and only add** tables and columns that umer-dev's code ignores. A change
+    to an existing column or table stops and asks.
 
 ### D-1558 — Grok is unsupported until it offers OAuth (the founder, 2026-12-29; F58; follows D-1543)
 
@@ -43430,3 +43441,111 @@ the thinking.
 unsupported. The setup page and Settings › AI agents say so, and the Connect menu's Grok entry opens that note.
 
 **Consequences.** When Grok offers OAuth, it is tested like the other apps (the plan, section 13), and the note is removed.
+
+### D-1559 — "Use AI apps" is a role permission, and the consent page answers three refusals in place (the founder, 2026-12-29; F58 Phase 1; follows D-1552)
+
+**Status:** decided (the founder's F58 Phase 1 build message, 2026-12-29). Built on the local branch `f58-mcp`.
+**Area:** Auth, Backend, Frontend
+
+**Context.** D-1552 named `canUseAiApps` and `canManageAiApps` but not who holds them, and the plan's consent page only
+listed eligible workspaces, so a member whose workspace was not offered could not tell why.
+
+**Decision.**
+
+1. **A new capability, `canUseAiApps`, "Use AI apps",** in Role settings under "AI actions", beside "Run AI actions".
+   - **Built-in roles:**
+
+     | Role | Default | Can a workspace change it? |
+     |---|---|---|
+     | Owner | on | no (fixed role) |
+     | Admin | on | no (fixed role) |
+     | Estimator | on | yes |
+     | Takeoff | on | yes |
+     | Pricing | on | yes |
+     | QA Takeoff | off | yes |
+     | QA Pricing | off | yes |
+     | Collaborator | off | no (fixed role) |
+     | Viewer | off | no (fixed role) |
+
+     The two QA roles review rather than measure or price, so they start off, as they do for "Run AI actions". That is the
+     builder's reading of the founder's "estimator-type roles", for him to confirm or move.
+   - **Custom roles start off** until it is ticked in the matrix: a custom role is its own map, and a capability added later
+     is off for it until granted (F3-S7).
+   - **Masked by plan:** Essentials removes it, with "AI apps are on the Professional plan." An expired trial or a lapsed
+     subscription removes it too, and the MCP check reports `subscription_inactive` first (D-1552).
+   - **A role without it cannot connect,** because consent does not offer that workspace. **It is checked on every MCP
+     call,** so a role that loses it stops that member's grants at once, with the tool error `role_not_allowed`. The grant
+     is kept and works again if the role gets the permission back.
+2. **`canManageAiApps` (D-1552 item 2) is the owner's alone.**
+   - It is never grantable, like "Manage billing": the service drops it from an override or a custom role and the resolver
+     forces it off. The database constraint keeps naming only the first three forbidden capabilities, because F58 changes
+     no existing table (D-1557).
+   - It survives Essentials and an expired trial, so an owner can always turn AI apps off and disconnect. Turning them on
+     is refused while the plan or the subscription does not allow AI apps.
+3. **The consent page answers each refusal in place:**
+   - **AI apps off, and the member is the owner:** the owner's disclosure (the same words as the Settings confirm) and a
+     "Turn on AI apps" button right there. The page then carries on.
+   - **AI apps off, and the member is not the owner:** "AI apps are off in <workspace>. Only its owner, <name>, can turn
+     them on." The owner gets an in-app notice (the bell, no email), at most once a day per member and workspace.
+   - **The role lacks "Use AI apps":** "Your role in <workspace>, <role>, doesn't include Use AI apps." It names the owner
+     and the admins who can change roles (`canAssignRoles`), and where: Settings › Roles & Permissions.
+   - **Essentials or an inactive subscription:** the workspace is shown greyed, with the plan's or the subscription's own
+     words.
+4. **Turning "Allow AI apps in this workspace" off disconnects every app in it at once.** The workspace is removed from
+   every grant, and a grant left with no workspace ends. Reconnecting asks again. Plan and subscription refusals keep the
+   grants instead (D-1552).
+
+**Consequences.**
+- Both capabilities are dark while `AGENT_ENABLED` is false: the matrix leaves them out, and nothing reads them (D-1557).
+- The app's mirror (`src/features/workspace/capabilities.ts`) adds the two names and the same defaults (D-05).
+
+### D-1560 — The MCP protocol in our own code, without the SDK (F58 Phase 1; amends the plan's section 4)
+
+**Status:** decided by the builder, 2026-12-29; for the founder to see in the Phase 1 report.
+**Area:** Backend
+
+**Context.** The plan said to use the official MCP Python SDK. A new dependency means rebuilding the api and worker images
+on the founder's bench, which restarts them. The SDK's session manager also needs the app's lifespan, and its endpoint runs
+outside `TransactionalRoute`. The refusal rules (tool errors that keep the sign-in, D-1552), the limits and the call log are
+ours either way.
+
+**Decision.** `app/features/agent/mcp.py` speaks the server side of Streamable HTTP, stateless, with JSON responses only.
+It takes two kinds of client:
+- **Protocol 2026-07-28, stateless (the current one; added 2026-12-30).** There is no handshake.
+  - Every request carries `params._meta` with `io.modelcontextprotocol/protocolVersion` and
+    `io.modelcontextprotocol/clientCapabilities`. Either one missing is a 400 with -32602.
+  - The `MCP-Protocol-Version`, `Mcp-Method` and, for a named call, `Mcp-Name` headers must agree with the body.
+    A mismatch is a 400 with -32020.
+  - A version we do not speak is a 400 with -32022, naming the versions we do.
+  - Discovery is `server/discover`. Every result carries `resultType: "complete"`.
+- **Protocols 2025-11-25, 2025-06-18 and 2025-03-26.** `initialize` negotiates the version and answers with the server's
+  instructions and the tools capability. `MCP-Protocol-Version` is checked on every request after the first. These
+  versions get their JSON-RPC errors with HTTP 200, except a parse error or an invalid request, which are 400.
+- **All versions:**
+  - It answers `ping`, `tools/list` (paged by cursor) and `tools/call`. `prompts/list` is empty until Phase 3.
+  - A notification or a response gets 202, and a batch gets 400.
+  - GET and DELETE on `/mcp` get 405, because there is no stream and no session.
+  - `Origin` is checked against DNS rebinding.
+  - JSON-RPC errors use the standard codes.
+
+**Consequences.**
+- Compliance is checked by the contract gate (D-1550) and by Claude Code and MCP Inspector (the plan, section 13).
+- If a client ever needs streaming or a server-sent request (sampling, elicitation), that is the time to take the SDK or
+  stream the response.
+
+### D-1561 — `gate-commit.sh` takes commits on the local branch `f58-mcp` (F58 Phase 1; follows D-1557; amends D-1367's branch rule for that branch only)
+
+**Status:** decided by the builder, 2026-12-29, carrying out D-1557 ("commit locally only" on `f58-mcp`).
+**Area:** Infrastructure
+
+**Context.** `gate-commit.sh` refuses any branch but umer-dev, and the hook refuses a plain `git commit` in the app or the
+api without its pass stamp. So without a change, D-1557's local commits could not be made.
+
+**Decision.**
+- `gate-commit.sh app|api` also runs its gates and commits on `f58-mcp`, with the same gates and the same pass stamp.
+- Pushes are unchanged: `gate-push.sh` and the hook push only umer-dev. A backup push of `f58-mcp` still needs the
+  founder's yes, and a change of its own when he gives it.
+- infra and market stay umer-dev only.
+
+**Consequences.** It is a gate-script change, so older pass stamps are void (D-1400). The infra commit that carries it
+needs a QT pass on exactly that file first.
