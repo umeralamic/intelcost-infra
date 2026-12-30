@@ -1,9 +1,16 @@
 # F58 Phase 1: AI apps over MCP, sign-in, read and view (no runner)
 
-**Status:** built on the local branch `f58-mcp` in the api and the app, from 2026-12-29 (D-1557). Not merged into
-`umer-dev` and not pushed: that waits for Phase 1 to pass and the founder's "merge". The infra support (compose env,
-`mcp-tunnel.sh`, the gate and QT changes) is on infra's `umer-dev`, committed locally (`4500079`, and `3345bd5` for the
-QT's 429 row).
+**Status:** built on the local branch `f58-mcp` in the api and the app from 2026-12-29 (D-1557), and **merged into
+`umer-dev` and pushed on 2026-12-30 on the founder's word** ("the merge doesn't need to wait for my test"). The merge
+was a fast-forward done as a gated branch switch in each repo (`git checkout -B umer-dev` on the `f58-mcp` commit, so
+the working trees the bench serves did not change and nothing reloaded): api `e57cc04` → `881a1d2` (`665dc9b`,
+`881a1d2`) and app `d995ed5` → `3e9c1f9` (`a194113`, `7e4748e`, `3e9c1f9`). `migration-proof.sh` passed first (an empty
+scratch database migrated to head equals the bench's schema, 6124 lines, 0 differ; `alembic check` clean; one head
+`d1559f58a0c1`; the bench at it), then `gate-push.sh app` at 14:12 UTC and `gate-push.sh api` at 14:13 UTC, each on
+today's gate pass. The feature is off unless `AGENT_ENABLED=true`, which only the bench compose sets. The infra support
+(compose env, `mcp-tunnel.sh`, the gate and QT changes) is on infra's `umer-dev` (`4500079`, `3345bd5` and the docs
+commits after them), pushed the same day. The local `f58-mcp` branches remain as pointers to the same commits. To
+promote `umer-dev` without F58: api `e57cc04`, app `d995ed5`.
 
 **Plan:** [MCP_AI_APPS_PLAN.md](MCP_AI_APPS_PLAN.md). **Decisions:** D-1543 to D-1558 (the plan), D-1559 (the role
 permission and the owner on consent), D-1560 (our own protocol code, 2026-07-28 stateless), D-1561 (gate-commit on
@@ -232,10 +239,11 @@ after his test (a purge is a command inside the api container).
 
 ## Left
 
-- The founder's own test, then his "merge" (D-1557).
+- His own test with Claude Code: later, on the bench, with the account D-1562 records (his word, 2026-12-30 14:0x UTC:
+  the merge did not wait for it). The merge itself is done (below).
 - The setup UX change (D-1566) is done: applied 13:41 UTC, smoked, committed on `f58-mcp` as app `3e9c1f9`
-  (gates lint, typecheck, build all 0; pass stamp `app-c778737424cc`). Left of it: purge the smoke's throwaway
-  `fx.equip.20261230134702` by name once his test is done.
+  (gates lint, typecheck, build all 0; pass stamp `app-c778737424cc`). The smoke's throwaway
+  `fx.equip.20261230134702` was purged by name at 14:09 UTC (1 account, 1 workspace; his test account kept).
 - Phase 2 onwards: plan only (re-estimated 2026-12-30, plan §16.1). Before runner v1: the image-mode Auto Count
   placement note for his decision (D-1565 2, plan §8.5).
 - His claude.ai and ChatGPT tests: on staging after the merge, not through the bench tunnel (D-1565 1).

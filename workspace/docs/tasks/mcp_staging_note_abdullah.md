@@ -1,10 +1,14 @@
 # Note for Abdullah: AI apps over MCP (F58) on staging and production
 
-**Draft, not sent.** Umer sends it when F58 Phase 1 is merged into `umer-dev` (D-1557). Nothing here is needed before then:
-the feature is off unless `AGENT_ENABLED=true`, so the merged code is dark on a box that does not set it.
+**Draft, not sent.** F58 Phase 1 was merged into `umer-dev` on 2026-12-30 (D-1557); Umer sends this when he chooses.
+Nothing here is needed until then: the feature is off unless `AGENT_ENABLED=true`, so the merged code is dark on a box
+that does not set it.
 
 **In one line, for the promotion note:** F58 Phase 1 is dark code plus one migration, `d1559f58a0c1` (seven new tables
 only, no change to any existing table); nothing to configure, nothing to run, until a box sets `AGENT_ENABLED=true`.
+
+**To promote without F58:** take `umer-dev` at api `e57cc04` and app `d995ed5`, the last commits before it. Everything
+after them on `umer-dev` is F58 Phase 1: api `665dc9b` and `881a1d2`; app `a194113`, `7e4748e` and `3e9c1f9`.
 
 ## What it is
 
