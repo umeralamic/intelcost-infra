@@ -196,9 +196,38 @@ connector)", and stops itself after 60 minutes; `stop` puts localhost back. The 
 in his own browser, signed in as the `fx.mcptest.` account (AGENT_TEST_ONLY). **Not now (D-1565, 2026-12-30):** he tests
 claude.ai and ChatGPT on staging instead; the script stays unused and its prerequisites stay unmet on purpose.
 
+## Setup UX change (2026-12-30, D-1566)
+
+**His ask.** Users are mostly non-coders: "How to connect" lists the chat apps only (Claude, ChatGPT, Gemini, Copilot,
+in that order) with plain steps and the plan each needs; apps that cannot take a custom server today say Coming soon and
+what they wait on; the developer tools fold under "For developers" at the bottom; Grok is not shown (D-1558); the plan's
+setup page and test matrix put the chat apps first.
+
+**Verified first** from each app's own help pages (the findings and sources are in D-1566): Claude on every plan (Free
+allows one connector); ChatGPT only in Business, Enterprise and Edu workspaces on the web, added by an admin, owner or a
+permitted member, Free to Pro waiting for the directory listing; Gemini in the web app for a personal Google Account in
+the US (18 or over, History on), then on mobile too; Copilot has no route for a person (admin-only in Microsoft 365
+Copilot, none in the personal app), so it is Coming soon.
+
+**Built, staged outside the app.** `src/features/agent/HowToConnect.tsx` (rewritten: the address, the four chat-app
+cards with `data-connect-group`, `data-connect-status` and `data-connect-plan`, the collapsed `<details
+data-connect-developers>` with Claude Code, Codex, Cursor, Gemini CLI and Copilot in VS Code; no Grok) and
+`src/pages/SettingsAiAgents.tsx` (the anchor effect opens the fold when the hash names a developer tool). The api is
+untouched: `_APPS` and the connect links stay, `#gemini` and `#copilot` now land on the chat apps.
+`app-apply.sh check` on the stage passed at 13:52 UTC (`CHECK tsc=0 eslint=0 files=2 removes=0`, pass
+`e77fcaca3acd2f886b3d`; a pass lives 30 minutes and is keyed to the app's tree, so the check runs again just before the
+apply). **Apply and commit wait for his "done testing" (D-1565 3):** the apply reloads the app's dev server. Then
+`gate-commit.sh app` on `f58-mcp`, nothing pushed.
+
+**Smoke to run after the apply** (guarded browser, a throwaway owner): Settings › AI agents shows the four chat cards in
+order with their plan lines, Copilot with "Coming soon", no Grok, "For developers" closed by default and holding five
+tools; `#claude-code` in the URL opens the fold and scrolls to Claude Code; the address Copy button works.
+
 ## Left
 
 - The founder's own test, then his "merge" (D-1557).
+- The setup UX change (D-1566): apply through `app-apply.sh`, smoke, `gate-commit.sh app`, once he says he is done
+  testing.
 - Phase 2 onwards: plan only (re-estimated 2026-12-30, plan §16.1). Before runner v1: the image-mode Auto Count
   placement note for his decision (D-1565 2, plan §8.5).
 - His claude.ai and ChatGPT tests: on staging after the merge, not through the bench tunnel (D-1565 1).

@@ -43670,3 +43670,69 @@ image mode stays in the browser").
 lines. The guard list's `keep_workspaces` entry for his test workspace (D-1562) was shown to him as a diff and saved on
 his yes at 12:59 UTC, 2026-12-30: the account purge keeps the workspace from now on. The guard list digest did not
 change, since it covers the protective tables and not `keep_workspaces`.
+
+### D-1566 — "How to connect" lists the chat apps first, in plain language with the plan each needs; developer tools fold away; only apps that take a custom server today are listed
+
+**Status:** decided by the founder, 2026-12-30 ("F58 setup UX change"). Built on `f58-mcp`: staged and checked the same
+day, applied and committed when his own test is done (D-1565 3). The same order carries to the "Connect an AI app" menu
+and the intelcost.io/mcp setup page when they are built.
+**Area:** Frontend, F58
+
+**Context.** IntelCost's users are mostly non-coders. Settings › AI agents' "How to connect" listed Claude, ChatGPT, then
+Claude Code, Gemini CLI, Copilot in VS Code and Cursor with terminal commands and config files, and ended with Grok's
+note. A person who has never opened a terminal could not tell which app to pick or whether their plan allowed it.
+
+**Decision.**
+1. **The main list is chat apps only, in this order: Claude (web and desktop), ChatGPT, Gemini, Copilot.** Each card
+   says in one line which plan or account it needs, then gives numbered steps a non-coder follows in the app itself: no
+   command, no file.
+2. **Verified first, from each app's own help pages (read 2026-12-30), and only what works is listed as available:**
+   - **Claude:** custom connectors run on Free, Pro, Max, Ultra, Team and Enterprise; Free allows one. Customize ›
+     Connectors › Add › Add custom connector; sign-in OAuth with Claude's own client (CIMD) or automatic registration
+     (DCR). On Team, Owners and Primary Owners add it; on Enterprise those and a custom role with Manage access to
+     Libraries; members then connect themselves. The server must be public on port 443.
+   - **ChatGPT:** custom MCP servers are "available for ChatGPT Business and Enterprise/Edu customers on ChatGPT web", with
+     no developer mode needed any more: Plugins › + › Add custom MCP server › authentication › "I understand and want to
+     continue" › Create as a plugin, then install it. In a Business workspace only admins and owners create and publish
+     them; in Enterprise and Edu an admin grants "Create plugins with MCPs" (off by default on Enterprise). Mobile: "No -
+     web only." Free, Go, Plus and Pro are not named anywhere, so they are listed as waiting for the plugin directory,
+     which "is available across ChatGPT plans".
+   - **Gemini:** the consumer app takes a custom app by MCP server URL under Settings › Connected Apps › Custom apps, for
+     a personal Google Account, 18 or over, in the US, with History on, in English; "not available if you sign in with a
+     work or school Google Account"; added only in the web app, then "available on both the Gemini mobile app and Gemini
+     web app"; Dynamic Client Registration, with credentials by hand otherwise; Gemini confirms write actions itself.
+   - **Copilot: Coming soon.** The personal Copilot app takes no custom server. Microsoft 365 Copilot takes one only as a
+     custom federated connector that a Global Administrator or AI Administrator creates in the Microsoft 365 admin center
+     (Microsoft Entra SSO, OAuth 2.0 or no auth; the user needs a Microsoft 365 Copilot licence), or through a Copilot
+     Studio agent a maker builds. Neither is a route for a person, and neither is tested against our server, so the card
+     says Coming soon and what it waits on: a person being able to add their own server, or our test of the administrator
+     route.
+3. **Developer tools fold under "For developers" at the bottom, collapsed:** Claude Code, Codex, Cursor, Gemini CLI and
+   Copilot in VS Code, with their commands and config snippets. The server's support for them is unchanged (the api's
+   `_APPS` and connect links untouched; `#gemini` and `#copilot` now land on the chat apps, `#gemini-cli`,
+   `#copilot-vscode` and `#codex` are new anchors, and a link to one inside the fold opens it).
+4. **Grok is not shown** until it offers OAuth (D-1558; its "Settings › AI agents say so" is superseded: nothing is shown
+   there, the setup page may still say so).
+5. **The plan's setup page and test matrix put the chat apps first:** the ten checks run first in Claude, ChatGPT (a
+   Business workspace) and Gemini; the developer tools are secondary (checks 1 to 3 each). Plan §5.4, §12.3, §13, §14.1
+   and §16.2.
+
+**Sources (read 2026-12-30).**
+- Claude: https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp and
+  https://claude.com/docs/connectors/custom/remote-mcp
+- ChatGPT: https://help.openai.com/en/articles/12584461 ("Connecting custom MCP servers in ChatGPT"),
+  https://help.openai.com/en/articles/20001256 ("Plugins in ChatGPT"),
+  https://developers.openai.com/api/docs/guides/developer-mode ("Add custom MCP server") and the Business and
+  Enterprise/Edu release notes (https://help.openai.com/en/articles/11391654, https://help.openai.com/en/articles/10128477)
+- Gemini: https://support.google.com/gemini/answer/17209137 ("Connect & manage custom apps for Gemini Apps") and
+  https://developers.google.com/connected-apps/mcp/dev-mode
+- Copilot: https://learn.microsoft.com/en-us/microsoft-365/copilot/connectors/set-up-custom-federated-connectors,
+  https://learn.microsoft.com/en-us/plugins/configure-plugin-mcp-servers and
+  https://learn.microsoft.com/en-us/microsoft-copilot-studio/agent-extend-action-mcp
+- Codex: https://developers.openai.com/codex/mcp (served from learn.chatgpt.com/docs/extend/mcp)
+
+**Consequences.** App: `src/features/agent/HowToConnect.tsx` rewritten, `src/pages/SettingsAiAgents.tsx` opens the fold
+for a developer-tool anchor. The ChatGPT finding raises the weight of the ChatGPT directory submission (plan §14.1): it
+is the only way an estimator on an individual ChatGPT plan reaches IntelCost. The founder's staging test of ChatGPT
+needs a Business, Enterprise or Edu workspace. The Copilot administrator route is a Phase 5 question (a static OAuth
+client may be needed).

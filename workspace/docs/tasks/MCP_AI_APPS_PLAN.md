@@ -245,8 +245,13 @@ grants.
   confirm step, as `ShareLinkBlock` does. A member's own Disconnect ends the whole grant.
 - **Owners and admins: "All connected apps in this workspace".** By member, each with Disconnect. Disconnect here removes
   only this workspace from the member's grant, because an admin of one workspace has no say over another.
-- **"How to connect".** This environment's MCP address with a copy button, and steps per app (`#claude`, `#chatgpt`,
-  `#claude-code`, `#gemini`, `#copilot`, `#cursor`). `#grok` says Grok is not supported until it offers OAuth (D-1558).
+- **"How to connect" (D-1566).** This environment's MCP address with a copy button; then the chat apps a person can add
+  without a terminal, in this order: Claude (`#claude`), ChatGPT (`#chatgpt`), Gemini (`#gemini`), Copilot (`#copilot`,
+  "Coming soon" with what it waits on), each with the plan or account it needs and plain numbered steps. A collapsed
+  "For developers" list at the bottom holds Claude Code (`#claude-code`), Codex (`#codex`), Cursor (`#cursor`), Gemini
+  CLI (`#gemini-cli`) and Copilot in VS Code (`#copilot-vscode`), commands included; a link to one of those opens the
+  fold. Grok is not shown until it offers OAuth (D-1558, D-1566). The same order carries to the "Connect an AI app" menu
+  and the setup page when they are built.
 - **Plan gate.**
   - On Essentials the page explains: "AI apps are on the Professional plan." That is the same form as `AI_PLAN_LOCKED`.
   - On an expired trial or a lapsed subscription it says the subscription is inactive. It lists the connected apps as kept,
@@ -709,8 +714,17 @@ The zip is built with the api and never committed (D-1259).
 
 - **Addresses:** `https://mcp.ictakeoff.com/mcp`, with its own issuer, consent on ictakeoff.com, staging logins only.
 - **How testers add it:**
-  - Claude: a custom connector. On Team and Enterprise an Owner adds it for the organization first.
-  - ChatGPT: developer mode, or "Add custom MCP server" under Plugins. Confirm the path when testing.
+  - Claude: Customize › Connectors › Add › Add custom connector (every plan; Free allows one). On Team and Enterprise an
+    Owner adds it for the organization first.
+  - ChatGPT: Plugins › + › Add custom MCP server, on the web, in a Business, Enterprise or Edu workspace (an admin or
+    owner, or a member with the "Create plugins with MCPs" permission). Free, Go, Plus and Pro wait for the directory
+    listing (§14).
+  - Gemini: Settings › Connected Apps › Custom apps › Add a custom app, in the web app, with a personal Google Account
+    (US, 18 or over, History on); then also on mobile.
+  - Copilot: no route for a person. A Microsoft 365 administrator's custom federated connector (OAuth 2.0) is the only
+    one, untested, so the app says Coming soon (D-1566).
+  - Developer tools (Claude Code, Codex, Cursor, Gemini CLI, Copilot in VS Code): the "For developers" list in
+    Settings › AI agents.
 - **Refresh test.** `AGENT_ACCESS_TTL=300` exercises refresh.
 - **Staging tokens never work on production** (5.3).
 - **Phase 1 on staging needs no `worker-agent` and no runner** (D-1557). The staging box must consume the `ocr` queue for the
@@ -777,16 +791,23 @@ The zip is built with the api and never committed (D-1259).
 **Every tool** has a title, a true read-only or destructive annotation, and a description written for a model that has never
 seen IntelCost.
 
-| App | How it is added | Expect | Notes |
-|---|---|---|---|
-| Claude web and desktop | Settings › Connectors › Add custom connector | CIMD when advertised, else DCR; callback `https://claude.ai/api/mcp/auth_callback` | Images in tool results reach the model |
-| Claude Team or Enterprise | An Owner adds the custom connector for the organization first; then each member connects with their own IntelCost login | Tokens per member, never shared | A member whose workspace has AI apps off gets a clear refusal |
-| Claude Code | `claude mcp add --transport http intelcost https://mcp.intelcost.io/mcp`, then `/mcp` | Loopback redirect on any port | Prompts show as slash commands |
-| ChatGPT | Developer mode or "Add custom MCP server" under Plugins | DCR or CIMD (`client.mode`) | Write tools ask for confirmation; images; production domain challenge |
-| Gemini CLI | `mcpServers` entry with `url` and `"type": "http"` in `settings.json` (`httpUrl` is deprecated), then `/mcp auth intelcost` | Loopback | |
-| Copilot | VS Code agent mode (`.vscode/mcp.json`, `"type": "http"`); Copilot Studio if the founder wants business users | Loopback (VS Code) | |
-| Cursor | `mcp.json` with `url`, sign-in from its MCP settings | Loopback | |
-| Grok | **Unsupported until it offers OAuth** (D-1558) | | Re-tested when it does |
+**The main tests are the chat apps (D-1566):** the ten checks run first in Claude, ChatGPT and Gemini, the apps a
+non-coder adds without a terminal; the developer tools are secondary (checks 1 to 3 each). What each app takes was read
+from its own help pages on 2026-12-30 (sources in D-1566).
+
+| App | How it is added | Plan or account it needs | Expect | Notes |
+|---|---|---|---|---|
+| Claude web and desktop | Customize › Connectors › Add › Add custom connector | Every plan; Free allows one custom connector | CIMD when advertised, else DCR; callback `https://claude.ai/api/mcp/auth_callback` | Images in tool results reach the model |
+| Claude Team or Enterprise | An Owner adds the custom connector for the organization first; then each member connects with their own IntelCost login | Team: Owners and Primary Owners add; Enterprise: those and a custom role with Manage access to Libraries | Tokens per member, never shared | A member whose workspace has AI apps off gets a clear refusal |
+| ChatGPT | Plugins › + › Add custom MCP server › authentication › "Create as a plugin", then install it; web only | Business, Enterprise or Edu workspace: an admin or owner, or a member given "Create plugins with MCPs" (off by default on Enterprise). Free, Go, Plus and Pro only through the plugin directory (§14) | DCR or CIMD (`client.mode`) | Write tools ask for confirmation; images; production domain challenge |
+| Gemini (the app) | Settings › Connected Apps › Custom apps › Add a custom app › the address › Next; web only to add, then mobile too | A personal Google Account, 18 or over, in the US, History on; not a work or school account | DCR (credentials by hand under "Show more" if a server lacks it) | Gemini confirms write actions itself |
+| Copilot | **Coming soon in the app.** No route for a person: the personal Copilot app takes no custom server; Microsoft 365 Copilot takes one only as a Microsoft 365 administrator's custom federated connector (Microsoft Entra SSO, OAuth 2.0 or none; a Microsoft 365 Copilot licence) | An organization's admin | Untested; OAuth 2.0 by a static client is a question for Phase 5 | Copilot Studio agents are a maker's route, not a user's |
+| Claude Code | `claude mcp add --transport http intelcost https://mcp.intelcost.io/mcp`, then `/mcp` | A claude.ai login | Loopback redirect on any port | Prompts show as slash commands |
+| Codex | `codex mcp add intelcost --url https://mcp.intelcost.io/mcp`, then `codex mcp login intelcost` (`--oauth-client-registration auto`, `cimd` or `dcr`) | A ChatGPT login; the CLI, IDE extension and desktop app share `config.toml` | Loopback `http://127.0.0.1/callback` | |
+| Cursor | `mcp.json` with `url`, sign-in from its MCP settings | | Loopback | |
+| Gemini CLI | `mcpServers` entry with `url` and `"type": "http"` in `settings.json` (`httpUrl` is deprecated), then `/mcp auth intelcost` | | Loopback | |
+| Copilot in VS Code | Agent mode, `.vscode/mcp.json` with `"type": "http"` | A GitHub Copilot subscription | Loopback | |
+| Grok | **Unsupported until it offers OAuth** (D-1558); not shown in the app (D-1566) | | | Re-tested when it does |
 
 **The same ten checks in each,** with Phase 1 running checks 1 to 5, 9 and 10:
 1. Add and sign in, at both access levels (View only in Phase 1).
@@ -836,6 +857,10 @@ task happens. Each run records its setup (D-1321).
   3. "Price the paving areas with my price list."
 - **Category.** Productivity (Claude) and Business (ChatGPT), from each portal's list at submission.
 - **Version.** 1.0.0.
+- **Why the ChatGPT listing matters (D-1566).** ChatGPT takes a custom MCP server only in Business, Enterprise and Edu
+  workspaces, and only from an admin, owner or permitted member. Free, Go, Plus and Pro users reach IntelCost through the
+  plugin directory alone ("The plugin directory is available across ChatGPT plans"), so the ChatGPT submission is what
+  opens ChatGPT to an estimator on an individual plan.
 - **Logo.** A square SVG and a 512 × 512 PNG, from the marketing brand files. The founder approves it.
 - **Screenshots.** Five, at least 1000 px wide, from the reviewer demo project. They are kept with the morning report and
   uploaded to the portals, never committed (D-1259).
@@ -1001,8 +1026,10 @@ that does not shrink the same way, so the factor is not applied flat:
 
 ### 16.2 What Phase 1 gives testers on staging
 
-- **Connect** Claude (web, desktop, Code), ChatGPT (developer mode), Gemini CLI, Copilot in VS Code and Cursor to
-  `https://mcp.ictakeoff.com/mcp`.
+- **Connect** Claude (web and desktop, any plan), ChatGPT (a Business, Enterprise or Edu workspace, on the web, added by
+  an admin or a permitted member) and Gemini (the web app, a personal Google Account in the US) to
+  `https://mcp.ictakeoff.com/mcp`; developers also Claude Code, Codex, Cursor, Gemini CLI and Copilot in VS Code
+  (D-1566).
   - They sign in with their staging login and choose one or more workspaces, View only.
   - On Claude Team or Enterprise, an Owner adds the connector first.
 - **Owners** turn AI apps on for the workspace. Owners and admins see and disconnect any member's app. Every member sees and
