@@ -167,8 +167,17 @@ age=$(($(date -u +%s) - $(date -r "$pass/$key" +%s)))
 for f in ${removes[@]+"${removes[@]}"}; do rm -f "${api:?}/${f:?}"; done
 rm -f "${pass:?}/${key:?}"
 at=$(date -u +%H:%M:%S)
-printf 'api-apply: applied %s file(s), %s removal(s) at %s UTC (the api and workers reload now)\n' "${#files[@]}" "${#removes[@]}" "$at"
-# Check it came back (hard rule 12): the reload starts a moment after the save, so the first answer is read after 5 s.
+watched=0
+for f in ${files[@]+"${files[@]}"} ${removes[@]+"${removes[@]}"}; do
+  case "$f" in app/*|main.py) watched=1 ;; esac
+done
+if [ "$watched" = 1 ]; then
+  printf 'api-apply: applied %s file(s), %s removal(s) at %s UTC (the api and workers reload now)\n' "${#files[@]}" "${#removes[@]}" "$at"
+else
+  printf 'api-apply: applied %s file(s), %s removal(s) at %s UTC (no file under app/ or main.py changed: no reload expected)\n' "${#files[@]}" "${#removes[@]}" "$at"
+fi
+# Check it came back (hard rule 12): a reload starts a moment after the save, so the first answer is read after 5 s
+# (kept unconditional: the probe is cheap and the check is the point).
 start=$(date -u +%s)
 sleep 5
 while :; do
