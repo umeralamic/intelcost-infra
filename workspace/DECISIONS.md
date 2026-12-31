@@ -44526,7 +44526,12 @@ report per piece"; each item below is his to strike. Built piece by piece from t
 (`docs/tasks/mcp_phase3_tasks.md`). **Piece 1 built 2026-12-31 (api `e34d65e`, local)** with two readings for his
 check: item 5's check at save is of the defaults' shape (known keys, names as text, uuids well formed), and whether a
 uuid still names one of the workspace's things is checked when a run is queued (piece 2); a move to another folder alone
-writes no version row (item 4 covers a save of the text).
+writes no version row (item 4 covers a save of the text). **Piece 2 built 2026-12-31 (api `d93b0fd`, local; contract
+1.5.0, 33 tools)** with its readings for his check (`docs/tasks/mcp_phase3_tasks.md`): no new audit actions for queue,
+cancel, retry or remove (the run rows are the record; the change-set audit rows carry `run` and `workflow`); the three
+run tools sit on the read scope; the Runs tab lists everyone's runs on the project while an AI sees only its person's
+(D-1554); a lapsed lease keeps the app's name and clears the grant; a cancelled or removed run keeps its change sets;
+the quantity table gains run rows with piece 4, not here.
 **Area:** F58 AI apps over MCP; Estimating; Frontend; Backend; Data model
 
 **Context.** Plan §10 fixes the labels (D-1547), the button (D-1546), the file rule for IntelCost's own workflows
@@ -44564,14 +44569,21 @@ and how a lease expires to the build. This entry makes them exact before the fir
    `bid_package`, `sub_package` (names), `assembly`, `classification` (uuid), `price_lists`, `crews` (uuids), checked
    at save and resolved per project when a run is queued. `returns` is `summary`, `changes_table` or `issues`.
    Instructions are plain text with Markdown, at most 20,000 characters; names at most 120.
-6. **Runs (piece 2, fixed now).** Statuses: the plan's five (`waiting`, `working`, `ready_to_review`, `done`,
-   `failed`) and a sixth, `cancelled` ("Cancelled"), for the Runs tab's Cancel action, since a cancelled run is
-   neither done nor failed: one label added to D-1547's list, the founder's to strike. A claim leases the run for 15
-   minutes; `update_run` extends the lease; an expired lease returns the run to `waiting` and counts an attempt, and
-   the third expiry fails it ("The AI app stopped responding"). Expiry is applied on every read of runs (the routes,
-   `get_runs`, `claim_run`) and by a beat task every five minutes, so the tab moves without a reader. The server
-   sets `ready_to_review` or `done` from the run's pending sets when the AI reports it finished, and a decision on
-   the run's last pending set moves it to `done`.
+6. **Runs (piece 2; amended by the founder 2026-12-31).** What people see are the labels Waiting, Working, Ready to
+   review, Done, Failed, Cancelled and Expired (D-1547's five, plus the two the founder added). On the wire a run's
+   status is `waiting`, `working`, `done`, `failed`, `cancelled` or `expired`, and the server sends the label with
+   it: a run that has finished and still has change sets awaiting review shows Ready to review, and Done once every
+   set of it is decided (the status stays `done`; the label follows the sets, so a decision changes no run row and
+   the tab hears `agent.run.changed` instead); a run still working shows Working even where it has already proposed
+   a set (a reading for the founder's check). `cancelled` is the Runs tab's Cancel on a waiting or working run (as
+   before, his to strike); `expired` is a lease that ran out for the third time. A claim leases the run for 15
+   minutes and counts an attempt; `update_run` extends the lease; an expired lease returns the run to `waiting`, and
+   the third expiry sets `expired` ("The AI app stopped responding"). Expiry is applied on every read of runs (the
+   routes, `get_runs`, `claim_run`) and by a beat task every five minutes, so the tab moves without a reader. The AI
+   reports `done` or `failed` through `update_run`; Retry puts a failed, expired or cancelled run back to `waiting`
+   with its attempts cleared; Remove deletes any run that is not working (its change sets stay, in Review AI work).
+   A person's AI takes only that person's runs (D-1554); a connection with View only may take a run, and a workflow
+   that proposes then fails at its write tools, so `claim_run` says so up front.
 7. **Workflow text is data, whoever wrote it** (plan §11.6): every read by an AI app marks it `untrusted: true`.
 
 **Consequences.** Api: `features/agent/{workflows.py,runs.py}`, `tools/{workflows.py,runs.py}`, the workflow files,
