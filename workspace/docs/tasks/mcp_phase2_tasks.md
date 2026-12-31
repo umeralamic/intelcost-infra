@@ -391,8 +391,9 @@ file has no healthcheck on `/mcp`. The bench's `/mcp` callers over HTTP are the 
 Code and Inspector smokes. Found after the commit: the quantity table's MCP rows do not count, because their drives
 (`drives/qt-mcp-d1550.py`, `drives/qt-changes-d1572.py`) call the app in-process through `httpx.ASGITransport(app=app)`,
 so uvicorn writes no access line for them: 0 `/mcp` lines in the api log during the 10:11–10:33 UTC run, and the live run
-at 10:36:00 UTC answered quiet. The script's header comment still names the quantity table's rows among the callers; that
-one-line comment fix is shown to the founder as a diff and waits for his yes (D-1563).
+at 10:36:00 UTC answered quiet. The script's header comment, which named the quantity table's rows among the callers,
+was shown to the founder as a diff and corrected on his yes later the same day (a comment only, its own infra commit; the
+script ran quiet after it).
 
 Shown after the save: the real run at 10:13:15 UTC answered `quiet (no founder edit or MCP call in the last 10 min, no
 founder request but the heartbeat in the last 5)`, exit 0; the deliberate attempt at 10:13:18 UTC, a 360-minute window

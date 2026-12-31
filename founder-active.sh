@@ -14,8 +14,9 @@
 # tab return in the 15 s before it, or from a hidden tab) is not the founder at work and does not count. Writes count.
 # D-1565 3: any request to /mcp (the AI apps' endpoint) counts as founder activity, whoever makes it. His AI-app tests
 # run on an fx.* workspace and never touch a founder workspace's routes, so the log's /mcp lines are the only sign of
-# them; the bench's other MCP callers are the session's own smokes and the quantity table's MCP rows, and a smoke
-# waiting on itself costs nothing. The OAuth routes do not count (a client refreshes its token on its own).
+# them; the bench's other MCP callers over HTTP are the session's own smokes (the quantity table's MCP rows run
+# in-process and write no access line), and a smoke waiting on itself costs nothing. The OAuth routes do not count (a
+# client refreshes its token on its own).
 #
 # Exit 0: quiet. Exit 1: the founder is active (say so, and wait or ask). Exit 2: it could not tell (no
 # guard list, no api log): treat it as active.

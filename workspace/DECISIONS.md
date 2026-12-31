@@ -43701,8 +43701,8 @@ timer is its own 5 s shutdown and its healthcheck probes its own `/health`, the 
 EIA fetch; the bench's `/mcp` callers over HTTP are the founder's AI app and the session's Claude Code and Inspector
 smokes. The quantity table's MCP rows do not count: their drives call the app in-process (`httpx.ASGITransport`), so they
 write no access line (0 `/mcp` lines during the 10:11–10:33 UTC run; the live run at 10:36 answered quiet). The script's
-header comment still names the quantity table's rows among the callers; that one-line comment fix waits for his yes
-(D-1563). Shown after the save: the real run answered quiet; a 360-minute run with the stamp redirected answered `ACTIVE
+header comment, which named the quantity table's rows among the callers, was corrected on his yes later the same day
+(a comment only; the behaviour unchanged). Shown after the save: the real run answered quiet; a 360-minute run with the stamp redirected answered `ACTIVE
 an AI app on /mcp: 6 MCP calls, the last 04:44:38 UTC (D-1565)`, exit 1. Cost to the session: after a Claude Code or
 Inspector smoke, api and app saves wait up to 10 minutes. Correction to plan §9.8: the pass stamps are keyed on
 `gate-commit.sh`, `gate-push.sh`, `qt-key.sh`, `lock.sh`, `migration-proof.sh` and the live hooks (`qt-key.sh --gates`),
