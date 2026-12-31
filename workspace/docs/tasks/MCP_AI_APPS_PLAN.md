@@ -649,16 +649,27 @@ a client's reconnects and pings stop counting.
 | Connect menu | Connect an AI app |
 | Groups | IntelCost workflows (built in), Workspace workflows, My workflows |
 | New | "+" with Folder and Workflow |
-| Workflow editor | Name; Instructions (the written steps); Defaults; What to return |
-| Queue action | Send to AI |
-| Run statuses | Waiting, Working, Ready to review, Done, Failed (on the wire: `waiting`, `working`, `ready_to_review`, `done`, `failed`) |
+| Workflow editor | Name; Use this when (D-1579 6); Instructions (the written steps, at most 50,000 characters); Defaults; What to return |
+| Workflow row menu | Edit or View, Duplicate to workspace, Duplicate to mine, Move, History, Copy prompt (D-1579 6), Delete |
+| Queue action | Add to AI runs (was "Send to AI" until D-1579 1) |
+| Right-click, Takeoff and Estimating | Ask AI › the workflows (D-1579 1) |
+| Run statuses | Waiting, Working, Waiting for you, Ready to review, Done, Failed, Cancelled, Expired (on the wire: `waiting`, `working`, `waiting_for_you`, `done`, `failed`, `cancelled`, `expired`; the label is computed, D-1578 6, D-1579 8) |
+| Run actions | Move up, Move down (waiting runs), Cancel, Retry, Remove, Review (D-1579 3) |
+| Run filters | All, Waiting for you, Done |
+| The card (while runs wait) | Start in your AI app · "N runs waiting" · Open Claude · Open ChatGPT · Copy phrase (D-1579 2) |
+| First-use strip | 1 Pick workflows · 2 Start in your AI app · 3 Review and accept (D-1579 4) |
+| Reminder (status line and panel) | "N AI runs waiting. Start in your AI app" (D-1579 5) |
+| Panel header | Connected: <app> (a green dot) · Not connected (D-1579 7) |
 | Settings link | Set up AI Workflows |
 | Owner switches | Allow AI apps in this workspace; Allow suggested changes |
 | Consent access | View only, View and suggest changes |
-| What the user types | "Start my IntelCost runs." |
+| What the user types | "Start my IntelCost runs" (the phrase the card fills in and copies); or a request in words, which the AI matches to a workflow by its Use this when |
+| Copy prompt | `Run my IntelCost workflow "<name>" on the project "<project>".` |
 
-Tools: `list_workflows`, `get_workflow`, `get_runs`, `claim_run`, `update_run`. Prompts and the "Download for Claude"
-skill use "workflow" wording throughout. The MCP impact line's fourth value is `workflow update`.
+Tools: `list_workflows`, `get_workflow`, `get_runs`, `claim_run`, `update_run`, `start_run` (D-1579). Prompts and the
+"Download for Claude" skill use "workflow" wording throughout. The MCP impact line's fourth value is `workflow update`.
+Never used anywhere in this feature (D-1579 10): Skills, Task Queue, Add to Queue, Needs Input, When To Use, Claude
+Connected, "go" as the start phrase.
 
 ### 10.2 The toolbar button (D-1546)
 
@@ -675,19 +686,33 @@ Where: `src/features/takeoff/tools.ts`, `components/Toolbar.tsx`.
 - **Editor:** name; Instructions (plain text with Markdown); Defaults (bid package and sub-package by name, assembly,
   classification node, price lists, crews); What to return (a summary, a table of changes, or a list of issues);
   version history with who and when, and Restore.
-- **Runs tab:** tick workflows, pick the scope (the project, a bid package, selected items or sheets), press "Send to
-  AI". Each row: workflow, scope, status, the AI app that took it, started, progress ("12 of 30 items"), result, error.
-  Actions: Cancel, Retry, Review (opens Review AI work on the run's change sets), Remove. Rows update live
+- **Starting work (D-1579 1):** in the Workflows tab, tick workflows and press "Add to AI runs", then pick the scope
+  (the project, bid packages, the selected items or sheets); or right-click an item, several picked items or a folder
+  in the Takeoff panel, or a row in Estimating, and choose "Ask AI" › a workflow, which makes the run with that scope
+  filled in; or ask the AI app in words (chat-first), and it starts the run itself with `start_run`. Every start is a
+  run in the Runs tab.
+- **Runs tab (D-1579 2 to 5):** while runs wait, the card "Start in your AI app": "N runs waiting", Open Claude, Open
+  ChatGPT (each opens the app in a new tab with "Start my IntelCost runs" filled in; §10.8) and Copy phrase. Each row:
+  workflow, scope, the AI app that took it, the status (Waiting, Working, Waiting for you, Ready to review, Done,
+  Failed, Cancelled, Expired), a live elapsed time while Working, progress ("12 of 30 · message"), the question while
+  Waiting for you, and for Ready to review "N changes, +$X" (the run's pending sets' effect through the runner) with
+  Review, which opens Review AI work on that run's sets. Actions: Move up and Move down on waiting runs (the AI takes
+  them top to bottom), Cancel, Retry, Remove. Filters: All, Waiting for you, Done. A first-use strip ("1 Pick
+  workflows · 2 Start in your AI app · 3 Review and accept"), dismissed per person. Rows update live
   (`agent.run.changed`).
+- **Header (D-1579 7):** "Connected: <app>" with a green dot when a live grant of the person's holding this workspace
+  was used in the last 30 days; else "Not connected", linking to Settings › AI agents.
+- **Reminder (D-1579 5):** with waiting runs of the person's on the project and no AI call of theirs for 10 minutes,
+  the status line and the panel read "N AI runs waiting. Start in your AI app"; a click opens the Runs tab. No email.
 
 ### 10.4 Data
 
 | Table | Holds |
 |---|---|
 | `agent_workflow_folder` | workspace, scope (workspace or personal), owner, parent, name, position |
-| `agent_workflow` | workspace, scope, owner, folder, name, instructions, defaults, returns, version, `derived_from` (`builtin:<slug>@<version>`), created and updated by and at, deleted |
-| `agent_workflow_version` | each saved version, with who changed it and when |
-| `agent_run` | workspace, project, the workflow, its version and a copy of its text as queued, the scope, status, who queued it, the grant and app that claimed it, the lease, progress, result, error, change sets, times |
+| `agent_workflow` | workspace, scope, owner, folder, name, `use_when` (D-1579 6), instructions (at most 50,000 characters), defaults, returns, version, `derived_from` (`builtin:<slug>@<version>`), created and updated by and at, deleted |
+| `agent_workflow_version` | each saved version (name, use_when, instructions, defaults, returns), with who changed it and when |
+| `agent_run` | workspace, project, the workflow, its version and a copy of its text as queued, the scope, status (`waiting`, `working`, `waiting_for_you`, `done`, `failed`, `cancelled`, `expired`), `question` while waiting for the person, `position` (the claim order among the project's waiting runs), who queued it, the grant and app that claimed it, the lease, progress, result, error, times; its change sets are the `agent_change_set` rows carrying its uuid |
 
 Defaults keep names for project things (bid package, sub-package) and ids for workspace things (assembly, classification
 node, price list, crew), resolved per project when a run is queued. Workspace workflows are edited by owners and admins
@@ -700,15 +725,25 @@ names a missing tool.
 
 ### 10.5 The run tools and what the user types
 
-- **`claim_run`** takes the user's next waiting run, or the one named; sets it Working with a 15-minute lease; returns the
-  workflow as queued (marked untrusted), the resolved defaults, the scope and the bid package to use.
+- **`claim_run`** takes the user's next waiting run (top to bottom: by `position`, then queued time; with no project
+  named, from the project whose waiting run is oldest), or the one named; sets it Working with a 15-minute lease; returns
+  the workflow as queued (marked untrusted), the resolved defaults, the scope and the bid package to use. Named, it also
+  re-takes a run that is waiting for the person's answer (D-1579 8), with the question asked.
+- **`start_run`** (D-1579 1 b): the chat-first start. The AI matches the person's request to a workflow by its
+  `use_when`, then calls `start_run` with the workflow, the project and an optional scope; the run is queued as the
+  person and taken at once, so it shows in the Runs tab as Working.
 - **`update_run`** carries progress, a message, a result or an error, and a status; extends the lease. A run whose change
-  sets are pending becomes Ready to review; when nothing is left to review, Done.
-- **A lease that runs out** sends the run back to Waiting; after 3 attempts it is Failed: "The AI app stopped
+  sets are pending becomes Ready to review; when nothing is left to review, Done. **Status `waiting_for_you` with a
+  `question`** (D-1579 8) when the AI needs the person's answer: the lease is cleared, the person reads the question in
+  the Runs tab and answers in the chat, and the AI's next report resumes the run.
+- **A lease that runs out** sends the run back to Waiting; after 3 attempts it is Expired: "The AI app stopped
   responding".
-- **What the user types:** "Start my IntelCost runs." or, directly, "Run Review Estimate on my current project." The AI
-  calls `get_runs`, `claim_run`, `get_workflow` if it needs to, does the work with the Phase 2 tools, and reports with
-  `update_run`.
+- **The order** (D-1579 3): `POST …/agent/run/order` takes the project's waiting runs in the order the person put
+  them; the claim follows it.
+- **What the user types:** "Start my IntelCost runs" (the card's phrase) or a request in words ("Price the Base Bid from
+  my lists"). For the phrase, the AI calls `get_runs`, `claim_run`, `get_workflow` if it needs to, does the work with
+  the Phase 2 tools, and reports with `update_run`; for a request in words it calls `list_workflows`, picks the
+  workflow by its Use this when, and `start_run`.
 
 ### 10.6 One source, three outputs
 
@@ -732,6 +767,48 @@ Claude"). The zip is built with the api and never committed (D-1259).
 The takeoff workflows of the 2026-12-29 plan (Walls, Doors & Windows, Rooms/Flooring, Framing, Roof, Siding, Ceilings,
 Paving Areas by Type, Curb & Gutter, Earthwork Boundary, Utility Runs, Electrical Counts, Plumbing Fixtures, HVAC, Name
 Sheets) are parked with AI takeoff (§8.1).
+
+**"Use this when" of the eight (D-1579 6; the founder reviews the text):**
+
+| Workflow | Use this when |
+|---|---|
+| Review Takeoff | The takeoff is done, or a stretch of it, and you want a read-only check before pricing: discipline sheets with no takeoff, possible double counts, marks on unscaled sheets, items with no classification or no sub-items. |
+| Review Estimate | The estimate is priced and you want a read-only check for gaps before the bid goes out: no crew, no price, production outside the library range, stale quantities or Calculate, and the totals. |
+| Price with my lists | Material components have no price, or carry IntelCost's own price, and you want them priced from the workspace's price lists in the project's order, as a change set to review. |
+| Add sub-items and cost components | Items have no sub-items or no cost components and you want the usual ones added, by a matching assembly or by the pattern their priced siblings follow, as a change set to review. |
+| Build an assembly | You want a new assembly in the workspace library, from a description or from a takeoff item's sub-items and components, priced from the lists and proposed for review. |
+| Assign crews and production | Labour components have no crew, or a production rate outside the library range, and you want crews and rates set from the workspace's own, as a change set to review. |
+| Verify Scale | Sheets are loaded and scaled and you want each scale checked against a printed dimension or scale bar before measuring. |
+| Find Legends | A set is loaded and you want to know where each discipline's legend or symbol schedule sits before counting symbols. |
+
+### 10.8 Starting work in the AI app: the pre-filled links (D-1579 2)
+
+The card's Open buttons open the AI app in a new tab with "Start my IntelCost runs" in its message box; the person
+reads it and presses send. What was verified on 2026-12-31, from the sources below and not by test (the guarded browser
+never signs into these services):
+
+| App | Link | Fills the box | Sends by itself | Documented by the vendor | Shown |
+|---|---|---|---|---|---|
+| Claude (claude.ai) | `https://claude.ai/new?q=<encoded phrase>` | yes (third-party tests, November 2026) | no, in every test | no: the help centre documents only the desktop scheme `claude://claude.ai/new?q=` (prompt cut at about 14,000 characters) | Open Claude |
+| ChatGPT (chatgpt.com) | `https://chatgpt.com/?q=<encoded phrase>` | yes (third-party tests, November 2026) | no when signed in; one test saw a signed-out web session send at once (harmless: a signed-out ChatGPT holds no IntelCost connection) | no (community posts; OpenAI says such parameters are not a supported integration) | Open ChatGPT |
+| Gemini (gemini.google.com) | none | no: device tests of November 2026 carried no prompt over; browser extensions exist for the lack | no | no | not shown; Copy phrase covers it |
+
+Copy phrase is always shown. The links and phrases live in one app file (`features/agent/workflows/start.ts`), so a
+vendor's change is one edit; a link that stops filling still opens the app.
+
+Sources (read 2026-12-31): Anthropic Help Center, "Open Claude Desktop with a link",
+https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link (June 2026); D. Gómez, "How to open
+ChatGPT, Claude, Gemini, Perplexity and Mistral with a prompt from a link (tested)", dev.to, 2026-12-02, tests of
+11–17 November 2026,
+https://dev.to/davidgomezdev/how-to-open-chatgpt-claude-gemini-perplexity-and-mistral-with-a-prompt-from-a-link-tested-5db;
+Google AI Developers Forum, "Opening Gemini from a link or button with a prompt: what works today", 2026-11-23,
+https://discuss.ai.google.dev/t/opening-gemini-from-a-link-or-button-with-a-prompt-what-works-today/204335; OpenAI
+Developer Community, "URL to pass prompt into GPT", https://community.openai.com/t/url-to-pass-prompt-into-gpt/574003
+and "Query parameters in chatgpt", https://community.openai.com/t/query-parameters-in-chatgpt/1027747; Tenable Research,
+TRA-2025-22 (the `?q=` parameter as an injection path, 2025), https://www.tenable.com/security/research/tra-2025-22;
+Claude Code on the web, "Web quickstart" (`claude.ai/code?prompt=`), https://code.claude.com/docs/en/web-quickstart.
+The dev.to article and the Gemini forum post are by one author, who discloses a tool of his own in this area: one
+person's device tests, not an independent confirmation.
 
 ## 11. Safety
 

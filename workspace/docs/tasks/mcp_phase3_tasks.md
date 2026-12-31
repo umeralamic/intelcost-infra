@@ -14,7 +14,7 @@ made exact, scopes and rights, versions, defaults, the run mechanics). **Plan:**
 | 1 | api | Migration `d1578a9c4e21`: `agent_workflow_folder`, `agent_workflow`, `agent_workflow_version`, `agent_run` (schema only, new tables only). The eight IntelCost workflow files under `app/features/agent/workflows/<folder>/<slug>.md` (D-1548), read by `agent/workflows.py`; the contract gate refuses one that names a missing tool. Tools `list_workflows` and `get_workflow`; `get_guide` topic `workflows`. The panel's workflow routes: the tree, create, read, update, delete, versions, restore, duplicate, folders | 1.4.0, 30 tools |
 | 2 | api | Runs: `agent/runs.py` (queue with the defaults resolved per project, claim with a 15-minute lease, update, expiry, cancel, retry, remove, list), tools `get_runs`, `claim_run`, `update_run`, a `run` input on `propose_estimate_changes` and `propose_assembly` so a run's sets carry `run_uuid`; the run routes; `agent.run.changed`; the beat task `expire_agent_runs`; a decision on a run's last pending set finishes the run | 1.5.0, 33 tools |
 | 3 | app | The toolbar button "AI Workflows" (D-1546; the one exception to D-1425), the panel (`FloatingPanel`, `Tabs` with counts), the Workflows tab: the shared tree (`components/ui/tree.tsx`), the three groups, search, "+" Folder and Workflow, the row menu (Edit, Duplicate to workspace, Duplicate to mine, Move, Delete, History), the editor (Name, Instructions, Defaults, What to return), versions with Restore; Settings › AI agents' "Set up AI Workflows" | none |
-| 4 | app | The Runs tab: tick workflows, pick the scope, "Send to AI"; rows with status, app, progress, result, error, live on `agent.run.changed`; Cancel, Retry, Review (Review AI work on the run's sets), Remove | none |
+| 4 | api, app | **Re-planned by the founder on 2026-12-31 (D-1579; plan §10.1, §10.3 to §10.5, §10.8).** Api: migration (`use_when` on workflows and versions, `question` and `position` on runs), `start_run` (chat-first), `update_run` with `waiting_for_you` and a `question`, `get_runs` and `claim_run` with the top-to-bottom order, `use_when` in `list_workflows` and `get_workflow`, the 50,000 limit, the guide reworded, `POST …/run/order`, `GET …/run/{run}/effect`, `run` on a change set's read; the QT drive's run rows. App: the Runs tab (the "Start in your AI app" card with Open Claude, Open ChatGPT and Copy phrase; rows with status, elapsed time, progress, the question, "N changes, +$X" and Review; Move up, Move down, Cancel, Retry, Remove; All, Waiting for you, Done; the first-use strip), "Add to AI runs" from ticked workflows with the scope dialog, "Ask AI" on right-click in Takeoff and Estimating, "Copy prompt", "Use this when" in the editor, the header's Connected state, the status line's reminder | 1.6.1 (1.6.0, then the wording patch), 34 tools |
 | 5 | api, app | The MCP prompts from the workflow files (`prompts/list`, `prompts/get`), `get_guide` wording for runs, the Claude skill zip built by the api (never committed, D-1259) and "Download for Claude" in the panel | prompts capability; tools unchanged |
 
 ## Records
@@ -383,3 +383,143 @@ its setup, the commits, the reload windows in UTC, the MCP impact line.)
   browser parked on `about:blank` and the session server stopped by its task id; the panel screenshot and the console
   log's scratch deleted; the stage `.private/stage/p3-app` deleted after a byte compare with the committed tree (16
   files equal); the commit message's scratch deleted.
+
+**Piece 4, the Runs tab and the two ways to start work (D-1579, the founder's plan change of 2026-12-31; D-1578 1 (4), 5
+and 6 amended; plan §10.1, §10.3 to §10.5, §10.8), built 2026-12-31.**
+- **Reported to him before the build, as he asked:** what changes in piece 2's tools and the contract (1.5.0 → 1.6.0,
+  additive: nothing removed, renamed or newly required) and the pre-filled links (§10.8: Open Claude and Open ChatGPT
+  shown, Open Gemini hidden, with the sources).
+- **Migration `d1579b7e2c44`** (down_revision `d1578a9c4e21`; schema only, additive): `agent_workflow.use_when`,
+  `agent_workflow_version.use_when`, `agent_run.question` (500), `agent_run.position` with
+  `ix_agent_run_project_position`. Applied alone first (`api-apply.sh apply` of the one file 18:50:28 to 18:50:37 UTC;
+  `alembic/` is not a watched path, no reload), `alembic upgrade head` on the bench 18:50:52 to 18:51:20 UTC; the code
+  after it (apply 18:55:27 UTC, the api answered again 18:56:17 UTC).
+- **Api (23 files):** `runs.py` (`start_run`: queue and a named claim in one transaction, so the run shows as Working
+  under the app's name at once; `update_run` with `waiting_for_you` and a `question`: the lease cleared and never
+  expired, `claim_run` by uuid re-takes it and carries the question in its answer; the unnamed claim takes lapsed leases
+  first, then the project whose waiting run is oldest, then `position`; `queue()` numbers runs on, `order()` renumbers
+  the waiting ones, `retry` puts a run last, `cancel` takes waiting, working and waiting for you), `review.run_effect`
+  and `preview.stage_run` (`GET …/agent/run/{run}/effect`: the run's pending sets staged together on one savepoint; 409
+  `not_pending` without one), `POST …/agent/run/order`, `RunRead.question`, `.position`, `.mine`, `ChangeSetRead.run`,
+  `WorkflowWrite.use_when` (required, at most 500) and `MOST_INSTRUCTIONS` 50,000, `use_when` in `list_workflows`,
+  `get_workflow` and the eight files' front matter (their `version` unchanged), the tools `start_run` (new),
+  `update_run` (`waiting_for_you`, `question`) and `get_runs` (`question`, `position`, the new status), the guide's
+  `runs` topic and the server instructions reworded (Add to AI runs, Ask AI, `start_run` matched by `use_when`, top to
+  bottom, ask through the run instead of guessing); `contract.json` 1.6.0 ("MCP contract: ok, 34 tools at 1.6.0").
+- **Gates and commit (`gate-commit.sh api --owner D-1579 -m …`, 19:30:36 to 19:31:31 UTC, on the 23 files staged by
+  name; every gate 0; pass stamp `api-d7340d1dcd1d`):** api `1bda459` on `umer-dev`, local, to go with the next push,
+  which carries a migration again: `migration-proof.sh --owner D-1579` comes before it.
+- **Quantity table (`QT_OWNER=D-1579 ./quantity-table.sh`, 19:03 to 19:29 UTC, on the applied api tree, the drive with
+  its run rows and the app tree before this piece's app files):** exit 0, no failure lines; "quantity table: 344 rows
+  … passed"; the change-set rows "122 checks, 57 MCP calls in the api's process, all right" (the new run rows:
+  `use_when` on every workflow, queue and the positions, order, the unnamed claim taking the top, `start_run`,
+  `waiting_for_you` and the re-take, the effect, retry to the end, remove, `not_pending`; the drive retries once after
+  `rate_limited` and prints the seconds it waited); pass stamp `qt-1fa29ee8a2ad`. This piece's app files touch no QT
+  input (screens only; `src/lib/takeoff`, `src/lib/estimate` and `src/runner` unchanged).
+- **App (16 files; `app-apply.sh check` pass `3c341c7dec4998caf7e9`, tsc 0, eslint 0 with the three pre-existing
+  `exhaustive-deps` warnings in `ProjectTakeoff.tsx`; applied 19:42:00 to 19:42:10 UTC, Vite reloaded the modules
+  19:42:10 to 19:42:11; the fix below: check pass `bf3cc35f271e17d1bb79`, applied 20:33:33 to 20:33:44 UTC):**
+  `features/agent/workflows/RunsTab.tsx` (new: the card "N runs waiting" with Open Claude, Open ChatGPT and Copy phrase,
+  the first-use strip kept per person under `intelcost.ai-runs-guide.<uuid>`, the filters All / Waiting for you / Done,
+  the list working and waiting-for-you first, then waiting by position, then finished newest first; each row with the
+  workflow, the status label, the scope, the app, who queued it and when, a live elapsed time while Working (one
+  interval shared by the rows), progress with a bar, "Asked you: …" while Waiting for you, the error, the summary, and
+  for a run with pending sets "N changes, +X direct cost" from the effect route with Review; Move up and down, Cancel,
+  Retry, Remove behind a confirm), `AddToRunsDialog.tsx` (new: the ticked workflows, the scope Whole project / Bid
+  packages / Selected items / Sheets with the reasons when one cannot be picked, "Add N runs"), `queue.ts` (new:
+  `useQueueRuns` and its toast, `scopeText`, `connectedApps` (a live grant of the person's on this workspace used in
+  the last 30 days), `aiActive` (a call in the last 10 minutes, or a working run with a live lease), the limits 50
+  packages, 200 items, 200 sheets), `start.ts` (new: the phrase "Start my IntelCost runs", the two links,
+  `workflowPrompt`, `copyText`), `WorkflowsPanel.tsx` (the project, sheets and picked items; the header "Connected:
+  <app>" with the dot from the grants read every 60 s, else "Not connected" linking to Settings › AI agents; the Runs
+  count; the tab request from the page), `WorkflowsTab.tsx` (tick boxes, "N ticked", Clear, "Add to AI runs", "Copy
+  prompt" in the row menu, `use_when` as the row's title), `WorkflowEditor.tsx` ("Use this when" required, at most 500;
+  instructions to 50,000 with the counter) and `WorkflowHistoryDialog.tsx` (each version's use_when), `ReviewAiWork.tsx`
+  (the `run` filter, " on this run"), `api.ts` and `realtime.ts` (the run types and routes; `agent.run.changed` and the
+  change-set event refetch the runs), `open.ts` (`?ai=runs`), `pages/ProjectTakeoff.tsx` (the runs and grants reads,
+  the status line's "N AI runs waiting. Start in your AI app" while runs wait and no AI app has called in 10 minutes,
+  Ask AI on the item, bulk and folder menus and on a Bid package list row, Review AI work on one run),
+  `features/estimate/EstimatingView.tsx` (Ask AI on the row menu and on a package tab),
+  `features/takeoff/items/LayerControl.tsx` (`onPackageMenu`), `features/takeoff/components/QuantityPanel.tsx`
+  (`onPickedChange`). Readings for his check: the price effect reads "+X direct cost" as a plain signed number, as
+  Review AI work shows it (his "+/-$X"); a bid package does take a right-click (the Bid package list's rows in Takeoff,
+  the package tabs in Estimating), so D-1579 1 a's reading is moot and Ask AI sits on both.
+- **Found in the smoke and fixed in the piece:** the scope dialog's Cancel and "Add N runs" buttons sat inside a
+  `DialogFooter` in the dialog's `footer` prop; `DialogFooter` renders only from a dialog's body (a portal into the
+  footer slot), so the dialog opened with no buttons. The buttons now go straight into `footer`.
+- **Smoke in the guarded browser (D-1321; `mcp-guard.js` passed 19:45 UTC, the session server by its task id):** the
+  throwaway `fx.equip.20261231194802@bench.intelcost.io` registered by `mcp-throwaway-signin.js`; from its signed-in
+  page through the api: workspace `fx.p4.20261231194852` (`8b22effa-6dd8-4feb-bd72-b37a26f96b5d`; AI apps and suggested
+  changes allowed), project "zz AI runs smoke D-1579" (`b82d017d-e4cc-47e6-bbac-ccd697b9517e`), a blank 8.5 × 11 in page
+  "fx p4 smoke page" (`f89b57a4-d121-41d4-a922-279c666a82c7`, 612 × 792 pt, sized after 5 s) at 0.1 ft a point, bid
+  packages Site and Paving, SF rectangles Slab on grade (0.1,0.1 to 0.4,0.3 in: 290.82 SF) and Sidewalk (0.5,0.1 to
+  0.8,0.3) in Site and Asphalt (0.1,0.5 to 0.8,0.9: 1,357.17 SF) in Paving, later the folder "Concrete" in Site with
+  Sidewalk filed in it; build api `1bda459`, the app at the applied stage (committed as `a20f659`). Driven and
+  passed: "Not connected" in the header with no grant; two workflows ticked ("2 ticked"), "Add to AI runs" (Whole
+  project, Bid packages listing the five packages, Selected items disabled with "Tick rows in the Takeoff panel first",
+  Sheets; "Add 2 runs" disabled until a sheet is ticked; two runs added on the sheet, the toast, the switch to the Runs
+  tab); the Runs tab's empty state and the first-use strip (dismissed; the key kept under the person's uuid); the card
+  with Open Claude (`https://claude.ai/new?q=Start%20my%20IntelCost%20runs`), Open ChatGPT
+  (`https://chatgpt.com/?q=…`), both `_blank` with `noopener noreferrer`, and Copy phrase; Ask AI from a right-click on
+  the Bid package list's Site row ("Ask AI about Site", the eight workflows, a run "Bid package: Site"), on an item row
+  ("Item: Slab on grade"), on the folder Concrete ("Item: Sidewalk"), in Estimating on a row ("Item: Slab on grade") and
+  on the Site package tab ("Bid package: Site"), each opening the panel on the Runs tab; the status line "N AI runs
+  waiting. Start in your AI app"; Move down (the positions swapped; Move up and down disabled at the ends), Cancel →
+  Cancelled with Retry and Remove, Retry → Waiting at the end, Remove behind its confirm; the filters All / Waiting for
+  you ("Nothing waits for you") / Done; "Copy prompt" ("Prompt copied", the phrase in the toast); the editor's "Use this
+  when" (required: "Say when this workflow applies."; at most 500) and the 50,000 counter, a workspace workflow created
+  with one. Screenshots `p4-01` to `p4-16` in `intelcost-infra/morning-report-2026-12-31/` (out of git, D-1259).
+- **Smoke through Claude Code (D-1550; the local server `p4bench` on `http://localhost:8000/mcp`, signed in through
+  `claude mcp login --no-browser` in a pseudo-terminal, the consent driven in the guarded browser as the throwaway with
+  "View and suggest changes" on its one workspace; five `claude -p` runs, every tool call read from the stream):**
+  (A) `list_workflows` (every row with its `use_when`), the request "check the sheet scales before measuring" matched to
+  Verify Scale by its `use_when`, `start_run` on the sheet → Working at once under "Claude Code", `update_run` progress
+  1 of 3 → the panel read "Connected: Claude Code" with the dot, the row Working with the elapsed time running (0:29,
+  0:31), the bar at 33 % and "1 of 3 · Reading the sheet", the reminder gone; (B) `update_run` `waiting_for_you` with a
+  question → "Waiting for you", "Asked you: …", the filter count 1, `lease_until` null; (C) `claim_run` by uuid re-took
+  it (the question cleared and carried in the answer), progress 3 of 3, done with an `issues` result → Done with its
+  summary, the Done filter 1; (D) "Start my IntelCost runs": the unnamed `claim_run` took the top of the order (Review
+  Takeoff, position 3), `propose_estimate_changes` with `run` (a `sub_items` change on Slab on grade), done → "Ready to
+  review", "1 change, +0.00 direct cost", Review opened Review AI work on that run ("1 change set awaiting review on
+  this run", the set "Smoke: sub-items for the slab"); (E) the phrase alone, no other instruction: the guide drove it
+  through `get_account`, `get_guide runs`, `get_runs`, then `claim_run` five times top to bottom (Price with my lists,
+  Assign crews and production, Review Estimate, Find Legends with OCR and `view_sheet`, Verify Scale), each with
+  progress and a result, until `claim_run` answered `null` (40 turns, 170 s).
+- **Reload windows (UTC), founder-active quiet before each:** 18:50:28–18:50:37 the migration file (no reload),
+  18:50:52–18:51:20 `alembic upgrade head` (the api served through it), 18:55:27–18:56:17 the api code (reloaded,
+  answering again at 18:56:17), 19:42:10–19:42:11 the app (Vite module reload), 20:33:44 the app again (the dialog fix,
+  one module), 21:00:22 the app (the editor's message, one module), 21:08:37–21:09:22 and 21:21:14–21:22:06 the api
+  (the wording patch, twice: the text, then its changelog line; reloaded, answering again at 21:09:22 and 21:22:06).
+  The Claude Code calls on `/mcp` read as founder activity for 10 minutes each (D-1565 3), so the gated calls after
+  them waited the window out.
+- **The reminder after ten quiet minutes (item 5):** one run left waiting at 20:50 UTC and no AI call after it; at
+  21:00 the status line read "1 AI run waiting. Start in your AI app" and the card "1 run waiting" (`p4-17`).
+- **Found in the wording scan and fixed before the commits (item 10):** the editor's empty "Use this when" message, the
+  api's, and the descriptions of `list_workflows` and `get_workflow` and the guide (the server instructions and the
+  `workflows` topic) used a phrase from his list of words not to use. Now "Say when this workflow applies." (app), "Say
+  when this workflow applies (Use this when)." (api, checked
+  by hand through the throwaway's session: `PUT …/agent/workflow/{uuid}` with a blank `use_when` answered 422 with the
+  old text before the apply and the new text after) and "its Use this when" (the tool text; contract 1.6.1, a patch:
+  descriptions only, "MCP contract: ok, 34 tools at 1.6.1"). The api stage checked twice (`api-apply.sh check` passes
+  `36d88fa2eef1a31dda98` 21:04:37–21:08:23 and `59659a70c16894e0d662` 21:10:31–21:20:58, the second for the registry's
+  changelog line), applied 21:08:37 and 21:21:14 UTC; the app stage checked again (pass `386a54ba71736ce744f8`) and
+  applied 21:00:22. Smoke through Claude Code after the commit (21:27:55–21:28:15 UTC; the server entry re-added and
+  signed in again through the consent page as the throwaway, since `claude mcp remove` had dropped the first sign-in):
+  34 tools, the two descriptions quoted back with "its Use this when", and `get_guide` `workflows` served the reworded
+  sentence from the live api.
+- **Commits (both on `umer-dev`, nothing pushed):** app `a20f659` through `gate-commit.sh app --owner D-1579`
+  21:10:42–21:21:41 UTC (data_files, round_dots, lint, typecheck, build all 0; pass stamp `app-51cce4510e51`; 16 files,
+  +1,257 −53); api `9b33287` through `gate-commit.sh api --owner D-1579` 21:22:35–21:23:24 UTC (ruff, mypy, one alembic
+  head `d1579b7e2c44`, the contract gate; pass stamp `api-20cbca2e0888`; 5 files, +18 −17). The QT of 19:03–19:29 ran
+  on api `1bda459`; the patch changes text only (descriptions, one message, a docstring), no figure or shape.
+- **Cleanup:** the stages `p4-app` and `p4b-api` byte-compared with the committed trees and deleted (`p4-api` and
+  `p4-mig` earlier); the throwaway `fx.equip.20261231194802` and its workspace `fx.p4.20261231194852` purged by name
+  (`purge-bench-accounts.py --only … --purge`, 21:39:25–21:39:46 UTC: 1 account, 1 workspace, 0 refused; the founder's
+  `fx.mcptest.20261230115557` untouched); the Claude Code server entry removed, its run files and the sign-in's output
+  deleted; the browser parked on `about:blank`, the session server ended on its own clock; the Playwright MCP's scratch
+  snapshots and console logs of the day deleted from `.playwright-mcp/`; the 17 screenshots stay in
+  `intelcost-infra/morning-report-2026-12-31/` (out of git, D-1259). The fold dump of 11:04 UTC is kept.
+- **MCP impact:** new tool (`start_run`); changed tool (`update_run`, `get_runs`, `claim_run`, `list_workflows`,
+  `get_workflow`, `get_guide`); contract 1.6.1 (1.6.0 in `1bda459`, then the wording patch), 34 tools. **Open for the
+  founder:** the eight `use_when` texts (plan §10.7) await his review; the `founder-active.sh` half of D-1576 awaits his
+  yes; his hand test of api `82b6165` is still owed. Nothing pushed.

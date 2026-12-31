@@ -63,6 +63,21 @@ Then the rows of D-1574 11, the computed figures through the takeoff runner (pla
   and "after" equal to the summary with the set applied; the set accepted, the summary equals that "after" to the cent
   and beyond (the same engine on the same rows); nothing landed from either preview.
 
+Then the rows of D-1578 6 and D-1579 (Phase 3 pieces 2 and 4), the runs, on the same throwaway:
+
+- Every IntelCost workflow in `list_workflows` carries `use_when`. Two runs added through the app's route wait at
+  positions 1 and 2; the order route puts the second first and `get_runs` shows it; an unnamed `claim_run` takes the
+  top (the second), Working on attempt 1; `update_run` with a question but no `waiting_for_you` is refused
+  `invalid_arguments`; with `waiting_for_you` the run reads Waiting for you with the question, in the tool's answer and
+  in the app's list, its lease cleared; the next unnamed `claim_run` passes it over and takes the other, a third finds
+  nothing waiting; `update_run` status `working` resumes it with the question cleared and attempts unchanged;
+  `start_run` with a workflow by slug and a sheet scope answers a Working run at position 3, `started`.
+- A set proposed for a run carries the run on the app's change-set read and counts on the run; the run's effect route
+  equals the set's own effect route, and is refused `not_pending` for a run with no set awaiting review; the run
+  reported done reads Ready to review, then Done once the set is withdrawn; a done run cannot be cancelled and a
+  working run cannot be removed (409 each); the started run cancelled refuses the AI's next report `not_working` and is
+  removed; the other two end done and nothing awaits review.
+
 The two engines read those stored inputs and nothing else (D-1572 8): identical inputs are identical lines in both;
 the totals are compared with the grid's by hand (`drives/runner-compare-d1574.py`). stderr: this side's FAIL lines and
 its summary. stdout: one JSON line with the counts. An api without the AI apps feature or with AGENT_ENABLED off prints
@@ -294,6 +309,7 @@ async def run(out: Any) -> int:
     workspace_uuid = ""
     client_id = ""
     calls = 0
+    waited = 0
     try:
         password = "Qt-" + secrets.token_urlsafe(18)
         made = await client.post("/api/auth/register", json={"email": email, "password": password, "full_name": "QT change sets"})
@@ -481,15 +497,25 @@ async def run(out: Any) -> int:
             return await client.post("/mcp", headers=headers, content=json.dumps(body))
 
         async def tool(name: str, arguments: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
-            """A tool's structured answer and the code it refused with, or None when it answered."""
-            r = await mcp("tools/call", {"name": name, "arguments": arguments}, name)
-            if r.status_code != 200:
-                raise RuntimeError(f"{name}: {r.status_code} {r.text[:200]}")
-            result = r.json()["result"]
-            data = dict(result.get("structuredContent") or {})
-            if result.get("isError"):
-                return data, str(data.get("error", {}).get("code"))
-            return data, None
+            """A tool's structured answer and the code it refused with, or None when it answered. The writes
+            window (30 a minute per connection) is a product limit this drive's run rows reach: a `rate_limited`
+            answer is waited out for its `retry_after`, once, as an AI app does; the wait is counted in the summary."""
+            nonlocal waited
+            for attempt in (1, 2):
+                r = await mcp("tools/call", {"name": name, "arguments": arguments}, name)
+                if r.status_code != 200:
+                    raise RuntimeError(f"{name}: {r.status_code} {r.text[:200]}")
+                result = r.json()["result"]
+                data = dict(result.get("structuredContent") or {})
+                if not result.get("isError"):
+                    return data, None
+                code = str(data.get("error", {}).get("code"))
+                if code != "rate_limited" or attempt == 2:
+                    return data, code
+                pause = min(65, max(1, int(data.get("error", {}).get("retry_after") or 60)))
+                waited += pause
+                await asyncio.sleep(pause)
+            raise RuntimeError(f"{name}: unreachable")
 
         mine = (await client.get("/api/agent/grant", headers=h)).json()
         check("changes-grant-access", [g.get("access") for g in mine], ["suggest"])
@@ -857,6 +883,74 @@ async def run(out: Any) -> int:
         sets = await must("GET", f"{base}/agent/change-set", 200)
         lib = await must("GET", f"{w}/assembly", 200)
         check("assembly-nothing-pending", ([x["uuid"] for x in sets], sorted(a["uuid"] for a in lib["mine"])), ([], sorted([template["uuid"], hand_assembly["uuid"]])))
+
+        # Runs (D-1578 6, D-1579): two added in the app and ordered, taken top to bottom by the AI, one waiting for the
+        # person and resumed, one started from a request, a run's effect; nothing lands, nothing is left awaiting review.
+        wf_rows, refused = await tool("list_workflows", {"group": "intelcost"})
+        check("runs-use-when-on-every-workflow", (refused, len(wf_rows.get("workflows", [])), all(bool(x.get("use_when")) for x in wf_rows.get("workflows", []))), (None, 8, True))
+        queued = await must("POST", f"{base}/agent/run", 201, json={"workflows": ["builtin:review-takeoff", "builtin:review-estimate"], "scope": {"kind": "project"}})
+        run_a, run_b = str(queued[0]["uuid"]), str(queued[1]["uuid"])
+        check("runs-added", [(x["status"], x["label"], x["position"], x["mine"], x["question"]) for x in queued], [("waiting", "Waiting", 1, True, None), ("waiting", "Waiting", 2, True, None)])
+        ordered = await must("POST", f"{base}/agent/run/order", 200, json={"runs": [run_b, run_a]})
+        check("runs-reordered", sorted((x["uuid"], x["position"]) for x in ordered if x["status"] == "waiting"), sorted([(run_b, 1), (run_a, 2)]))
+        data, refused = await tool("get_runs", {"project": project})
+        check("runs-listed", (refused, data.get("waiting"), sorted((x["uuid"], x["position"], x["status"]) for x in data.get("runs", []))), (None, 2, sorted([(run_a, 2, "waiting"), (run_b, 1, "waiting")])))
+        taken, refused = await tool("claim_run", {"project": project})
+        run_row = taken.get("run") or {}
+        check("runs-claim-takes-top", (refused, run_row.get("uuid"), run_row.get("status"), run_row.get("attempts"), taken.get("started"), (taken.get("workflow") or {}).get("key")), (None, run_b, "working", 1, False, "builtin:review-estimate"))
+        question = "Which bid package should the review cover, Site or Building?"
+        data, refused = await tool("update_run", {"run": run_b, "status": "working", "question": question})
+        check("runs-question-needs-waiting-for-you", refused, "invalid_arguments")
+        data, refused = await tool("update_run", {"run": run_b, "status": "waiting_for_you", "question": question})
+        run_row = data.get("run") or {}
+        check("runs-waiting-for-you", (refused, run_row.get("status"), data.get("label"), run_row.get("question"), run_row.get("lease_until")), (None, "waiting_for_you", "Waiting for you", question, None))
+        listed = await must("GET", f"{base}/agent/run", 200)
+        check("runs-app-shows-question", [(x["status"], x["label"], x["question"]) for x in listed if x["uuid"] == run_b], [("waiting_for_you", "Waiting for you", question)])
+        taken, refused = await tool("claim_run", {"project": project})
+        run_row = taken.get("run") or {}
+        check("runs-claim-passes-waiting-for-you", (refused, run_row.get("uuid"), run_row.get("status")), (None, run_a, "working"))
+        data, refused = await tool("claim_run", {"project": project})
+        check("runs-nothing-left-waiting", (refused, data.get("run")), (None, None))
+        data, refused = await tool("update_run", {"run": run_b, "status": "working", "progress": {"message": "Site it is"}})
+        run_row = data.get("run") or {}
+        check("runs-resumed", (refused, run_row.get("status"), run_row.get("question"), run_row.get("attempts"), (run_row.get("progress") or {}).get("message")), (None, "working", None, 1, "Site it is"))
+        started, refused = await tool("start_run", {"workflow": "find-legends", "project": project, "scope": {"kind": "sheets", "sheets": [sheet]}})
+        run_row = started.get("run") or {}
+        run_c = str(run_row.get("uuid"))
+        check("runs-started-from-request", (refused, started.get("started"), run_row.get("status"), run_row.get("position"), (started.get("workflow") or {}).get("key"), [s.get("uuid") for s in (started.get("scope") or {}).get("sheets", [])]), (None, True, "working", 3, "builtin:find-legends", [sheet]))
+        data, refused = await tool("propose_estimate_changes", {"project": project, "title": "QT run set", "run": run_a, "changes": [{"kind": "classification", "target": ai, "payload": {"classification": node1["code"]}}]})
+        set_run = str(data.get("change_set"))
+        check("runs-set-proposed", (refused, data.get("status"), data.get("changes")), (None, "pending", 1))
+        sets = await must("GET", f"{base}/agent/change-set", 200)
+        check("runs-set-carries-run", [(x["uuid"], x.get("run")) for x in sets], [(set_run, run_a)])
+        data, refused = await tool("get_runs", {"project": project, "status": "working"})
+        check("runs-set-counted", [(x["change_sets"], x["pending_sets"], x["label"]) for x in data.get("runs", []) if x["uuid"] == run_a], [(1, 1, "Working")])
+        r = await client.get(f"{base}/agent/run/{run_b}/effect", headers=h)
+        check("runs-effect-needs-pending-set", (r.status_code, r.json().get("code")), (409, "not_pending"))
+        eff_run = await must("GET", f"{base}/agent/run/{run_a}/effect", 200)
+        eff_one = await must("GET", f"{base}/agent/change-set/{set_run}/effect", 200)
+        check("runs-effect-equals-set-effect", (eff_run["run"], eff_run["change_sets"], eff_run["changes_applied"], eff_run["skipped"], eff_run["direct_cost"], eff_run["bid_total"], eff_run["lines_changed"]), (run_a, 1, eff_one["changes_applied"], eff_one["skipped"], eff_one["direct_cost"], eff_one["bid_total"], eff_one["lines_changed"]))
+        data, refused = await tool("update_run", {"run": run_a, "status": "done", "result": {"summary": "QT run done"}})
+        check("runs-done-ready-to-review", (refused, (data.get("run") or {}).get("status"), data.get("label")), (None, "done", "Ready to review"))
+        data, refused = await tool("withdraw_change_set", {"change_set": set_run})
+        check("runs-set-withdrawn", (refused, data.get("status")), (None, "withdrawn"))
+        listed = await must("GET", f"{base}/agent/run", 200)
+        check("runs-done-after-withdraw", [x["label"] for x in listed if x["uuid"] == run_a], ["Done"])
+        r = await client.post(f"{base}/agent/run/{run_a}/cancel", headers=h)
+        check("runs-cancel-done-refused", (r.status_code, r.json().get("code")), (409, "not_active"))
+        r = await client.delete(f"{base}/agent/run/{run_b}", headers=h)
+        check("runs-remove-working-refused", (r.status_code, r.json().get("code")), (409, "working"))
+        cancelled = await must("POST", f"{base}/agent/run/{run_c}/cancel", 200)
+        check("runs-started-cancelled", (cancelled["status"], cancelled["label"]), ("cancelled", "Cancelled"))
+        data, refused = await tool("update_run", {"run": run_c, "progress": {"message": "late"}})
+        check("runs-cancelled-report-refused", refused, "not_working")
+        await must("DELETE", f"{base}/agent/run/{run_c}", 204)
+        data, refused = await tool("update_run", {"run": run_b, "status": "done", "result": {"issues": []}})
+        check("runs-second-done", (refused, data.get("label")), (None, "Done"))
+        listed = await must("GET", f"{base}/agent/run", 200)
+        check("runs-final-list", sorted((x["uuid"], x["status"]) for x in listed), sorted([(run_a, "done"), (run_b, "done")]))
+        sets = await must("GET", f"{base}/agent/change-set", 200)
+        check("runs-nothing-pending", [x["uuid"] for x in sets], [])
     except Exception as exc:  # a setup failure is a failed row set, never a pass
         wrong.append(f"FAIL  changes-setup: {type(exc).__name__}: {str(exc)[:300]}")
     finally:
@@ -866,7 +960,7 @@ async def run(out: Any) -> int:
     out.write(json.dumps({"checks": n, "wrong": len(wrong), "mcp_calls": calls}))
     for line in wrong:
         err(line)
-    err(f"Change sets, proposed assemblies and computed figures (D-1572, D-1573, D-1574, this side): {n} checks, {calls} MCP calls, {'all right' if not wrong else f'{len(wrong)} wrong'}")
+    err(f"Change sets, proposed assemblies, computed figures and runs (D-1572, D-1573, D-1574, D-1578, D-1579, this side): {n} checks, {calls} MCP calls{f', {waited} s waited for the writes window' if waited else ''}, {'all right' if not wrong else f'{len(wrong)} wrong'}")
     return 1 if wrong else 0
 
 

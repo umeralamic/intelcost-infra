@@ -44562,7 +44562,10 @@ IntelCost workflows sit in folders named by their file's `folder` (Estimate, Rev
 rename; the Runs tab is an empty state and the panel takes no project until piece 4; "Set up AI Workflows" in Settings
 goes through Home to the last project; the editor offers Price lists and Crews from the workspace's own rows only
 (item 5: IntelCost's catalog crews have no uuid); two things found in the smoke were fixed in the piece (the history's
-Current badge after a restore, the delete wording for a personal workflow).
+Current badge after a restore, the delete wording for a personal workflow). **Piece 4 re-planned by the founder on
+2026-12-31 (D-1579):** item 1 (4) is replaced by D-1579's Runs tab and its two ways to start work; item 5's instructions
+limit becomes 50,000 characters; item 6 gains the status `waiting_for_you` ("Waiting for you", set by `update_run` with
+a question) and the `position` order the claim follows.
 **Area:** F58 AI apps over MCP; Estimating; Frontend; Backend; Data model
 
 **Context.** Plan §10 fixes the labels (D-1547), the button (D-1546), the file rule for IntelCost's own workflows
@@ -44622,3 +44625,104 @@ and how a lease expires to the build. This entry makes them exact before the fir
 and `agent.workflow_deleted`, `worker/tasks/agent.py` (`expire_agent_runs`) and `celery_app.py` (beat). App:
 `features/agent/{workflows,runs}` and the shared tree, the toolbar button, Settings › AI agents. Infra: the QT's MCP
 rows may gain the two reads. MCP impact per piece: new tool (1, 2), none (3, 4), workflow update (5).
+
+---
+
+### D-1579 — F58 Phase 3 piece 4 re-planned: two ways to start work, the Runs tab, "Use this when", and what the run tools gain (the founder's plan change of 2026-12-31; amends D-1578 1 (4), 5 and 6; plan §10.1, §10.3 to §10.5, §10.8)
+
+**Status:** the founder's order of 2026-12-31 ("Plan change for Phase 3 piece 4"), made exact here before the first
+file is saved; each item is his to strike. Built as piece 4 (the api first, then the app), one report at its end;
+the tool and contract changes were reported to him before the build, as he asked. **Built 2026-12-31:** api `1bda459`
+(migration `d1579b7e2c44`, run on the bench 18:51 UTC; contract 1.6.0, then 1.6.1 in api `9b33287`, the wording
+patch for item 10: the tool text says "its Use this when"; 34 tools), app `a20f659`, the QT's run rows in
+`drives/qt-changes-d1572.py` (122 checks, 57 in-process MCP calls; stamp `qt-1fa29ee8a2ad`); the record is in
+[mcp_phase3_tasks.md](docs/tasks/mcp_phase3_tasks.md). Readings for his check: the price effect reads "N changes,
++X direct cost" as a plain signed number, as Review AI work shows it, not "+$X" (item 3); a bid package does take a
+right-click after all (the Bid package list's rows in Takeoff, the package tabs in Estimating), so item 1 a's reading
+that none does is moot and "Ask AI" sits on both; the eight `use_when` texts (plan §10.7) await his review.
+**Area:** F58 AI apps over MCP; Estimating; Frontend; Backend; Data model; the MCP contract
+
+**Context.** Piece 2 queues runs from the panel only and the AI takes the oldest first. Work should start both from the
+app (ticked workflows, or a right-click on what the person is looking at) and from the chat (the person asks their AI
+app in words), with every start a run in the Runs tab; the person should be told plainly how to start their AI app; an
+AI that needs an answer should ask for it through the run instead of guessing; and the Runs tab should carry the price
+effect of what a run proposed and the link into Review AI work.
+
+**Decision.**
+
+1. **Two ways to start work, both making runs that the Runs tab lists.**
+   a) **In the app:** tick workflows in the Workflows tab and press **"Add to AI runs"** (the queue action; it replaces
+   "Send to AI" everywhere, the tool and guide texts included), then pick the scope: the whole project, bid packages,
+   the selected items, or sheets. And **"Ask AI"** › the workflows on a right-click: in the Takeoff panel on an item, on
+   several picked items and on a folder (its items are the scope); in Estimating on a row (the row's item, or the rows
+   picked). The run is made with that scope filled in and the panel opens on the Runs tab. A bid package is picked in the
+   dialog's scope: no bid package row takes a right-click today (in Takeoff the package is a dropdown), a reading for
+   his check.
+   b) **Chat-first:** the person asks their AI app in words. The AI matches the request to a workflow by its "Use this
+   when" (shown by `list_workflows`) and calls the new tool **`start_run`** (workflow, project, an optional scope),
+   which queues the run as the person and takes it at once, so it shows in the Runs tab as Working with the app's name.
+2. **The "Start in your AI app" card** in the Runs tab, shown while runs wait: "N runs waiting", with **Open Claude**,
+   **Open ChatGPT** and **Copy phrase**. The Open buttons open the app in a new tab with the phrase **"Start my
+   IntelCost runs"** filled in (`https://claude.ai/new?q=…`, `https://chatgpt.com/?q=…`); Copy phrase copies it. **Open
+   Gemini is not shown:** no pre-filled link works there. Verified from the sources in plan §10.8 (third-party tests of
+   November 2026 and the vendors' help pages; neither web link is documented by its vendor, and both fill the box
+   without sending), not by test: the guarded browser never signs into those services. If a vendor's link stops
+   filling, the button only opens the app and Copy phrase still works; the links live in one data file.
+3. **Each run row:** the workflow, the scope, the AI app that took it, the status (**Waiting, Working, Waiting for you,
+   Ready to review, Done, Failed, Cancelled, Expired**), a live elapsed time while Working, progress ("12 of 30 ·
+   message"), the question while Waiting for you, and for Ready to review **"N changes, +$X"**: the price effect of the
+   run's pending change sets through the takeoff runner (`GET …/agent/run/{run}/effect`, the sets staged together on a
+   savepoint as a set's effect is; without the runner the count alone), with **Review**, which opens Review AI work on
+   that run's sets. Actions: **Move up** and **Move down** on waiting runs (the AI takes them top to bottom: a
+   `position` per run, the list's order the claim order), **Cancel** (waiting, waiting for you, working), **Retry**
+   (failed, cancelled, expired), **Remove** (any run not working). The filter row: **All, Waiting for you, Done** (Done
+   is a run that finished well, Ready to review included).
+4. **A first-use strip** in the Runs tab, "1 Pick workflows · 2 Start in your AI app · 3 Review and accept", dismissed
+   per person: kept in the browser under the person's uuid (there is no per-person settings table in the api, and the
+   app keeps its other screen state the same way), a reading for his check.
+5. **The reminder:** while the person has waiting runs on the project and none of their AI apps has called in the last
+   10 minutes (the grants' `last_used_at`, which every call bumps at most once a minute), the status line and the panel
+   read **"N AI runs waiting. Start in your AI app"**; a click opens the panel on the Runs tab. No email.
+6. **"Use this when"** (`use_when`, at most 500 characters): required for workspace and personal workflows (the editor
+   and the api refuse a save without it; rows saved before this carry an empty one until their next save), carried by
+   every version and by a duplicate, in the eight IntelCost files' front matter (the texts in plan §10.7, for the
+   founder's review), shown by `list_workflows` and `get_workflow`. **Instructions: at most 50,000 characters** (was
+   20,000; D-1578 5 amended). Each workflow row's menu gets **"Copy prompt"**: `Run my IntelCost workflow "<name>" on
+   the project "<project>".`
+7. **The panel header:** **"Connected: <app>"** with a green dot when a live grant of the person's that holds this
+   workspace was used in the last 30 days (the most recently used one is named); otherwise **"Not connected"**, a link
+   to Settings › AI agents.
+8. **`update_run` may set `waiting_for_you` with a `question`** (at most 500 characters): the lease is cleared (no
+   expiry while the person is asked), the connection kept; the person answers in their AI app's chat; the AI's next
+   report (status working, or any report that gives no status) takes a new lease and clears the question; `claim_run`
+   by name re-takes a waiting-for-you run of the same person (a new chat session, with the question in its answer); the
+   unnamed claim skips them and says what is asked. `get_guide` and the server instructions tell the AI to ask this way
+   instead of guessing, and to work waiting runs top to bottom. Wire status `waiting_for_you`, label "Waiting for you"
+   (D-1578 6 amended).
+9. **No scheduling in v1:** IntelCost cannot start the person's AI app. Backlog (FEATURES 🗓): scheduled runs for
+   Claude Code and business agents; a "Full Demo Estimate" workflow for sales demos.
+10. **Words not used anywhere in this feature** (hard rule 9 and the founder's list): Skills, Task Queue, Add to Queue,
+    Needs Input, When To Use, Claude Connected, and "go" as the start phrase.
+
+**What changes in piece 2's tools and the contract (1.5.0 → 1.6.0, a minor bump: additive; nothing removed, renamed or
+newly required).** New tool `start_run` (inputs `workflow` and `project` required, `scope` optional; on the read scope
+like the other run tools, not read-only, not idempotent). `update_run`: the enum value `waiting_for_you` and the
+optional input `question`. `get_runs`: the enum value `waiting_for_you`; its rows gain `question` and `position`.
+`claim_run`: takes waiting runs by position then queued time (with no project named, from the project whose waiting run
+is oldest), re-takes a waiting-for-you run by name, and its answer gains `question`. `list_workflows` and
+`get_workflow`: `use_when` in every row. `get_guide` and the server instructions: reworded for Add to AI runs, Ask AI,
+`start_run`, waiting for you and the top-to-bottom order. **Data:** one migration (schema only, additive, D-1557's "only
+add"): `agent_workflow.use_when`, `agent_workflow_version.use_when`, `agent_run.question`, `agent_run.position` with an
+index on (project, position). **Routes:** `POST …/agent/run/order` (the waiting runs in the new order; each by the
+person who queued it or Manage workspace), `GET …/agent/run/{run}/effect`; `RunRead` gains `question`, `position` and
+`mine`; `ChangeSetRead` gains `run`. **The quantity table's change-set drive gains run rows** (queue, order, claim,
+waiting for you, `start_run`, the effect), so the table proves them with the rest.
+
+**Consequences.** Api: migration `d1579…`, `features/agent/{models,schemas,workflows,runs,review,preview,changes,
+guide,registry,app_routes}.py`, `tools/{runs,workflows}.py`, the eight workflow files, `contract.json`. App:
+`features/agent/{api,realtime}.ts`, `features/agent/workflows/{WorkflowsPanel,WorkflowsTab,WorkflowEditor}.tsx` and the
+new `RunsTab.tsx`, `AddToRunsDialog.tsx` and `start.ts` (the links and phrases), `ReviewAiWork.tsx` (a run filter),
+`pages/ProjectTakeoff.tsx` (the panel's project, the status line's reminder, Ask AI in the item, picked-items and folder
+menus), `features/estimate/EstimatingView.tsx` (Ask AI in the row menu). Infra: `drives/qt-changes-d1572.py` (the run
+rows; a QT input). MCP impact: new tool (`start_run`); changed tool (`update_run`, `get_runs`, `claim_run`,
+`list_workflows`, `get_workflow`, `get_guide`); contract 1.6.1 (1.6.0, then the wording patch).
