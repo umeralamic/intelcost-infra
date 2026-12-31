@@ -44452,9 +44452,12 @@ Node, called by the api, with no canvas, pdf.js or OpenCV. This piece builds it 
 ### D-1576 — The api logs each `/mcp` call's JSON-RPC method and tool, so `founder-active.sh` counts a tool call and ignores a client's reconnect, listing or ping (the founder, 2026-12-31; follows D-1565 3)
 
 **Status:** opened 2026-12-31 with his yes to the D-1565 3 fix; **decided by the founder the same day** (his answers to
-the open points, in the Decision below) and the api side built on his "yes, build it" (the api commit and the smoke
-in `docs/tasks/mcp_phase3_tasks.md`). The `founder-active.sh` side is a gate-script change: its diff goes to him first
-and is saved only on his explicit yes (D-1563); until then the script keeps the D-1565 3 rule.
+the open points, in the Decision below) and **the api side built on his "yes, build it" the same day: api `081bc9a`
+on `umer-dev`, local, to go with the next push** (the check, the apply at 15:30:51 UTC, the quantity table, the
+Claude Code smoke whose five log lines read none, none, presence, presence, edit, and the commit, all in
+`docs/tasks/mcp_phase3_tasks.md`). The `founder-active.sh` side is a gate-script change: its full diff went to him in
+the piece 3 report and it is saved only on his explicit yes (D-1563); until then the script keeps the D-1565 3 rule,
+and the per-call lines sit unused beside the access lines it counts.
 **Area:** F58 AI apps over MCP; bench working rules
 
 **Decision (the founder, 2026-12-31).**
@@ -44551,7 +44554,15 @@ cancel, retry or remove (the run rows are the record; the change-set audit rows 
 run tools sit on the read scope; the Runs tab lists everyone's runs on the project while an AI sees only its person's
 (D-1554); a lapsed lease keeps the app's name and clears the grant; a cancelled or removed run keeps its change sets;
 the quantity table gains run rows with piece 4, not here. **The founder accepted the readings of pieces 1 and 2 as
-written on 2026-12-31.**
+written on 2026-12-31, and both pieces were pushed on his word the same day, 15:20 to 15:22 UTC (api `d93b0fd`, infra
+`ed62310`).** **Piece 3 built 2026-12-31 (the app's AI Workflows screen; app `7e71a15` on `umer-dev`, local, to go
+with the next push; MCP impact: none)** with its readings for his check: the toolbar button shows only where the plan
+offers AI apps, the workspace switch is on and not blocked and the role has Use AI apps (the tools' four answers); the
+IntelCost workflows sit in folders named by their file's `folder` (Estimate, Review, Setup), which nobody can move or
+rename; the Runs tab is an empty state and the panel takes no project until piece 4; "Set up AI Workflows" in Settings
+goes through Home to the last project; the editor offers Price lists and Crews from the workspace's own rows only
+(item 5: IntelCost's catalog crews have no uuid); two things found in the smoke were fixed in the piece (the history's
+Current badge after a restore, the delete wording for a personal workflow).
 **Area:** F58 AI apps over MCP; Estimating; Frontend; Backend; Data model
 
 **Context.** Plan §10 fixes the labels (D-1547), the button (D-1546), the file rule for IntelCost's own workflows
