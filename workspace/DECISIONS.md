@@ -43686,6 +43686,26 @@ Phase 1 test through Claude Code was under way on the bench.
 is picked up again, the note and his decision come first, as written. Item 3's chosen fix (any `/mcp` request on the
 bench counts as founder activity) is scheduled in Phase 2 (plan §9.8), shown as a diff first under D-1563. Item 1
 stands.
+**Item 3 built 2026-12-31 on his yes (D-1563; saved 10:10:50 UTC, the edit variant):** `founder-active.sh` counts any
+request to `/mcp` in the bench api log (a JSON-RPC POST, the GET of its event stream, the DELETE that ends a session;
+`/mcp/…` and `/mcp?…` too) as a founder edit for the whole window, whoever makes it, under the label "an AI app on /mcp";
+the OAuth and discovery routes do not count. Confirmed before the save, the three points he asked for: (1) no OAuth or
+discovery route sits under `/mcp/`: the endpoint is `/mcp` itself (`features/agent/mcp.py`), OAuth is `/oauth/authorize`,
+`/oauth/token`, `/oauth/register` and `/oauth/revoke`, discovery is `/.well-known/oauth-protected-resource`,
+`/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server` (they begin with
+`/.well-known`, so they do not match), the consent api is under `/api/oauth/…`, and no router carries a `/mcp` prefix;
+(2) the window is applied before the loop: the script reads `docker compose logs api --since <minutes>m`, so a line older
+than the window never reaches node; (3) neither the runner nor `worker-agent` calls `/mcp` on a timer: the runner's only
+timer is its own 5 s shutdown and its healthcheck probes its own `/health`, the api reaches the runner at
+`AGENT_RUNNER_URL`, `worker-agent` serves the `agent` queue, and the worker's only other HTTP client is the fuel task's
+EIA fetch; the bench's `/mcp` callers are the founder's AI app, the session's smokes and the quantity table's MCP rows.
+Shown after the save: the real run answered quiet; a 360-minute run with the stamp redirected answered `ACTIVE an AI app
+on /mcp: 6 MCP calls, the last 04:44:38 UTC (D-1565)`, exit 1. Cost to the session: after a quantity table run or a
+Claude Code smoke, api and app saves wait up to 10 minutes. Correction to plan §9.8: the pass stamps are keyed on
+`gate-commit.sh`, `gate-push.sh`, `qt-key.sh`, `lock.sh`, `migration-proof.sh` and the live hooks (`qt-key.sh --gates`),
+not on `founder-active.sh`, so the change voids no stamp; the quantity table ran with it all the same (its line in the
+Phase 2 task file). A connected client's reconnects, `tools/list` and pings count too until D-1576 (open) puts the
+JSON-RPC method on the `/mcp` lines.
 **Area:** F58 AI apps over MCP; bench working rules
 
 **Context.** The review round left him two open threads: the Cloudflare tunnel that would let claude.ai reach the bench
@@ -44410,3 +44430,38 @@ Node, called by the api, with no canvas, pdf.js or OpenCV. This piece builds it 
   and a proposed assembly's row has no field list (its block shows it). (e) The history line names who connected the
   app only when that is someone other than the actor. (f) A change that was never applied (rejected, withdrawn) reads
   what was proposed, so the Decided tab still tells what the app asked for.
+
+### D-1576 — Open: the api logs each `/mcp` call's JSON-RPC method, so `founder-active.sh` can tell a tool call from a client's reconnect or ping (the founder, 2026-12-31; follows D-1565 3)
+
+**Status:** open. The founder asked for this decision to be opened on 2026-12-31, with his yes to the D-1565 3 fix;
+nothing is built. It closes on his word on the open points below; the `founder-active.sh` side is a gate-script change
+(D-1563: the diff first).
+**Area:** F58 AI apps over MCP; bench working rules
+
+**Context.** Since D-1565 3 every request to `/mcp` counts as a founder edit for the whole window. A connected client also
+talks to `/mcp` when nobody is working: a developer tool reconnects and lists the tools when it starts and after a
+network change, clients send `ping`, the event stream's GET reconnects, a session ends with a DELETE. The uvicorn access
+line carries the method, the path and the status only; the JSON-RPC method and the tool name are in the body, so the gate
+cannot tell `tools/call` from `ping` and holds every api and app save for 10 minutes after either.
+
+**Proposal.**
+1. The MCP endpoint (`features/agent/mcp.py`) writes one log line per JSON-RPC request beside the access line: the
+   JSON-RPC method, the tool name for `tools/call` (the resource or prompt name for `resources/read` and `prompts/get`),
+   the outcome, and the grant's app label. Never an argument, a result, a token or a person's name: the line is read by
+   scripts and kept in Docker's log. `ping`, `initialize`, `notifications/*` and the list methods are logged the same
+   way, so the gate can see them and skip them.
+2. `founder-active.sh` reads those lines in place of the `/mcp` access lines: `tools/call` counts as an edit for the
+   window, as today; `initialize`, `notifications/initialized`, `ping`, `tools/list`, `resources/list`, `prompts/list`,
+   the event stream's GET and the DELETE count as nothing. Until the api change is on the bench the script keeps the
+   D-1565 3 rule, the access line being the only evidence it has.
+3. The quantity table's MCP rows and the session's smokes still count, since they call tools.
+
+**Open points for the founder.** (a) Whether a read-only tool call (the tool's `readOnlyHint` in the contract) counts as
+presence (the 5-minute rule) rather than an edit (the whole window). (b) Whether `resources/read` and `prompts/get`
+count at all. (c) Whether the line carries the app's name from the grant (so the gate's message says which app is
+there), and whether the grant's workspace label joins it (his own test workspace is `fx.*`, D-1565). (d) INFO, one line
+a call, under the existing rate limits; or DEBUG, with the gate reading the log at that level.
+
+**Consequences when decided.** Api: one logging call in `features/agent/mcp.py`; no tool, contract or migration change
+(MCP impact: none). Infra: `founder-active.sh` (the diff first, D-1563), its header, plan §9.8 and this entry. Until
+then D-1565 3 stands as built.

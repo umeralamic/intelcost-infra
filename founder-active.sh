@@ -12,6 +12,10 @@
 # minutes except the open tab's own heartbeat. Run it before EACH save of a batch (the gate spends the stamp).
 # D-1418: a read the app made on its own (the app marks it `ic_auto=1`: a refetch with no click, key, navigation or
 # tab return in the 15 s before it, or from a hidden tab) is not the founder at work and does not count. Writes count.
+# D-1565 3: any request to /mcp (the AI apps' endpoint) counts as founder activity, whoever makes it. His AI-app tests
+# run on an fx.* workspace and never touch a founder workspace's routes, so the log's /mcp lines are the only sign of
+# them; the bench's other MCP callers are the session's own smokes and the quantity table's MCP rows, and a smoke
+# waiting on itself costs nothing. The OAuth routes do not count (a client refreshes its token on its own).
 #
 # Exit 0: quiet. Exit 1: the founder is active (say so, and wait or ask). Exit 2: it could not tell (no
 # guard list, no api log): treat it as active.
@@ -60,8 +64,25 @@ const quietSince = Date.now() - QUIET_MIN * 60 * 1000;
 const tick = (method, path) => method === "PATCH" && /\/work-session(\/|$)/.test(path);
 // D-1418: an automatic read (a refetch the app made on its own, marked ic_auto=1) is not the founder at work.
 const automatic = (method, query) => method === "GET" && /[?&]ic_auto=1(&|$)/.test(query ?? "");
+// D-1565 3: a request to /mcp (a JSON-RPC POST, the GET of its event stream or the DELETE that ends a session) is
+// founder activity whoever makes it, and counts as an edit for the whole window: the tool it calls is in the body,
+// so a read and a write look alike in the log.
+const MCP_LABEL = "an AI app on /mcp";
+const MCP = /(\d{4}-\d\d-\d\dT[\d:]+)\S* .*"(GET|POST|DELETE) \/mcp(?:\/[^ ?"]*)?(?:\?[^ "]*)? HTTP\//;
 const seen = new Map();
 for (const line of fs.readFileSync(0, "utf8").split("\n")) {
+  const mcp = line.match(MCP);
+  if (mcp) {
+    const at = mcp[1];
+    const s = seen.get(MCP_LABEL) ?? { n: 0, edits: 0, lastEdit: null, last: at, lastSeen: null };
+    s.n += 1;
+    s.edits += 1;
+    s.lastEdit = at;
+    if (Date.parse(`${at}Z`) >= quietSince) s.lastSeen = at;
+    s.last = at;
+    seen.set(MCP_LABEL, s);
+    continue;
+  }
   const m = line.match(/(\d{4}-\d\d-\d\dT[\d:]+)\S* .*"(GET|POST|PUT|PATCH|DELETE) (\/api\/workspace\/([0-9a-f-]{36})(?:\/project\/([0-9a-f-]{36}))?[^ ?]*)(\?[^ ]*)?/);
   if (!m) continue;
   const [, at, method, path, ws, pj, query] = m;
@@ -81,10 +102,10 @@ const editing = [...seen].filter(([, s]) => s.edits > 0);
 const present = [...seen].filter(([, s]) => s.edits === 0 && s.lastSeen);
 if (editing.length === 0 && present.length === 0) {
   const open = [...seen].map(([label, s]) => `${label} (last ${s.last.slice(11, 19)} UTC)`).join(", ");
-  console.log(`founder-active: quiet (no founder edit in the last ${minutes} min, no founder request but the heartbeat in the last ${QUIET_MIN})${open ? `; a tab is open: ${open}` : ""}`);
+  console.log(`founder-active: quiet (no founder edit or MCP call in the last ${minutes} min, no founder request but the heartbeat in the last ${QUIET_MIN})${open ? `; a tab is open: ${open}` : ""}`);
   process.exit(0);
 }
-for (const [label, s] of editing) console.log(`founder-active: ACTIVE ${label}: ${s.edits} edits, the last ${s.lastEdit.slice(11, 19)} UTC (${s.n} requests)`);
+for (const [label, s] of editing) console.log(label === MCP_LABEL ? `founder-active: ACTIVE ${label}: ${s.edits} MCP calls, the last ${s.lastEdit.slice(11, 19)} UTC (D-1565)` : `founder-active: ACTIVE ${label}: ${s.edits} edits, the last ${s.lastEdit.slice(11, 19)} UTC (${s.n} requests)`);
 for (const [label, s] of present) console.log(`founder-active: ACTIVE ${label}: a request at ${s.lastSeen.slice(11, 19)} UTC, under ${QUIET_MIN} min of quiet`);
 console.log("Tell the founder and wait instead of saving or restarting (D-1252, D-1254).");
 process.exit(1);

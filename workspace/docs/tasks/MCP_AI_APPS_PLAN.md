@@ -623,8 +623,18 @@ Waste and rounding are component fields (`wastage_pct`, `round_to`), not formula
 ### 9.8 The `founder-active.sh` fix (D-1565 3, in this phase)
 
 Any request to `/mcp` on the bench counts as founder activity, whoever makes it. It is a gate-script change: the diff is
-shown to the founder first and saved on his yes (D-1563); it voids the pass stamps (D-1400), so it goes with a quantity
-table run and its own infra commit.
+shown to the founder first and saved on his yes (D-1563). Correction (2026-12-31): the pass stamps are keyed on
+`gate-commit.sh`, `gate-push.sh`, `qt-key.sh`, `lock.sh`, `migration-proof.sh` and the live hooks (`qt-key.sh --gates`),
+not on `founder-active.sh`, so the change voids no stamp (D-1400 does not apply); it still goes with a quantity table run
+and its own infra commit.
+
+**Built 2026-12-31 (D-1565 3; the edit variant, saved on the founder's yes at 10:10:50 UTC):** a request to `/mcp` (a
+JSON-RPC POST, the event stream's GET, the DELETE; `/mcp/…` and `/mcp?…` too) counts as a founder edit for the whole
+window under the label "an AI app on /mcp"; the OAuth and discovery routes do not count. Confirmed before the save: no
+OAuth or discovery route sits under `/mcp/`; the window is applied by `docker compose logs --since` before the loop;
+neither the runner nor `worker-agent` calls `/mcp` on a timer. Cost: after a quantity table run or a Claude Code smoke,
+api and app saves wait up to 10 minutes. Follow-up: D-1576 (open) puts the JSON-RPC method on the `/mcp` lines so a
+client's reconnects and pings stop counting.
 
 ## 10. AI Workflows and Runs (Phase 3)
 

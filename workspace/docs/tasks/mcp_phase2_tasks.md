@@ -368,6 +368,44 @@ the last check and removed again), the runs' logs and prompts deleted, the stage
 (`--only`, 1 account and 1 workspace deleted, 0 refused, 0 kept); the founder's test account, the quantity table's
 `fx.equip.202611040642` and its project untouched.
 
+**The seventh and last piece, the `founder-active.sh` fix (D-1565 3; plan §9.8), built 2026-12-31 on the founder's yes
+(D-1563; the edit variant).** Any request to `/mcp` in the bench api log (a JSON-RPC POST, the event stream's GET, the
+DELETE that ends a session; `/mcp/…` and `/mcp?…` too) counts as a founder edit for the whole window under the label
+"an AI app on /mcp", whoever makes it; the OAuth and discovery routes do not count. The diff (25 lines: the header's
+D-1565 note, the `MCP` match and its branch before the workspace match in the node script, the quiet and ACTIVE wordings)
+was shown to him in full and saved as shown at 10:10:50 UTC, LF endings, mode unchanged.
+
+Confirmed before the save, the three points he asked for: (1) no OAuth or discovery route sits under `/mcp/`: the
+endpoint is `/mcp` itself (`features/agent/mcp.py` 224, 400, 401), OAuth is `/oauth/authorize`, `/oauth/token`,
+`/oauth/register` and `/oauth/revoke` (`oauth_routes.py`), discovery is `/.well-known/oauth-protected-resource`,
+`/.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-authorization-server` (they begin with `/.well-known`,
+so the match, which needs `/mcp` right after the method, skips them), the consent api is under `/api/oauth/…`
+(`app_routes.py`, prefix `/api`), and no router carries a `/mcp` prefix (the string `/mcp` appears nowhere else in the
+api but config, CORS and docstrings); (2) the window is applied before the loop: line 42 reads `docker compose logs api
+--since <minutes>m --timestamps`, so a line older than the window never reaches node, and the 5-minute presence rule
+(`quietSince`) is the only time check inside it; (3) neither the runner nor `worker-agent` calls `/mcp` on a timer: the
+runner's only timer is its 5 s shutdown (`src/runner/server.ts`) and its Dockerfile healthcheck fetches its own `/health`
+every 30 s; the api reaches the runner at `AGENT_RUNNER_URL` (`features/agent/runner.py`); `worker-agent` serves the
+`agent` queue, and the worker's only other HTTP client is the fuel task's EIA fetch (`worker/tasks/fuel.py`); the compose
+file has no healthcheck on `/mcp`. The bench's `/mcp` callers are the founder's AI app, the session's Claude Code and
+Inspector smokes, and the quantity table's MCP rows (`drives/qt-mcp-d1550.py`, `drives/qt-changes-d1572.py`).
+
+Shown after the save: the real run at 10:13:15 UTC answered `quiet (no founder edit or MCP call in the last 10 min, no
+founder request but the heartbeat in the last 5)`, exit 0; the deliberate attempt at 10:13:18 UTC, a 360-minute window
+with the stamp redirected to scratch, answered `ACTIVE an AI app on /mcp: 6 MCP calls, the last 04:44:38 UTC (D-1565)`
+and `Tell the founder and wait instead of saving or restarting (D-1252, D-1254).`, exit 1: the new refusal. Cost to the
+session: after a quantity table run or a Claude Code smoke, api and app saves wait up to 10 minutes; plan gated saves
+before them. Correction to plan §9.8: the pass stamps are keyed on `gate-commit.sh`, `gate-push.sh`, `qt-key.sh`,
+`lock.sh`, `migration-proof.sh` and the live hooks (`qt-key.sh --gates`), not on `founder-active.sh`, which is no QT input
+either, so the change voids no stamp; the quantity table ran with it all the same: `QT_OWNER=D-1565 ./quantity-table.sh`
+10:11:23–10:32:59 UTC, exit 0, 0 failure lines, "quantity table: 344 rows, both engines equal to 1e-9 on 340; 37 worked
+answers right; 97 cost rows right to the cent; … passed", "MCP rows (D-1550, this side): 278 checks on 143 items … 124
+MCP calls, all right", stamp `qt-1f5ae24f3676` (the same inputs as D-1575's run). No api or app change, no reload window.
+D-1576 opened at his request (open, nothing built): the api logs each `/mcp` call's JSON-RPC method so a client's
+reconnects and pings stop counting. **Infra commit:** the script, this record and the mirror (DECISIONS D-1565 amended
+and D-1576, FEATURES, MANAGER, plan §9.8, SINCE_ARCHIVE) in one commit, `git commit -F`, not pushed. MCP impact: none
+(a bench script). Phase 2 is complete.
+
 **Plan:** [MCP_AI_APPS_PLAN.md](MCP_AI_APPS_PLAN.md) §8.4 (this push), §9 (the rest of Phase 2). **Decisions:** D-1557 as
 D-1567 scoped it (the command layer first, as its own push), D-1568 (the assembly service comes first), D-1569 (change
 sets may cover the whole project or several bid packages; plan only). **Phase 1's record:**
@@ -453,11 +491,14 @@ sets may cover the whole project or several bid packages; plan only). **Phase 1'
 Done: `mat_key` and where-used (D-1571), change sets with the consent's access choice and the owner's switch (D-1572),
 proposed assemblies with `propose_assembly`, `get_assembly` and `list_assemblies` with sub-items (D-1573), runner v0 and
 `worker-agent` with `get_estimate_summary`, `preview_estimate_changes` and `run_calculate` (D-1574), Review AI work in the
-app with the Settings list and the history's `via` (D-1575), the tester
+app with the Settings list and the history's `via` (D-1575), the `founder-active.sh` fix (D-1565 3, saved on his yes
+2026-12-31; D-1576 opened for the JSON-RPC method on `/mcp` lines), the tester
 release-notes line for assemblies pricing from price lists (`docs/RELEASE_NOTES.md`, "For the next tester candidate") and
-the draft note for Abdullah on the two new staging containers (`mcp_staging_note_abdullah.md` §7, not sent).
+the draft note for Abdullah on the two new staging containers (`mcp_staging_note_abdullah.md` §7, not sent). **Phase 2 is
+complete; Phase 3 (AI Workflows and Runs, plan §10) is next.**
 
-1. The `founder-active.sh` fix (D-1565: any `/mcp` request counts as founder activity), shown as a diff first (D-1563).
-2. The `quantity-table.sh` line for `drives/qt-changes-d1572.py`, once the founder has said yes to its diff (D-1563).
-3. Runner v1 (D-1574 5, 9): the pricing sequence lifted into `src/lib/estimate/compute.ts` for the screen and the runner
+1. The `quantity-table.sh` line for `drives/qt-changes-d1572.py`, once the founder has said yes to its diff (D-1563).
+2. Runner v1 (D-1574 5, 9): the pricing sequence lifted into `src/lib/estimate/compute.ts` for the screen and the runner
    both; `run_calculate` writing the lines through `earthwork/lines.py` once the button's orchestration is a pure module.
+3. D-1576 (open): the api logs each `/mcp` call's JSON-RPC method and `founder-active.sh` skips a client's reconnects and
+   pings; built on the founder's word on its open points, the script side as a diff first (D-1563).
