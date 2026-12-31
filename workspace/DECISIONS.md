@@ -43698,10 +43698,13 @@ discovery route sits under `/mcp/`: the endpoint is `/mcp` itself (`features/age
 than the window never reaches node; (3) neither the runner nor `worker-agent` calls `/mcp` on a timer: the runner's only
 timer is its own 5 s shutdown and its healthcheck probes its own `/health`, the api reaches the runner at
 `AGENT_RUNNER_URL`, `worker-agent` serves the `agent` queue, and the worker's only other HTTP client is the fuel task's
-EIA fetch; the bench's `/mcp` callers are the founder's AI app, the session's smokes and the quantity table's MCP rows.
-Shown after the save: the real run answered quiet; a 360-minute run with the stamp redirected answered `ACTIVE an AI app
-on /mcp: 6 MCP calls, the last 04:44:38 UTC (D-1565)`, exit 1. Cost to the session: after a quantity table run or a
-Claude Code smoke, api and app saves wait up to 10 minutes. Correction to plan §9.8: the pass stamps are keyed on
+EIA fetch; the bench's `/mcp` callers over HTTP are the founder's AI app and the session's Claude Code and Inspector
+smokes. The quantity table's MCP rows do not count: their drives call the app in-process (`httpx.ASGITransport`), so they
+write no access line (0 `/mcp` lines during the 10:11–10:33 UTC run; the live run at 10:36 answered quiet). The script's
+header comment still names the quantity table's rows among the callers; that one-line comment fix waits for his yes
+(D-1563). Shown after the save: the real run answered quiet; a 360-minute run with the stamp redirected answered `ACTIVE
+an AI app on /mcp: 6 MCP calls, the last 04:44:38 UTC (D-1565)`, exit 1. Cost to the session: after a Claude Code or
+Inspector smoke, api and app saves wait up to 10 minutes. Correction to plan §9.8: the pass stamps are keyed on
 `gate-commit.sh`, `gate-push.sh`, `qt-key.sh`, `lock.sh`, `migration-proof.sh` and the live hooks (`qt-key.sh --gates`),
 not on `founder-active.sh`, so the change voids no stamp; the quantity table ran with it all the same (its line in the
 Phase 2 task file). A connected client's reconnects, `tools/list` and pings count too until D-1576 (open) puts the
@@ -44454,7 +44457,8 @@ cannot tell `tools/call` from `ping` and holds every api and app save for 10 min
    window, as today; `initialize`, `notifications/initialized`, `ping`, `tools/list`, `resources/list`, `prompts/list`,
    the event stream's GET and the DELETE count as nothing. Until the api change is on the bench the script keeps the
    D-1565 3 rule, the access line being the only evidence it has.
-3. The quantity table's MCP rows and the session's smokes still count, since they call tools.
+3. The session's Claude Code and Inspector smokes still count, since they call tools over HTTP; the quantity table's MCP
+   rows never did (their drives call the app in-process through `httpx.ASGITransport` and write no access line).
 
 **Open points for the founder.** (a) Whether a read-only tool call (the tool's `readOnlyHint` in the contract) counts as
 presence (the 5-minute rule) rather than an edit (the whole window). (b) Whether `resources/read` and `prompts/get`

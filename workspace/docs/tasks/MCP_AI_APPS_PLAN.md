@@ -632,9 +632,10 @@ and its own infra commit.
 JSON-RPC POST, the event stream's GET, the DELETE; `/mcp/…` and `/mcp?…` too) counts as a founder edit for the whole
 window under the label "an AI app on /mcp"; the OAuth and discovery routes do not count. Confirmed before the save: no
 OAuth or discovery route sits under `/mcp/`; the window is applied by `docker compose logs --since` before the loop;
-neither the runner nor `worker-agent` calls `/mcp` on a timer. Cost: after a quantity table run or a Claude Code smoke,
-api and app saves wait up to 10 minutes. Follow-up: D-1576 (open) puts the JSON-RPC method on the `/mcp` lines so a
-client's reconnects and pings stop counting.
+neither the runner nor `worker-agent` calls `/mcp` on a timer. Cost: after a Claude Code or Inspector smoke, api and app
+saves wait up to 10 minutes; the quantity table's MCP rows do not count (their drives call the app in-process through
+`httpx.ASGITransport` and write no access line). Follow-up: D-1576 (open) puts the JSON-RPC method on the `/mcp` lines so
+a client's reconnects and pings stop counting.
 
 ## 10. AI Workflows and Runs (Phase 3)
 

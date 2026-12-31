@@ -387,15 +387,19 @@ api but config, CORS and docstrings); (2) the window is applied before the loop:
 runner's only timer is its 5 s shutdown (`src/runner/server.ts`) and its Dockerfile healthcheck fetches its own `/health`
 every 30 s; the api reaches the runner at `AGENT_RUNNER_URL` (`features/agent/runner.py`); `worker-agent` serves the
 `agent` queue, and the worker's only other HTTP client is the fuel task's EIA fetch (`worker/tasks/fuel.py`); the compose
-file has no healthcheck on `/mcp`. The bench's `/mcp` callers are the founder's AI app, the session's Claude Code and
-Inspector smokes, and the quantity table's MCP rows (`drives/qt-mcp-d1550.py`, `drives/qt-changes-d1572.py`).
+file has no healthcheck on `/mcp`. The bench's `/mcp` callers over HTTP are the founder's AI app and the session's Claude
+Code and Inspector smokes. Found after the commit: the quantity table's MCP rows do not count, because their drives
+(`drives/qt-mcp-d1550.py`, `drives/qt-changes-d1572.py`) call the app in-process through `httpx.ASGITransport(app=app)`,
+so uvicorn writes no access line for them: 0 `/mcp` lines in the api log during the 10:11–10:33 UTC run, and the live run
+at 10:36:00 UTC answered quiet. The script's header comment still names the quantity table's rows among the callers; that
+one-line comment fix is shown to the founder as a diff and waits for his yes (D-1563).
 
 Shown after the save: the real run at 10:13:15 UTC answered `quiet (no founder edit or MCP call in the last 10 min, no
 founder request but the heartbeat in the last 5)`, exit 0; the deliberate attempt at 10:13:18 UTC, a 360-minute window
 with the stamp redirected to scratch, answered `ACTIVE an AI app on /mcp: 6 MCP calls, the last 04:44:38 UTC (D-1565)`
 and `Tell the founder and wait instead of saving or restarting (D-1252, D-1254).`, exit 1: the new refusal. Cost to the
-session: after a quantity table run or a Claude Code smoke, api and app saves wait up to 10 minutes; plan gated saves
-before them. Correction to plan §9.8: the pass stamps are keyed on `gate-commit.sh`, `gate-push.sh`, `qt-key.sh`,
+session: after a Claude Code or Inspector smoke, api and app saves wait up to 10 minutes; plan gated saves before a
+smoke, not right after. Correction to plan §9.8: the pass stamps are keyed on `gate-commit.sh`, `gate-push.sh`, `qt-key.sh`,
 `lock.sh`, `migration-proof.sh` and the live hooks (`qt-key.sh --gates`), not on `founder-active.sh`, which is no QT input
 either, so the change voids no stamp; the quantity table ran with it all the same: `QT_OWNER=D-1565 ./quantity-table.sh`
 10:11:23–10:32:59 UTC, exit 0, 0 failure lines, "quantity table: 344 rows, both engines equal to 1e-9 on 340; 37 worked
