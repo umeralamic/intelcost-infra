@@ -556,9 +556,12 @@ table's change-set line (D-1563, on his yes 2026-12-31; stamp `qt-3dce8f732bdd`)
 `e938dfd`; proof and scratch round trip equal to the bench, the bench not downgraded on his word, the dump kept). **Phase 2
 is complete and ready to push; Phase 3 (AI Workflows and Runs, plan §10) is next.**
 
-1. The push, on his "push" only: `gate-push.sh api`, `app` and `infra --owner D-NNNN` (api 6, app 5 and infra 10 commits
-   ahead of `origin/umer-dev` after the push-preparation commit; the api tree unchanged since the proof so its stamp
-   `migproof-6f2e8ae7db84` holds). His hand test of `82b6165` precedes any staging promotion that includes it.
+1. ~~The push~~ **Pushed on his "Push" (2026-12-31):** `gate-push.sh api --owner D-851` 11:56:48–11:57:07 UTC (the gate
+   pass `api-6f2e8ae7db84` and the proof stamp reused; `82b6165..e938dfd`), `gate-push.sh app --owner D-851`
+   11:57:15–11:57:26 UTC (pass `app-b12708172d52` reused; `3e9c1f9..4d474ae`), `gate-push.sh infra --owner D-851`
+   11:57:40–11:59:25 UTC (every infra gate run fresh and 0: 66 shell, 448 script and 72 python files clean, names 0 hits,
+   no private file, the QT pass `qt-3dce8f732bdd` on the touched inputs; `6fae629..e0fbec7`). All three on
+   `origin/umer-dev`. His hand test of `82b6165` still precedes any staging promotion that includes it.
 2. Runner v1 (D-1574 5, 9): the pricing sequence lifted into `src/lib/estimate/compute.ts` for the screen and the runner
    both; `run_calculate` writing the lines through `earthwork/lines.py` once the button's orchestration is a pure module.
 3. D-1576 (open, after the push): the api logs each `/mcp` call's JSON-RPC method and `founder-active.sh` skips a client's

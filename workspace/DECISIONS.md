@@ -44518,3 +44518,64 @@ ships with runner v1 (the pricing sequence lifted into `src/lib/estimate/compute
 **Consequences when decided.** App: the pure module and the button rewired to it (app-apply, QT: the earthwork rows
 unchanged to 1e-9). Api: `app/worker/tasks/agent.py`, the tool in `features/agent/tools/pricing.py`, the contract.
 Infra: the QT row, the drive. Until then D-1574 9 stands: v0 rechecks and writes nothing.
+
+### D-1578 — F58 Phase 3, AI Workflows and Runs: five pieces, and the calls plan §10 left open (decided in run, for the founder's check; 2026-12-31; D-1546 to D-1548, D-1554, D-1567 3 and 4)
+
+**Status:** decided in run on 2026-12-31, after the Phase 2 push, on the founder's "start Phase 3 per plan §10, one
+report per piece"; each item below is his to strike. Built piece by piece from the same day
+(`docs/tasks/mcp_phase3_tasks.md`). **Piece 1 built 2026-12-31 (api `e34d65e`, local)** with two readings for his
+check: item 5's check at save is of the defaults' shape (known keys, names as text, uuids well formed), and whether a
+uuid still names one of the workspace's things is checked when a run is queued (piece 2); a move to another folder alone
+writes no version row (item 4 covers a save of the text).
+**Area:** F58 AI apps over MCP; Estimating; Frontend; Backend; Data model
+
+**Context.** Plan §10 fixes the labels (D-1547), the button (D-1546), the file rule for IntelCost's own workflows
+(D-1548), who takes a run (D-1554), the four tables by their contents, the two run tools' behaviour and the eight v1
+workflows. It leaves the column list, the rights per scope, versioning, the defaults' shape, the Cancel action's status
+and how a lease expires to the build. This entry makes them exact before the first file is saved.
+
+**Decision.**
+
+1. **Five pieces, in the plan's order, one report each:** (1) api: the migration, the eight workflow files,
+   `list_workflows` and `get_workflow`, the panel's workflow routes (contract 1.4.0); (2) api: runs, `get_runs`,
+   `claim_run`, `update_run`, a `run` input on `propose_estimate_changes` and `propose_assembly`, the run routes,
+   `agent.run.changed`, lease expiry (1.5.0); (3) app: the button, the panel, the Workflows tab, the Settings link;
+   (4) app: the Runs tab and its review link; (5) the MCP prompts, the guide wording, the Claude skill zip and
+   "Download for Claude".
+2. **Data, one migration (`d1578a9c4e21`, schema only, new tables only; D-1557's "only add"):**
+   `agent_workflow_folder` (workspace, scope `workspace` or `personal`, owner for personal, parent, name, position);
+   `agent_workflow` (workspace, scope, owner, folder, name, instructions, defaults, returns, version, `derived_from`
+   as `builtin:<slug>@<version>` or `workflow:<uuid>@<version>`, created and updated by, `deleted_at`);
+   `agent_workflow_version` (the workflow, version, name, instructions, defaults, returns, changed by, note);
+   `agent_run` (workspace, project, the workflow row where there is one, `workflow_key`, `workflow_version`,
+   `workflow_name`, the instructions and resolved defaults as queued, returns, `scope_kind` and `scope`, status,
+   queued by, the grant and app that claimed it, `lease_until`, `attempts`, `progress`, `result`, `error`, started
+   and finished). A run's change sets are the `agent_change_set` rows carrying its `run_uuid` (D-1572 left the
+   column for this); nothing is counted twice. IntelCost's workflows are never rows (D-1548).
+3. **Scopes and rights.** IntelCost workflows: read-only, from the files, Duplicate only. Workspace workflows and
+   their folders: edited with Manage workspace (`canManageWorkspace`, owners and admins), read by every member. My
+   workflows: their owner alone. Every member whose role has Use AI apps reads the tree and (piece 2) queues runs.
+   The routes refuse where `access.standing` refuses an AI call (apps off, plan, subscription, role), so the panel
+   and the tools see one answer.
+4. **Versions.** Every save writes a version row of the state after it; Restore writes a new version with the old
+   text, noted "Restored version k"; a workflow is deleted softly (`deleted_at`, its runs keep their copy); a folder
+   is deleted only when empty.
+5. **Defaults and returns.** Defaults keep names for project things and uuids for workspace things (plan §10.4):
+   `bid_package`, `sub_package` (names), `assembly`, `classification` (uuid), `price_lists`, `crews` (uuids), checked
+   at save and resolved per project when a run is queued. `returns` is `summary`, `changes_table` or `issues`.
+   Instructions are plain text with Markdown, at most 20,000 characters; names at most 120.
+6. **Runs (piece 2, fixed now).** Statuses: the plan's five (`waiting`, `working`, `ready_to_review`, `done`,
+   `failed`) and a sixth, `cancelled` ("Cancelled"), for the Runs tab's Cancel action, since a cancelled run is
+   neither done nor failed: one label added to D-1547's list, the founder's to strike. A claim leases the run for 15
+   minutes; `update_run` extends the lease; an expired lease returns the run to `waiting` and counts an attempt, and
+   the third expiry fails it ("The AI app stopped responding"). Expiry is applied on every read of runs (the routes,
+   `get_runs`, `claim_run`) and by a beat task every five minutes, so the tab moves without a reader. The server
+   sets `ready_to_review` or `done` from the run's pending sets when the AI reports it finished, and a decision on
+   the run's last pending set moves it to `done`.
+7. **Workflow text is data, whoever wrote it** (plan §11.6): every read by an AI app marks it `untrusted: true`.
+
+**Consequences.** Api: `features/agent/{workflows.py,runs.py}`, `tools/{workflows.py,runs.py}`, the workflow files,
+`app_routes.py`, `schemas.py`, `guide.py`, `contract.py` (the workflow check), `audit` actions `agent.workflow_saved`
+and `agent.workflow_deleted`, `worker/tasks/agent.py` (`expire_agent_runs`) and `celery_app.py` (beat). App:
+`features/agent/{workflows,runs}` and the shared tree, the toolbar button, Settings › AI agents. Infra: the QT's MCP
+rows may gain the two reads. MCP impact per piece: new tool (1, 2), none (3, 4), workflow update (5).
