@@ -72,6 +72,9 @@ const pythonViewports = JSON.parse(await readFile(`${QT}/viewports-py.json`, "ut
 const pythonSeed = Object.fromEntries(JSON.parse(await readFile(`${QT}/seed-py.json`, "utf8")).map((r) => [r.id, r.value]));
 // D-1550 (F58 Phase 1): the rows stored on a throwaway and read back through the MCP endpoint (drives/qt-mcp-d1550.py).
 const mcpRows = JSON.parse(await readFile(`${QT}/mcp-py.json`, "utf8"));
+// D-1572, D-1573, D-1574 (F58 Phase 2): the change-set drive's counts (drives/qt-changes-d1572.py: checks, wrong, mcp_calls;
+// the shell fails before this on SKIPPED).
+const changeRows = JSON.parse(await readFile(`${QT}/changes-py.json`, "utf8"));
 const browser = await openBrowser();
 let web;
 let costs;
@@ -3620,6 +3623,11 @@ if (!mcpRows.skipped) {
   }
 }
 
+// Change-set rows (D-1572, D-1573, D-1574): the drive checks its rows in the api's process and exits 1 on a wrong one; the
+// table reads its counts, so the summary prints them, and a skipped or empty run is a failure (the founder, 2026-12-31).
+if (changeRows.skipped) wrong.push(`change-set rows: SKIPPED (${changeRows.skipped})`);
+else if (!(changeRows.checks > 0) || changeRows.wrong) wrong.push(`change-set rows: ${changeRows.checks} checks, ${changeRows.wrong} wrong`);
+
 const worked = CASES.filter((c) => c.expect !== undefined).length;
 if (disagree.length || wrong.length) {
   for (const line of [...disagree, ...wrong]) console.log(`FAIL  ${line}`);
@@ -3645,3 +3653,4 @@ console.log(
     ? `SKIPPED  MCP rows (D-1550): ${mcpRows.skipped}`
     : `MCP rows (D-1550): ${mcpRows.rows.length} items stored through the takeoff routes and read back through list_takeoff_items (${mcpRows.read_one} through get_takeoff_item) equal the browser's engine, the api's and the hand answers to the 4 places the tools give, units right`,
 );
+console.log(`change-set rows (D-1572, D-1573, D-1574): ${changeRows.checks} checks, ${changeRows.mcp_calls} MCP calls in the api's process (a set proposed, accepted, undone; proposed assemblies; the computed figures), all right`);

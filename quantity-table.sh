@@ -335,6 +335,16 @@ docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-viewports-d
 # refusing both new tokens; one call log row a call. The browser's pass compares each item's quantity with both engines
 # and the hand answer. An api without the AI apps feature (umer-dev until F58 is merged) or with it off says SKIPPED.
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-mcp-d1550.py" <$QT/cases.json >$QT/mcp-py.json || { echo "FAIL  MCP rows (above)"; exit 1; }
+# D-1572, D-1573, D-1574 (F58 Phase 2, the change-set rows): after the real sign-in with View and suggest changes, a set
+# proposed over MCP is pending and leaves the item byte-identical, accepted through the app's routes it equals the hand
+# twin, undone it restores the before; proposed assemblies (new, from item, edit) on the same rails; the computed figures
+# through the takeoff runner (summary, preview as drafts and of a pending set, the hand-worked price effect). On
+# throwaways the drive makes and removes, in the api's own process (httpx over ASGI: no /mcp access line, so the founder
+# gate never sees it). Its FAIL lines and summary on stderr, one JSON line of counts on stdout, which the browser's pass
+# prints in the summary. An api without the AI apps feature or with it off says SKIPPED, and here that is a failure, not
+# a pass (the founder, 2026-12-31).
+docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-changes-d1572.py" </dev/null >$QT/changes-py.json || { echo "FAIL  change-set rows (above)"; exit 1; }
+if grep -q '"skipped"' $QT/changes-py.json; then echo "FAIL  change-set rows SKIPPED: $(cat $QT/changes-py.json)"; exit 1; fi
 # Union agreements (D-1041): an agreement's craft through the engine, cash vs plan fringe, a craft not in it location-adjusted.
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table.py union" </dev/null || { echo "FAIL  union (above)"; exit 1; }
 # Typed values on a site machine across Apply tier (D-758 follow-up): carried, or named in the notice.

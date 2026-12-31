@@ -350,7 +350,7 @@ accept tool") now applies to change sets and proposed assemblies (§9).
 - **Memory.** About 1 GB and one job at a time per runner (no image scans; the largest input is a project's estimate or
   its stored earthwork inputs). The image is stamped with the app commit, and `/health` reports it; the api's `/health`
   carries the runner's stamp, and the rollout compares it with the app's (v1 makes the api report a mismatch itself).
-- **How it is called (amended 2026-12-30, D-1574 7).** The reads (`get_estimate_summary`, `preview_estimate_changes`,
+- **How it is called (amended 2026-12-30, D-1574 7; confirmed by the founder 2026-12-31).** The reads (`get_estimate_summary`, `preview_estimate_changes`,
   the computed parts of `check_estimate` and `list_estimate_lines`) call the runner from the api process over HTTP
   (`AGENT_RUNNER_URL`, a 60 s timeout, 12 calls a minute a grant), inside the tool call. `run_calculate` is a job on the
   Celery `agent` queue, run by its own `worker-agent`, so a Calculate never waits behind, or starves, the founder's
@@ -536,7 +536,8 @@ Waste and rounding are component fields (`wastage_pct`, `round_to`), not formula
   boundaries, features, methods) are read, the volumes computed by the same modules the browser runs, and the result
   written through the same api path (`earthwork/lines.py`), so the lines land as the button lands them. It is a job
   (`get_job`); it needs `canEditEstimates`; a project whose inputs changed since (stale) says so. Pending change sets are
-  left out, as everywhere else (D-1551). **Built as a recheck 2026-12-30 (D-1574 9, an amendment for the founder):** the
+  left out, as everywhere else (D-1551). **Built as a recheck 2026-12-30 (D-1574 9; the amendment confirmed by the founder
+2026-12-31; the write is D-1577, open):** the
   job on the `agent` queue reads the sheet's stored Calculate (the kept inputs the button saved), rebuilds the volumes
   with `buildModel`, and reports cut, fill, net, whether they equal the stored result, the sheet's staleness and the
   engine version; it writes nothing. The write as the button writes it waits for the Calculate orchestration

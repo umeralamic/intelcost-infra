@@ -411,6 +411,57 @@ reconnects and pings stop counting. **Infra commit:** the script, this record an
 and D-1576, FEATURES, MANAGER, plan §9.8, SINCE_ARCHIVE) in one commit, `git commit -F`, not pushed. MCP impact: none
 (a bench script). Phase 2 is complete.
 
+**The push preparation (2026-12-31, on the founder's word: Phase 2 is pushed before Phase 3 begins; pushed only on his
+"push", nothing pushed yet).** His conditions first: the quantity table's change-set line (D-1563; the diff shown and
+saved on his yes with his two conditions, that the summary prints the drive's counts and that SKIPPED on the bench fails
+the table) in `quantity-table.sh` and `browser/quantity-table.mjs`; the two D-1574 plan amendments confirmed (§8.3, reads
+call the runner from the api process; §9.5, `run_calculate` v0 rechecks and writes nothing: its title "Check a Calculate",
+its description "Nothing is written; the Calculate itself runs in IntelCost. A sheet with no saved Calculate is refused
+(no_calculate)", its job result `written: false` with `matches_stored`, `stale` and `engine_version`,
+`worker/tasks/agent.py`); D-1577 opened for the v1 write; the D-1574 status sentence in DECISIONS read "items 5 and 7" and
+was corrected to "7 and 9" at his note. The drive `drives/qt-changes-d1572.py` calls the app in-process
+(`httpx.ASGITransport`, lines 292–293), so the `founder-active.sh` header comment needed no second change.
+
+The fold (D-851): a full dump first, `.private/dumps/bench-before-fold-20261231-110459.dump` (6.3 MB, `pg_dump -Fc`,
+11:04:59–11:05:03 UTC, the bench at `d1573c4a9f10`; kept, never deleted), and the answer he asked for before any
+downgrade: every column the downgrade drops was empty (`assembly_component` 0 rows, so `mat_key`, `mat_manufacturer` and
+`mat_locked` carry nothing; 0 `takeoff_item` rows with `applied_assembly_uuid`; 0 `takeoff_item_event` rows with `via`;
+0 `assembly_template` rows with `ai_state`, `ai_change_id` or `proposed_for_id`; `agent_change_set` and `agent_change` 0
+rows), and the upgrade recreates the columns nullable (`mat_locked` default false), the tables empty, the indexes and the
+foreign keys, restoring no values (there were none to restore). The three files
+`d1571a4e8b20_assembly_mat_key_where_used.py`, `d1572b7c3e90_agent_change_sets.py` and
+`d1573c4a9f10_assembly_proposals.py` became `d1573c4a9f10_f58_phase2_estimating_writes.py` (revision `d1573c4a9f10`,
+down_revision `d1559f58a0c1`; each step's code unchanged under `_upgrade_d1571`/`_downgrade_d1571`,
+`_upgrade_d1572`/`_downgrade_d1572` with the helpers `_d1572_ids` and `_d1572_user`, `_upgrade_d1573`/`_downgrade_d1573`;
+`upgrade()` runs them in order, `downgrade()` in reverse), staged in `.private/stage/fold-d1573` with the three removals:
+`api-apply.sh check` passed (`d9886f8eaa04631a98d4`; ruff, format, mypy, one head, imports, contract all 0), `apply` at
+11:11:17 UTC after a quiet, the api answering 200 at 11:11:23 UTC; api commit `e938dfd` (`gate-commit.sh api --owner
+D-851`, pass `api-6f2e8ae7db84`, every gate 0, contract 28 tools at 1.3.0). **No reload happened:** `alembic/` is not a
+watched path (uvicorn reloads on `/srv/app` and `/srv/main.py`), the api log has no startup or shutdown line after 04:13
+UTC, and the only line in the 11:11 window is the apply script's own `GET /docs` probe at 11:11:23; the six seconds between
+"applied" and "answers again" are the script's fixed 5 s sleep before its first probe, plus the probe (`api-apply.sh`
+prints "the api and workers reload now" whatever was copied; a wording fix is a gate-script edit, D-1563, offered to him).
+The bench itself was not downgraded and upgraded (his call: it already named the folded id and the columns held nothing;
+recorded under D-851). In its place: `./migration-proof.sh --owner D-851` at 11:12 UTC ("staging 17109108df7d merged;
+upgrade=0 check=0 heads_exit=0 bench_at_head=0 heads=1; schema 6228 lines, 0 differ; stamp `migproof-6f2e8ae7db84`"), and
+a round trip on a scratch database after the table (founder-active quiet at 11:38:39 UTC; one exec into the api container,
+11:39:17–11:40:28 UTC): empty → `upgrade head` (at `d1573c4a9f10`) → `downgrade d1559f58a0c1` (at `d1559f58a0c1`) →
+`upgrade head` (at `d1573c4a9f10`) → `alembic check` ("No new upgrade operations detected"), every exit 0; its
+`pg_dump --schema-only`, normalised as `migration-proof.sh` does, equal to the bench's (6228 lines each, 0 differ); the
+scratch database dropped (0 left), the bench at `d1573c4a9f10`.
+
+The quantity table with the new line: `QT_OWNER=D-1572 ./quantity-table.sh` 11:14:44–11:38:17 UTC, exit 0, 0 failure
+lines, "quantity table: 344 rows, both engines equal to 1e-9 on 340; 37 worked answers right; 97 cost rows right to the
+cent; … passed", "MCP rows (D-1550, this side): 278 checks on 143 items … 124 MCP calls, all right", **"change-set rows
+(D-1572, D-1573, D-1574): 95 checks, 41 MCP calls in the api's process (a set proposed, accepted, undone; proposed
+assemblies; the computed figures), all right"** (the drive's own line: "Change sets, proposed assemblies and computed
+figures (D-1572, D-1573, D-1574, this side): 95 checks, 41 MCP calls, all right"), stamp `qt-3dce8f732bdd`. **Infra
+commit:** the two quantity-table files, this record and the mirror (DECISIONS D-851 amended, D-1574 corrected, D-1577;
+FEATURES; MANAGER; plan §8.3, §9.5; SINCE_ARCHIVE), `git commit -F`, not pushed. **What waits on his "push":**
+`gate-push.sh api`, `app` and `infra --owner D-NNNN` (the api's push gate takes the proof stamp on the exact tree,
+`migproof-6f2e8ae7db84`, for 24 h from 11:14 UTC, so the api tree stays as it is until then); his hand test of `82b6165`
+still precedes any staging promotion that includes it; D-1576 stays open until after the push.
+
 **Plan:** [MCP_AI_APPS_PLAN.md](MCP_AI_APPS_PLAN.md) §8.4 (this push), §9 (the rest of Phase 2). **Decisions:** D-1557 as
 D-1567 scoped it (the command layer first, as its own push), D-1568 (the assembly service comes first), D-1569 (change
 sets may cover the whole project or several bid packages; plan only). **Phase 1's record:**
@@ -498,12 +549,18 @@ proposed assemblies with `propose_assembly`, `get_assembly` and `list_assemblies
 `worker-agent` with `get_estimate_summary`, `preview_estimate_changes` and `run_calculate` (D-1574), Review AI work in the
 app with the Settings list and the history's `via` (D-1575), the `founder-active.sh` fix (D-1565 3, saved on his yes
 2026-12-31; D-1576 opened for the JSON-RPC method on `/mcp` lines), the tester
-release-notes line for assemblies pricing from price lists (`docs/RELEASE_NOTES.md`, "For the next tester candidate") and
-the draft note for Abdullah on the two new staging containers (`mcp_staging_note_abdullah.md` §7, not sent). **Phase 2 is
-complete; Phase 3 (AI Workflows and Runs, plan §10) is next.**
+release-notes line for assemblies pricing from price lists (`docs/RELEASE_NOTES.md`, "For the next tester candidate"),
+the draft note for Abdullah on the two new staging containers (`mcp_staging_note_abdullah.md` §7, not sent), the quantity
+table's change-set line (D-1563, on his yes 2026-12-31; stamp `qt-3dce8f732bdd`), the two D-1574 amendments confirmed
+(D-1577 opened), and the three migrations folded into `d1573c4a9f10_f58_phase2_estimating_writes.py` (D-851, api
+`e938dfd`; proof and scratch round trip equal to the bench, the bench not downgraded on his word, the dump kept). **Phase 2
+is complete and ready to push; Phase 3 (AI Workflows and Runs, plan §10) is next.**
 
-1. The `quantity-table.sh` line for `drives/qt-changes-d1572.py`, once the founder has said yes to its diff (D-1563).
+1. The push, on his "push" only: `gate-push.sh api`, `app` and `infra --owner D-NNNN` (api 6, app 5 and infra 10 commits
+   ahead of `origin/umer-dev` after the push-preparation commit; the api tree unchanged since the proof so its stamp
+   `migproof-6f2e8ae7db84` holds). His hand test of `82b6165` precedes any staging promotion that includes it.
 2. Runner v1 (D-1574 5, 9): the pricing sequence lifted into `src/lib/estimate/compute.ts` for the screen and the runner
    both; `run_calculate` writing the lines through `earthwork/lines.py` once the button's orchestration is a pure module.
-3. D-1576 (open): the api logs each `/mcp` call's JSON-RPC method and `founder-active.sh` skips a client's reconnects and
-   pings; built on the founder's word on its open points, the script side as a diff first (D-1563).
+3. D-1576 (open, after the push): the api logs each `/mcp` call's JSON-RPC method and `founder-active.sh` skips a client's
+   reconnects and pings; built on the founder's word on its open points, the script side as a diff first (D-1563).
+4. D-1577 (open): `run_calculate` v1 writes the Calculate as the button writes it, once the orchestration is a pure module.

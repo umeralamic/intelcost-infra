@@ -24841,6 +24841,19 @@ mount. f8-s12's restart step passes alone on the built apps (6/6), and f8-s8 1/1
 - **Pushes:** `git push origin umer-dev` once or twice a day at most. Blocks are still committed as they finish;
   the day's commits go up together.
 - **Where:** `CLAUDE.md`, Git.
+- **Amendment 2026-12-31, the F58 Phase 2 fold (the founder's call for this one fold; the rule itself is unchanged):** the
+  bench was not downgraded and upgraded on the folded file. The three Phase 2 revisions `d1571a4e8b20`, `d1572b7c3e90`
+  and `d1573c4a9f10` became `d1573c4a9f10_f58_phase2_estimating_writes.py` (api `e938dfd`; the file keeps the last id and
+  the first `down_revision`, `d1559f58a0c1`, so the bench's `alembic_version` already named it). Before the fold a full dump
+  was taken (`.private/dumps/bench-before-fold-20261231-110459.dump`, 6.3 MB, `pg_dump -Fc`; kept), and every column the
+  downgrade would drop was empty (`assembly_component` 0 rows; no `takeoff_item.applied_assembly_uuid`, no
+  `takeoff_item_event.via`, no `assembly_template.ai_state`, `ai_change_id` or `proposed_for_id`; `agent_change_set` and
+  `agent_change` 0 rows), so the bench step would have proved nothing the scratch steps do not. In its place: the migration
+  proof (D-1455; `migration-proof.sh`, stamp `migproof-6f2e8ae7db84`: a scratch database built from empty by the folded file
+  equals the bench, 6228 schema lines, 0 differ, `alembic check` clean, one head) and a round trip on a second scratch
+  database after the quantity table (empty, `upgrade head`, `downgrade d1559f58a0c1`, `upgrade head`, `alembic check`, all
+  exit 0, 11:39:17–11:40:28 UTC; its schema equal to the bench's, 6228 lines, 0 differ; dropped). Recorded in
+  `docs/tasks/mcp_phase2_tasks.md`, "The push preparation".
 
 ## D-852: Scale on load: paper size, dimensions that agree, a labelled bar, and the image read by OCR; 0 % applied wrong kept (decided in run, check)
 
@@ -44236,7 +44249,9 @@ the app's routes. This piece puts the assembly proposals on those rails.
 ### D-1574 — Runner v0 built: the app's estimate engine runs in Node as `takeoff-runner`, the api sends it one bundle of the stored inputs and gets totals, line costs and Needs attention back; `get_estimate_summary`, `preview_estimate_changes` (a savepoint the api rolls back), `run_calculate` (a recheck job on the `agent` queue, `worker-agent`); `check_estimate` and `list_estimate_lines` gain the computed figures (2026-12-30; F58 Phase 2, plan §8.3, §9.5, §9.7, §12.5; follows D-1545, D-1557, D-1567, D-1573; contract 1.3.0)
 
 **Status:** decided and built 2026-12-30: the Phase 2 piece after proposed assemblies (D-1573). No migration. The two
-places where the build departs from the plan's wording (items 5 and 7) are amendments for the founder to confirm.
+places where the build departs from the plan's wording (items 7 and 9) were confirmed by the founder on 2026-12-31
+(this sentence read "items 5 and 7" until then; corrected with his confirmation, since the amendment markers sit on
+items 7 and 9). The v1 write of `run_calculate` is D-1577 (open).
 **Area:** Estimating, Earthwork, F58, bench
 
 **Context.** The api stores the estimate's inputs and computes no money: a line's unit and extended cost, the totals by
@@ -44312,8 +44327,8 @@ Node, called by the api, with no canvas, pdf.js or OpenCV. This piece builds it 
    `worker-agent` (`app/worker/tasks/agent.py`), so a Calculate never waits behind a Load. The worker and the api share
    the client. A runner that is down or slow answers `runner_unavailable` on the tools that need it;
    `list_estimate_lines` and `check_estimate` still answer from the stored data with `computed: null` and a note. One
-   limit, `agent_rate_runner_per_minute` (12 a grant), on the calls that reach the runner. **Amendment of §8.3 for the
-   founder to confirm.**
+   limit, `agent_rate_runner_per_minute` (12 a grant), on the calls that reach the runner. **Amendment of §8.3,
+   confirmed by the founder 2026-12-31.**
 8. **The preview saves nothing and uses the real commands.** `preview_estimate_changes` (a change set by id, or the
    changes of a `propose_estimate_changes` call not yet proposed) builds the before bundle, opens a savepoint
    (`session.begin_nested()`), applies each change through D-1572's `_apply` (the command layer, the assembly service,
@@ -44329,8 +44344,8 @@ Node, called by the api, with no canvas, pdf.js or OpenCV. This piece builds it 
    is stale (the drawing changed since) and whether the engine version moved. **The write through `earthwork/lines.py`
    the plan named is v1's:** the button's lines come from an orchestration in `ProjectTakeoff.tsx` and `useVolumes.ts`
    (linked survey, markups, extras, geotech, utilities, the lines) that is not yet a pure module, and a result written
-   from less than the button writes would land different lines. A sheet with no Calculate says so. **Amendment of §9.5
-   for the founder to confirm.**
+   from less than the button writes would land different lines. A sheet with no Calculate says so. **Amendment of §9.5,
+   confirmed by the founder 2026-12-31; the v1 write is D-1577 (open).**
 10. **Contract 1.3.0** (28 tools): `get_estimate_summary`, `preview_estimate_changes` (both `intelcost.read`: a preview
     changes nothing) and `run_calculate` (`intelcost.write`); `list_estimate_lines` (computed costs), `check_estimate`
     (Needs attention, the totals), `get_job` (the `run_calculate` kind) with additive output and wording. The guide's
@@ -44469,3 +44484,37 @@ a call, under the existing rate limits; or DEBUG, with the gate reading the log 
 **Consequences when decided.** Api: one logging call in `features/agent/mcp.py`; no tool, contract or migration change
 (MCP impact: none). Infra: `founder-active.sh` (the diff first, D-1563), its header, plan §9.8 and this entry. Until
 then D-1565 3 stands as built.
+
+### D-1577 — Open: `run_calculate` v1 writes the Calculate as the button writes it, once the button's orchestration is a pure module (the founder, 2026-12-31; follows D-1574 9, plan §9.5)
+
+**Status:** open. Opened at the founder's request on 2026-12-31 as he confirmed the D-1574 amendments; nothing is
+built. It closes on his word, with runner v1 or on its own.
+**Area:** Earthwork, F58 AI apps over MCP, the takeoff runner
+
+**Context.** `run_calculate` v0 (D-1574 9) rechecks a sheet's saved Calculate: the kept inputs are rebuilt with
+`buildModel` on `worker-agent` and the cut, fill and net reported with whether they equal the stored result, the
+sheet's staleness and the engine version; it writes nothing, and its description and result say so (title "Check a
+Calculate"; "Nothing is written; the Calculate itself runs in IntelCost"; `written: false`). The plan (§9.5) named a
+write "through the same api path (`earthwork/lines.py`), so the lines land as the button lands them". The button's
+lines come from an orchestration in `ProjectTakeoff.tsx` and `useVolumes.ts` (the linked survey, markups, extras,
+geotech, utilities, the lines) that is not a pure module, and a result written from less than the button writes would
+land different lines.
+
+**Proposal.**
+1. Lift the Calculate orchestration into a pure module under `src/lib/takeoff/earthwork` (data in, data out; hard rule
+   2), called by the button and by the runner alike, so both produce the same lines from the same stored inputs.
+2. `run_calculate` v1 runs that module on `worker-agent` and writes the result through `earthwork/lines.py` with the
+   button's own path and history, behind `canEditEstimates`, never on a stale sheet without saying so, pending change
+   sets left out (D-1551). The tool's title, description, annotations (`readOnlyHint` false already; `destructiveHint`
+   to be decided) and result change with it: a minor contract bump if the output only grows, a major if `written`
+   changes meaning.
+3. The quantity table compares the runner's lines with the button's on the earthwork copy (the row D-1574 11 left for
+   v1), and `drives/runner-compare-d1574.py` grows the lines comparison.
+
+**Open points for the founder.** (a) Whether v1 writes on its own or lands as a change set a person accepts in Review
+AI work, like every other AI write of Phase 2. (b) Whether a stale sheet refuses or writes with a flag. (c) Whether this
+ships with runner v1 (the pricing sequence lifted into `src/lib/estimate/compute.ts`, D-1574 5) or alone.
+
+**Consequences when decided.** App: the pure module and the button rewired to it (app-apply, QT: the earthwork rows
+unchanged to 1e-9). Api: `app/worker/tasks/agent.py`, the tool in `features/agent/tools/pricing.py`, the contract.
+Infra: the QT row, the drive. Until then D-1574 9 stands: v0 rechecks and writes nothing.
