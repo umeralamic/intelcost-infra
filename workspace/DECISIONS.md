@@ -44449,12 +44449,27 @@ Node, called by the api, with no canvas, pdf.js or OpenCV. This piece builds it 
   app only when that is someone other than the actor. (f) A change that was never applied (rejected, withdrawn) reads
   what was proposed, so the Decided tab still tells what the app asked for.
 
-### D-1576 — Open: the api logs each `/mcp` call's JSON-RPC method, so `founder-active.sh` can tell a tool call from a client's reconnect or ping (the founder, 2026-12-31; follows D-1565 3)
+### D-1576 — The api logs each `/mcp` call's JSON-RPC method and tool, so `founder-active.sh` counts a tool call and ignores a client's reconnect, listing or ping (the founder, 2026-12-31; follows D-1565 3)
 
-**Status:** open. The founder asked for this decision to be opened on 2026-12-31, with his yes to the D-1565 3 fix;
-nothing is built. It closes on his word on the open points below; the `founder-active.sh` side is a gate-script change
-(D-1563: the diff first).
+**Status:** opened 2026-12-31 with his yes to the D-1565 3 fix; **decided by the founder the same day** (his answers to
+the open points, in the Decision below) and the api side built on his "yes, build it" (the api commit and the smoke
+in `docs/tasks/mcp_phase3_tasks.md`). The `founder-active.sh` side is a gate-script change: its diff goes to him first
+and is saved only on his explicit yes (D-1563); until then the script keeps the D-1565 3 rule.
 **Area:** F58 AI apps over MCP; bench working rules
+
+**Decision (the founder, 2026-12-31).**
+1. The MCP endpoint writes one INFO line per JSON-RPC request on `/mcp`: the method, the tool name for `tools/call`
+   (the prompt's name for `prompts/get` once the server serves prompts), the outcome, the grant's app label and the
+   workspace uuid. Never an argument, a result, a token or a person's name.
+2. `founder-active.sh` reads those lines in place of the `/mcp` access lines. A **write tool call** counts as an edit
+   for the whole window: `propose_estimate_changes`, `propose_assembly`, `withdraw_change_set`, `run_calculate`,
+   `claim_run`, `update_run` (the six tools whose `readOnlyHint` is false in the contract; the script reads the kind the
+   api writes, so a later write tool follows without a script change). A **read-only tool call** and **`prompts/get`**
+   count as presence (the 5-minute rule). **`initialize`, `ping`, `tools/list` and `resources/list` count as nothing**,
+   and by the same reading so do `notifications/*`, `prompts/list`, `server/discover`, a response, a protocol error and
+   an unknown method; `resources/read` counts as presence when the server serves resources. Whoever makes the call
+   (D-1565 3 stands: his AI-app tests run on an `fx.*` workspace).
+3. The line is INFO, under the existing rate limits, so the bench's log keeps it at the api's normal level.
 
 **Context.** Since D-1565 3 every request to `/mcp` counts as a founder edit for the whole window. A connected client also
 talks to `/mcp` when nobody is working: a developer tool reconnects and lists the tools when it starts and after a
@@ -44475,21 +44490,26 @@ cannot tell `tools/call` from `ping` and holds every api and app save for 10 min
 3. The session's Claude Code and Inspector smokes still count, since they call tools over HTTP; the quantity table's MCP
    rows never did (their drives call the app in-process through `httpx.ASGITransport` and write no access line).
 
-**Open points for the founder.** (a) Whether a read-only tool call (the tool's `readOnlyHint` in the contract) counts as
-presence (the 5-minute rule) rather than an edit (the whole window). (b) Whether `resources/read` and `prompts/get`
-count at all. (c) Whether the line carries the app's name from the grant (so the gate's message says which app is
-there), and whether the grant's workspace label joins it (his own test workspace is `fx.*`, D-1565). (d) INFO, one line
-a call, under the existing rate limits; or DEBUG, with the gate reading the log at that level.
+**The open points, answered by the founder 2026-12-31.** (a) A read-only tool call counts as presence, a write tool
+call as an edit. (b) `prompts/get` counts as presence; `initialize`, `ping`, `tools/list` and `resources/list` do not
+count. (c) Each line names the app and the workspace uuid, never arguments or content. (d) INFO.
 
-**Consequences when decided.** Api: one logging call in `features/agent/mcp.py`; no tool, contract or migration change
-(MCP impact: none). Infra: `founder-active.sh` (the diff first, D-1563), its header, plan §9.8 and this entry. Until
-then D-1565 3 stands as built.
+**Consequences.** Api: one logging call in `features/agent/mcp.py`; no tool, contract or migration change (MCP impact:
+none). Infra: `founder-active.sh` (the diff first, D-1563), its header, plan §9.8 and this entry. Until the script is
+saved on his yes, D-1565 3 stands as built.
 
-### D-1577 — Open: `run_calculate` v1 writes the Calculate as the button writes it, once the button's orchestration is a pure module (the founder, 2026-12-31; follows D-1574 9, plan §9.5)
+### D-1577 — `run_calculate` v1 lands the Calculate as a change set the person accepts in Review AI work, a stale sheet refused by name, built on its own after Phase 3 (the founder, 2026-12-31; follows D-1574 9, plan §9.5)
 
-**Status:** open. Opened at the founder's request on 2026-12-31 as he confirmed the D-1574 amendments; nothing is
-built. It closes on his word, with runner v1 or on its own.
+**Status:** opened at the founder's request on 2026-12-31 as he confirmed the D-1574 amendments; **decided by the
+founder the same day** (below); **scheduled after F58 Phase 3, while Phase 4 waits on the marketing deploy (D-1555)**;
+nothing built yet. Until it is built D-1574 9 stands: v0 rechecks and writes nothing.
 **Area:** Earthwork, F58 AI apps over MCP, the takeoff runner
+
+**Decision (the founder, 2026-12-31).** (a) v1 lands as a change set a person accepts in Review AI work, never a direct
+write: the accept writes the lines through the button's own path. (b) A stale sheet refuses, and the refusal names the
+stale sheets. (c) It ships on its own, not with runner v1. (d) It is built after Phase 3, in Phase 4's wait. The
+proposal below is the build plan under those four answers (its step 2 writes through a change set, so a change kind for
+a Calculate's lines joins D-1572's kinds, and `destructiveHint` stays false: nothing is written until the accept).
 
 **Context.** `run_calculate` v0 (D-1574 9) rechecks a sheet's saved Calculate: the kept inputs are rebuilt with
 `buildModel` on `worker-agent` and the cut, fill and net reported with whether they equal the stored result, the
@@ -44511,11 +44531,10 @@ land different lines.
 3. The quantity table compares the runner's lines with the button's on the earthwork copy (the row D-1574 11 left for
    v1), and `drives/runner-compare-d1574.py` grows the lines comparison.
 
-**Open points for the founder.** (a) Whether v1 writes on its own or lands as a change set a person accepts in Review
-AI work, like every other AI write of Phase 2. (b) Whether a stale sheet refuses or writes with a flag. (c) Whether this
-ships with runner v1 (the pricing sequence lifted into `src/lib/estimate/compute.ts`, D-1574 5) or alone.
+**The open points, answered by the founder 2026-12-31.** (a) A change set accepted in Review AI work, never a direct
+write. (b) A stale sheet refuses, naming the stale sheets. (c) On its own, not with runner v1; after Phase 3.
 
-**Consequences when decided.** App: the pure module and the button rewired to it (app-apply, QT: the earthwork rows
+**Consequences.** App: the pure module and the button rewired to it (app-apply, QT: the earthwork rows
 unchanged to 1e-9). Api: `app/worker/tasks/agent.py`, the tool in `features/agent/tools/pricing.py`, the contract.
 Infra: the QT row, the drive. Until then D-1574 9 stands: v0 rechecks and writes nothing.
 
@@ -44531,7 +44550,8 @@ writes no version row (item 4 covers a save of the text). **Piece 2 built 2026-1
 cancel, retry or remove (the run rows are the record; the change-set audit rows carry `run` and `workflow`); the three
 run tools sit on the read scope; the Runs tab lists everyone's runs on the project while an AI sees only its person's
 (D-1554); a lapsed lease keeps the app's name and clears the grant; a cancelled or removed run keeps its change sets;
-the quantity table gains run rows with piece 4, not here.
+the quantity table gains run rows with piece 4, not here. **The founder accepted the readings of pieces 1 and 2 as
+written on 2026-12-31.**
 **Area:** F58 AI apps over MCP; Estimating; Frontend; Backend; Data model
 
 **Context.** Plan §10 fixes the labels (D-1547), the button (D-1546), the file rule for IntelCost's own workflows
