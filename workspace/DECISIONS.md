@@ -44340,3 +44340,73 @@ Node, called by the api, with no canvas, pdf.js or OpenCV. This piece builds it 
 - Staging (the note for Abdullah, plan §12.5): the two containers, `AGENT_RUNNER_URL` on the api and `worker-agent`, the
   runner image rebuilt with every app release and its `app_commit` compared with the app's at rollout (v1 makes the api
   report a mismatch itself).
+
+### D-1575 — Review AI work built: a floating panel on the project page over the change-set routes, the changes grouped by bid package with each set's and each package's price effect from the runner, Accept and Reject per change, Accept all and Reject all per package and per set, Undo with a confirm, the assembly editor opened on a pending row, and the api's `via` shown in an item's history (2026-12-31; F58 Phase 2, plan §9.6 and §9.4 step 4; follows D-1569, D-1572, D-1573, D-1574)
+
+**Decision.**
+1. **Where it lives.** "Review AI work" is a floating panel on the project page (`FloatingPanel`, as Check grades), not
+   a page and not a toolbar button (D-1425). It opens from the status line's notice "N AI change sets to review" (the
+   D-1539 form, shown while a set awaits review), from the Estimating tab's Needs attention block (a row above the
+   button, as the price-release review's), from Settings › AI agents (a list of the workspace's projects with sets
+   awaiting review, each a link that opens the project with `?review=ai`) and, in Phase 3, from a run's Ready to review.
+2. **What it lists.** The project's change sets (`GET …/agent/change-set?status=all`), the ones awaiting review first,
+   newest first in each part: the AI app, who connected it, the title, the counts and, for a pending set, its price
+   effect. A set opens to its changes grouped by bid package in the project's package order (D-1569), each package's
+   effect beside its heading; a set naming one package reads as a flat list; the workspace-wide kinds (a price list
+   item, a workspace crew, a proposed assembly) sit under their own heading, since they change no package.
+3. **The price effect is the runner's (D-1574).** A new browser route, `GET …/agent/change-set/{set}/effect`, stages the
+   set as Accept all would take it for this person (`preview.stage_set`: the rows they may accept; a proposed assembly
+   is library-only), builds the bundle before and after inside the rolled-back savepoint, and returns `preview.effect`
+   (direct cost, bid total, the lines that moved, the groups that moved, the rows left out and why). The panel reads a
+   package's delta off the groups. With no runner (`AGENT_RUNNER_URL` unset, or down) the route answers 409
+   `runner_unavailable` and the panel shows the set without figures and says so; nothing else waits on it. The effect
+   is read when a set is opened, never for every set at once.
+4. **Before and after, per change.** `ChangeRead` gains `current`: the target as it stands now, filled by the one-set
+   read for the rows awaiting review (the list carries none), as the accept's own `before` would record it (the
+   sub-items, the component record, the classification, the spread, the price list row, the crew; a proposed assembly
+   none, its pending row is read in full instead). A target gone since the proposal reads `current` null, and the
+   accept's own refusal says why. The panel shows each change as one line (what, on which item, the flags, the resolved
+   price and its source) with the fields that differ, before → after, under it.
+5. **Decisions.** Accept and Reject per change; Accept all and Reject all per package and per set. An all names the
+   package's or the set's pending change uuids, and an accept names only those the person may accept (the api refuses
+   a named change they may not, D-1572 5), the rest counted in the panel's answer; a change the person cannot accept
+   stays visible, disabled, with the capability it takes on hover. Undo puts back an accepted set, or one change of
+   it, after a confirm that names what goes back (`ConfirmDialog`, tone primary: nothing is destroyed; the machines an
+   undone assembly keeps are named in the toast); an undone set reads "undone". The acting tab never hears its own
+   events (`socket.ts` drops frames carrying its own write token), so each decision's success invalidates the takeoff,
+   estimate, assembly, price-list and history queries itself; other tabs follow `agent.change_set.changed`.
+6. **Proposed assemblies (§9.4 step 4).** A proposal shows its name, unit, classification, sub-items and components,
+   read from the pending row (`GET …/assembly/{uuid}` serves one, D-1573 4), and offers the project page's own
+   Properties, Sub-items, Costs and Classification dialogs on that row, so the person can change anything before
+   accepting (the Costs dialog now finds a pending assembly through the one-row read, not only in the library list). An
+   edit shows the differences against the live assembly, its where-used (`GET …/assembly/{live}/usage`) and the
+   sentence "Items already placed from this assembly keep their copies; nothing already placed changes." (D-112 Q5).
+7. **The history's `via` (D-1572 6).** The item history dialog shows an entry's `via`: "via <app>, an AI change set
+   <proposed by …>"; the person who accepted stays the actor.
+8. **Not here.** No accept tool, ever (D-1551). No cross-project review page: the Settings list links into each
+   project. Withdraw stays the AI app's own (`withdraw_change_set`). The settings list counts pending sets and changes
+   per project (`GET /api/workspace/{w}/agent/review`) and nothing more.
+
+**Consequences.**
+- Files. Api: `agent/app_routes.py` (the effect route, the review list), `agent/review.py` (new: the review list and
+  the set's effect), `agent/changes.py` (`current_of`; the one-set read fills it), `agent/schemas.py` (`current`,
+  `EffectRead`, `ReviewProjectRead`). App: `features/agent/api.ts` (the change-set client, keys, labels),
+  `features/agent/ReviewAiWork.tsx` (new), `features/agent/realtime.ts` (new), `pages/ProjectTakeoff.tsx` (the panel,
+  the notice, `?review=ai`, the Costs dialog on a pending row), `features/estimate/EstimatingView.tsx` (the Needs
+  attention row), `features/takeoff/items/ItemHistoryDialog.tsx` (`via`), `pages/SettingsAiAgents.tsx` (the review
+  list), `features/assembly/api.ts` (`one`, `usage`, `pending`, `proposed_for`).
+- Plan §9.6 marked built; FEATURES' F58 row carries MCP impact: none (an app screen over existing routes; no tool
+  changes). Proof: a throwaway's project with a set proposed through Claude Code, reviewed in the guarded browser
+  (accept one, reject one, Accept all on a package, Undo with the confirm, the editor on a pending assembly, the
+  history's via); the gates and the full quantity table after.
+- Amended in the build (2026-12-31, from the smoke). (a) Point 8's list: the Settings list names every project an AI
+  app has proposed to, not only those with a set awaiting review (`total_sets` beside `pending_sets`; the ones with
+  something to review first), and the panel opens on the Decided tab when nothing awaits review, since otherwise a
+  project whose sets were all decided had no way back to them (to read what the AI did, or to undo). (b) A
+  classification reads as its node's code and name on both sides, pending or decided: the one-set read carries
+  `labels` (uuid to "code name") on a classification change's `current`, whatever its state. (c) A decided row shows
+  only the fields the proposal named: the accept records the whole stored row (positions, locks, caches), which the
+  person never proposed. (d) The effect box says "Updating after the last decision…" while the runner recomputes,
+  and a proposed assembly's row has no field list (its block shows it). (e) The history line names who connected the
+  app only when that is someone other than the actor. (f) A change that was never applied (rejected, withdrawn) reads
+  what was proposed, so the Decided tab still tells what the app asked for.

@@ -560,9 +560,23 @@ Waste and rounding are component fields (`wastage_pct`, `round_to`), not formula
   open tab through the item events.
 - **Consent and Settings (built 2026-12-30, D-1572 7):** consent offers "View only" and "View and suggest changes" (the
   least to start with); the owner's "Allow suggested changes" switch is wired (off, every write tool refuses `suggest_off`
-  and the connection reads only; nothing is withdrawn); a View-only grant sees no write tool. The screen itself (the list,
-  the grouping, Accept and Reject, Undo) is the later piece; until it lands the routes are driven by hand and by the
-  quantity table.
+  and the connection reads only; nothing is withdrawn); a View-only grant sees no write tool. The screen itself landed
+  2026-12-31 (D-1575, next bullet).
+- **Built 2026-12-31 (D-1575):** a floating panel on the project (`features/agent/ReviewAiWork.tsx`) with Awaiting
+  review and Decided tabs; each set with its app, who connected it, the counts and scope, and the price effect of
+  accepting what is still pending (`GET …/change-set/{set}/effect`: the pending changes applied inside a savepoint the
+  api rolls back, the runner's totals before and after, the lines that would move, the changes not counted and why);
+  the changes grouped by bid package with Accept all and Reject all per package and per set; per change the before and
+  after (a classification as its node's code and name; a decided row narrowed to the fields the proposal named; a
+  rejected one what was proposed), the flags, Accept, Reject and Undo behind a confirm; a proposed assembly as its own
+  block (§9.4 step 4) with Properties, Sub-items, Costs and Classification opening the assembly dialogs on the pending
+  row. Reached from the status-line
+  notice, the Estimating tab's Needs attention, Settings › AI agents' "Suggested changes" (`GET …/agent/review`: every
+  project an app has proposed to, pending first; "Review" or "Open") and `?review=ai`; the panel opens on Decided when
+  nothing awaits review. An item's history line names the app and the set (`via`). `agent.change_set.changed` keeps
+  every open tab in step. Not yet: a run's "Ready to review" (Phase 3) and the workflow name (Phase 3). Pre-existing
+  gap noted: the sub-item and cost-component commands write no item history rows, so `via` shows on item-field
+  changes (a classification) only.
 
 ### 9.7 What the quantity table proves (D-1550, amended)
 

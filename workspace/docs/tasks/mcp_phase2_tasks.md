@@ -296,6 +296,78 @@ formatting script deleted; the two stage folders cleared; the browser's `.playwr
 bench copies of the 3D test project in it; `--only`, 1 account and 1 workspace deleted, 0 refused, 0 kept); the founder's
 test account, the quantity table's `fx.equip.202611040642` and its project untouched.
 
+**The sixth piece, Review AI work (D-1575; plan §9.6, §9.4 step 4), built 2026-12-31.** Api: `features/agent/review.py`
+(new: `sets_by_project` for Settings › AI agents, every project an AI app has proposed to with its sets in all, the ones
+awaiting review and their changes still to decide, pending first; `set_effect`, a pending set's price effect: the pending
+changes applied in a savepoint the api rolls back, the runner's totals before and after, the lines that would move, the
+changes not counted and why; `runner_unavailable` with no runner, `not_pending` once decided), `app_routes.py`
+(`GET /workspace/{w}/agent/review`, `GET …/change-set/{set}/effect`), `changes.py` (the one-set read carries each pending
+change's target as it is now, `current`, per kind, and on a classification change in any state the nodes it names as
+code and name, `labels`), `schemas.py` (`ChangeRead.current`, `EffectRead`, `ReviewProjectRead`). App:
+`features/agent/ReviewAiWork.tsx` (new: the panel), `features/agent/realtime.ts` (new: `useAgentRealtime` on
+`agent.change_set.changed`; a set the event says has closed is marked so before the refetch), `features/agent/api.ts` (the
+change-set reads and decisions, the keys, the labels), `features/assembly/api.ts` (`assemblyApi.one`, `usage`, a pending
+row's fields), `pages/ProjectTakeoff.tsx` (`?review=ai`, the status-line notice, the panel mounted after the history
+dialog, the assembly dialogs opened on a pending row), `features/estimate/EstimatingView.tsx` (the Needs attention row),
+`features/takeoff/items/ItemHistoryDialog.tsx` (the `via` line), `pages/SettingsAiAgents.tsx` ("Suggested changes"). No
+tool, contract or migration change (28 tools, contract 1.3.0); the runner image needs no rebuild (no engine or runner
+module touched).
+
+Smoke, in the guarded browser as throwaway `fx.equip.20261231030838` (workspace `fx.review.20261231030901`, both switches
+on; project `12442aad-fc88-4957-aab3-a897c88d0559` "BENCH DUP 2026-12-31 03:10 — delete me", a copy of the 3D test project
+made 03:09:33–03:10:42 UTC through `copy-3d-test.py`, 1,613 takeoff rows, 45 machines and 58 spreads equal to the source;
+two pier items moved to Alternate for the grouping), four sets proposed through Claude Code (`propose_estimate_changes`
+three times, `propose_assembly` once; a first attempt on two HDPE utility runs was refused as D-746 says, correctly): the
+status-line notice "2 AI change sets to review" without a reload; the panel's tabs and the sets with their app, counts and
+scope; set `6babec6b` effect "Direct cost 765,194.38 → 766,129.38 (+935.00) · Bid total 1,030,434.08 → 1,031,773.22
+(+1,339.14); 5 lines would move; 4 changes counted", Base Bid +935.00 and Alternate +0.00 with their own Accept all and
+Reject all; Accept one (a rebar cage on a pier) → "1 change accepted.", the effect refetched; Reject one (the
+classification) → Rejected; Accept all on the Alternate package; Undo one behind its confirm → "1 change put back.";
+Accept all on the set → the set in Decided as partly accepted and the rafters item carrying the new sub-item; the
+Estimating tab's row "1 AI change set to review"; Settings › AI agents "2 change sets, 2 changes awaiting review ·
+Review" opening the project with the panel (the param dropped from the URL); realtime across two tabs (2 → 1 within a
+second of the other tab's Accept all); the proposed assembly's block ("Smoke trench backfill D-1575 · LF", 1 sub-item,
+2 components, "No crew found"; effect "1 change not counted (library only)"), its Costs and Properties dialogs on the
+pending row, Accept all → in the library, Undo all behind its confirm → gone again; the history dialog's line "via
+Claude Code, an AI change set" on the classified pier (the Modified by column). After the last round: the Settings list
+reading "3 change sets, all decided · Open", the panel opening on Decided (Awaiting review's empty state "Nothing awaits
+review"), a fourth set → "1 change set, 1 change awaiting review; 3 decided · Review", its row's details (the three
+sub-items it would replace → the proposed one), Reject → "1 change rejected. Nothing was applied.", Decided 4. Found in
+the smoke and fixed in the piece: no way back to a project whose sets were all decided (the Settings list named pending
+ones only and the panel opened on an empty Awaiting review); a classification shown as uuids (the api labels the nodes
+now); a decided row showing the whole stored row (narrowed to the proposal's fields); a rejected row showing nothing of
+what was proposed; the effect box keeping stale figures while the runner recomputed ("Updating after the last
+decision…"); the effect asked again for a set the decision had just closed (a 409 in the console: the effect is
+refetched only while the set still awaits review, and a tab hearing a set close marks it so before its refetch).
+Pre-existing, for the founder: the sub-item and cost-component commands write no item history rows (`takeoff/history.py`
+is written by `update_item`, the assembly service and some routes), so `via` shows on item-field changes (a
+classification) only and an accepted sub-item or component leaves no history row on its item. Also seen, not this
+piece's: a second browser tab signing in rotates the refresh token and signs the first tab out (the bench harness, twice).
+
+Windows (UTC, 2026-12-31; the founder quiet before each): api reloads 03:05:05–03:05:53, 03:45:00–03:45:41 and
+04:13:08–04:13:47 (api and workers); app dev-server reloads 03:06:20, 03:46:04, 04:14:10 and the last apply (below).
+Gates: api check `2ad0e9fe83dabf93567e` (ruff, format, mypy, one head, imports, contract 1.3.0 at 28 tools); app check
+`1125b6429aee61c5001e` (tsc 0, eslint 0 errors, the 3 pre-existing `utilMarkupsReadOn` warnings in `ProjectTakeoff.tsx`).
+
+Quantity table (full): `QT_OWNER=D-1575 ./quantity-table.sh` 04:20:21–04:43:32 UTC, exit 0, 344 rows (both engines equal
+to 1e-9 on 340, 37 worked answers right, 97 cost rows to the cent, the MCP rows' 143 items equal on both engines and the
+hand answers), no failure lines, stamp `qt-1f5ae24f3676` (the same inputs as D-1574's run, so the same stamp). One
+app-only change landed after it (a rejected row's details and the effect refetch rule, in `ReviewAiWork.tsx` and
+`realtime.ts`; no engine or runner module touched): app check `1125b6429aee61c5001e` 04:30:46–04:35:35 UTC, applied
+04:44:09 UTC, verified in the browser (the rejected rows' details, a fifth set closed without a 409, a fresh load with no
+console error; a hooks-order warning seen once was Fast Refresh re-rendering the open page after `useAgentRealtime`
+gained a hook, absent on the fresh load). Commits on `umer-dev`, to go with the next push: api `4ca0799`
+(`gate-commit.sh api --owner D-1575`: ruff, format, mypy, one head, contract 28 tools at 1.3.0, all 0; pass
+`api-1a1def3ee11b`; 04:48:34–04:49:16 UTC), app `4d474ae` (`gate-commit.sh app --owner D-1575`: lint, typecheck, build,
+all 0; pass `app-b12708172d52`; 04:49:37–05:00:28 UTC); the workspace mirror in the infra commit that follows. Nothing
+pushed (app, api and infra each 5 commits ahead of `origin/umer-dev` before the mirror commit; the three migrations fold
+into one before the api push, D-851; this piece adds none). Cleanup: Claude Code's server entry removed (added again for
+the last check and removed again), the runs' logs and prompts deleted, the stage folders cleared, the browser's
+`.playwright-mcp` folder empty (two screenshots taken for the record and deleted), the throwaway
+`fx.equip.20261231030838` purged 04:47:37–04:48:03 UTC with its workspace `fx.review.20261231030901` and the project
+(`--only`, 1 account and 1 workspace deleted, 0 refused, 0 kept); the founder's test account, the quantity table's
+`fx.equip.202611040642` and its project untouched.
+
 **Plan:** [MCP_AI_APPS_PLAN.md](MCP_AI_APPS_PLAN.md) §8.4 (this push), §9 (the rest of Phase 2). **Decisions:** D-1557 as
 D-1567 scoped it (the command layer first, as its own push), D-1568 (the assembly service comes first), D-1569 (change
 sets may cover the whole project or several bid packages; plan only). **Phase 1's record:**
@@ -380,13 +452,12 @@ sets may cover the whole project or several bid packages; plan only). **Phase 1'
 
 Done: `mat_key` and where-used (D-1571), change sets with the consent's access choice and the owner's switch (D-1572),
 proposed assemblies with `propose_assembly`, `get_assembly` and `list_assemblies` with sub-items (D-1573), runner v0 and
-`worker-agent` with `get_estimate_summary`, `preview_estimate_changes` and `run_calculate` (D-1574), the tester
+`worker-agent` with `get_estimate_summary`, `preview_estimate_changes` and `run_calculate` (D-1574), Review AI work in the
+app with the Settings list and the history's `via` (D-1575), the tester
 release-notes line for assemblies pricing from price lists (`docs/RELEASE_NOTES.md`, "For the next tester candidate") and
 the draft note for Abdullah on the two new staging containers (`mcp_staging_note_abdullah.md` §7, not sent).
 
-1. Review AI work (the app): the review screen over the change-set routes (list, read, accept, reject, undo), grouped by
-   bid package (D-1569), the `via` shown in an item's history, the editor opened on a pending assembly row (D-1573).
-2. The `founder-active.sh` fix (D-1565: any `/mcp` request counts as founder activity), shown as a diff first (D-1563).
-3. The `quantity-table.sh` line for `drives/qt-changes-d1572.py`, once the founder has said yes to its diff (D-1563).
-4. Runner v1 (D-1574 5, 9): the pricing sequence lifted into `src/lib/estimate/compute.ts` for the screen and the runner
+1. The `founder-active.sh` fix (D-1565: any `/mcp` request counts as founder activity), shown as a diff first (D-1563).
+2. The `quantity-table.sh` line for `drives/qt-changes-d1572.py`, once the founder has said yes to its diff (D-1563).
+3. Runner v1 (D-1574 5, 9): the pricing sequence lifted into `src/lib/estimate/compute.ts` for the screen and the runner
    both; `run_calculate` writing the lines through `earthwork/lines.py` once the button's orchestration is a pure module.
