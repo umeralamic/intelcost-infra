@@ -338,18 +338,26 @@ accept tool") now applies to change sets and proposed assemblies (§9).
 
 ### 8.3 Runner v0 only (D-1545, amended by D-1567)
 
-- **What runner v0 holds.** `runner/` in the app repo imports `src/lib/estimate` (totals, computed line costs, Needs
-  attention, the price effect of a change set) and the pure earthwork volume modules under `src/lib/takeoff/earthwork`
-  (for `run_calculate`). Both carry zero React imports and zero network calls (hard rule 2), so they run in Node as they
-  are: **no canvas factory, no pdf.js, no OpenCV**. Those injections were runner v1's and are parked with it.
-- **No secrets, no public port.** The api passes presigned read links and JSON in; JSON comes out.
+- **What runner v0 holds.** `src/runner/` in the app repo (built 2026-12-30, D-1574 1; `runner/` until then) imports
+  `src/lib/estimate` (totals, computed line costs, Needs attention, the price effect of a change set) and the pure
+  earthwork volume modules under `src/lib/takeoff/earthwork` (for `run_calculate`). Both carry zero React imports and
+  zero network calls (hard rule 2), so they run in Node as they are: **no canvas factory, no pdf.js, no OpenCV**. Those
+  injections were runner v1's and are parked with it. It imports nothing from `src/features` or `src/core`; the wire
+  transforms it needs are written again in `src/runner/wire.ts`. The pricing sequence is a port of the Estimating
+  screen's, calling the same library functions (D-1574 5); v1 lifts that sequence into `src/lib/estimate/compute.ts`
+  for the screen and the runner both.
+- **No secrets, no public port.** The api passes JSON in (the bundle of stored inputs, D-1574 6); JSON comes out.
 - **Memory.** About 1 GB and one job at a time per runner (no image scans; the largest input is a project's estimate or
-  its stored earthwork inputs). The image is stamped with the app commit, and `/health` reports it; the api reports a
-  runner that does not match the app build.
-- **How it is called.** The Celery `agent` queue on its own `worker-agent` calls the runner and writes the results
-  through the commands, so AI runs never wait behind, or starve, the founder's Loads.
-- **App source rule.** Changes in `runner/` are app source and go in through `app-apply.sh` (D-1507). The runner's image
-  and `worker-agent` are built on the bench under its rules (memory-limited or alone, never on a running fx stack).
+  its stored earthwork inputs). The image is stamped with the app commit, and `/health` reports it; the api's `/health`
+  carries the runner's stamp, and the rollout compares it with the app's (v1 makes the api report a mismatch itself).
+- **How it is called (amended 2026-12-30, D-1574 7).** The reads (`get_estimate_summary`, `preview_estimate_changes`,
+  the computed parts of `check_estimate` and `list_estimate_lines`) call the runner from the api process over HTTP
+  (`AGENT_RUNNER_URL`, a 60 s timeout, 12 calls a minute a grant), inside the tool call. `run_calculate` is a job on the
+  Celery `agent` queue, run by its own `worker-agent`, so a Calculate never waits behind, or starves, the founder's
+  Loads. A runner that is down answers `runner_unavailable` on the tools that need it; the stored-data reads still answer.
+- **App source rule.** The runner's code is app source under `src/` and goes in through `app-apply.sh` (D-1507); the
+  Dockerfile is a build definition outside that list. The runner's image and `worker-agent` are built on the bench under
+  its rules (memory-limited or alone, never on a running fx stack).
 
 **What runs where:**
 
@@ -358,8 +366,8 @@ accept tool") now applies to change sets and proposed assemblies (§9).
 | OAuth, the MCP endpoint, reads, checks from stored data, change sets, proposed assemblies | api process | 1, 2 |
 | Sheet images, text from the PDF | api process (at most 4 at once); the `agent` queue after the split | 1 |
 | OCR for scanned sheets | `worker-ocr` | 1 |
-| Estimate totals, computed line costs, Needs attention, the price effect | runner v0, through `worker-agent` | 2 |
-| Earthwork Calculate | runner v0, through `worker-agent`; the result written as the Calculate button writes it | 2 |
+| Estimate totals, computed line costs, Needs attention, the price effect | runner v0, called by the api inside the tool call (D-1574 7) | 2 |
+| Earthwork Calculate | runner v0, through `worker-agent`; v0 rechecks the stored Calculate and writes nothing (D-1574 9); the write as the button writes it is v1's | 2 |
 | Missing zoom tiles | existing `previews` queue | 1 |
 
 ### 8.4 The command layer, Phase 2's first push (D-1557, scoped by D-1567)
@@ -515,16 +523,24 @@ Waste and rounding are component fields (`wastage_pct`, `round_to`), not formula
 - **`preview_estimate_changes`** takes a change set, proposed or not yet proposed, and returns each affected line's unit
   and extended cost before and after, the totals before and after, and the flags (Missing price, no crew, production
   outside the library range). Runner v0 computes it the way the app would, from the stored inputs plus the proposed
-  changes; a preview id is valid for 30 minutes and saves nothing. This is the one hard part of the phase (§16.1).
+  changes; it saves nothing. This is the one hard part of the phase (§16.1). **Built 2026-12-30 (D-1574 8):** the api
+  applies the changes through D-1572's `_apply` inside a savepoint it rolls back, sends the before and after bundles to
+  the runner, and returns the difference; there is no preview id (nothing is stored, a second call recomputes).
 - **`get_estimate_summary`** returns the totals by group from runner v0, optionally including pending change sets as a
-  preview.
+  preview. **Built 2026-12-30 (D-1574).**
 - **`check_estimate`** adds the app's Needs attention list and the totals (the runner parts, D-1557) to Phase 1's
-  stored-data checks; **`list_estimate_lines`** adds the computed unit and extended costs.
+  stored-data checks; **`list_estimate_lines`** adds the computed unit and extended costs. **Built 2026-12-30 (D-1574 5,
+  10):** the attention reasons the pricing inputs decide; those read from a stored Calculate's or site's result are listed
+  under `not_checked` until v1.
 - **`run_calculate`** is the Calculate button run through runner v0: the stored earthwork inputs (contours, spots,
   boundaries, features, methods) are read, the volumes computed by the same modules the browser runs, and the result
   written through the same api path (`earthwork/lines.py`), so the lines land as the button lands them. It is a job
   (`get_job`); it needs `canEditEstimates`; a project whose inputs changed since (stale) says so. Pending change sets are
-  left out, as everywhere else (D-1551).
+  left out, as everywhere else (D-1551). **Built as a recheck 2026-12-30 (D-1574 9, an amendment for the founder):** the
+  job on the `agent` queue reads the sheet's stored Calculate (the kept inputs the button saved), rebuilds the volumes
+  with `buildModel`, and reports cut, fill, net, whether they equal the stored result, the sheet's staleness and the
+  engine version; it writes nothing. The write as the button writes it waits for the Calculate orchestration
+  (`ProjectTakeoff.tsx`, `useVolumes.ts`) to become a pure module (v1).
 
 ### 9.6 Review AI work (the app)
 
@@ -564,8 +580,22 @@ Waste and rounding are component fields (`wastage_pct`, `round_to`), not formula
   formula reads `QTY` (kept on the pending row), `QTY *` is refused in an assembly and in a `cost_components` change,
   and `QTY` in a sub-item is refused. 78 checks with D-1572's rows, 33 MCP calls.
 - The price effect `preview_estimate_changes` reports equals the difference of the two engines' totals before and after
-  the accept.
-- `run_calculate` on the quantity table's earthwork copy equals the Calculate button's lines.
+  the accept. **Since 2026-12-30 (D-1574 11, `drives/qt-changes-d1572.py`):** the effect equals `get_estimate_summary`
+  after the accept minus before, and both equal the hand-worked figures for the drive's shapes; the runner's total on the
+  quantity table project is compared with the grid's by hand (the task file records the figures). **Run 2026-12-31:** the
+  five priced changes previewed as drafts move the direct cost by the hand figure, 7,913.28 (materials 0.1 + 1 + 1 times
+  the 290.8224 SF rectangle at 12.5, the Masons' crew at 290.8224 / 50 crew-hours times 48; the applied assembly's crew
+  has no wage without a wage set, D-747, and is flagged); the pending set's preview before equals the summary, its after
+  equals the summary with the set applied and the summary after the accept; nothing lands from a preview; the lines and
+  the check carry the same computed figures; a page with no Calculate refuses `run_calculate`. By hand
+  (`drives/runner-compare-d1574.py`): on a fresh copy of the 3D test project the runner and the grid agree to the cent
+  (765,194.38 direct, 1,030,434.08 bid, every bid line); the quantity table project reads 714,921.51 direct, 936,954.06
+  bid (its grid cannot be opened by a session; the figure is recorded for the next comparison).
+- `run_calculate` on the quantity table's earthwork copy equals the Calculate button's lines. **Since 2026-12-30 (D-1574
+  9, 11):** v0 rechecks a saved Calculate and reports a match with the stored numbers; the lines comparison waits for v1's
+  write. **Run 2026-12-31:** the quantity table project's C-200 Calculate (`v7u2`, 2026-11-04) and the 3D test copy's
+  rebuilt to the stored cut 11,630.0072 and fill 9,613.3815 CY, `matches_stored` true, not stale, `behind_engine` true
+  (engine 11); through Claude Code the job ran on `worker-agent` and `get_job` returned the same with `written` false.
 - The rows withdraw or undo what they made at the end.
 - **Proved since 2026-12-30 (D-1572 8, `drives/qt-changes-d1572.py`):** on a throwaway through the real sign-in with View
   and suggest changes, a pending set leaves the item byte-identical; the set accepted equals the same six edits made by
@@ -766,7 +796,10 @@ its own PID only) is in the Phase 1 task file.
    (overrides), `AGENT_RUNNER_URL` (from Phase 2), `OPENAI_APPS_CHALLENGE` (production only).
 4. **Containers, from Phase 2:** `worker-agent` (Celery, the `agent` queue) and `takeoff-runner` (runner v0: internal
    only, no public port, no secrets, about a 1 GB memory limit, built from the app repo). Lighter than the 2026-12-29
-   plan's 3 GB runner, because the image engines are parked.
+   plan's 3 GB runner, because the image engines are parked. **Built on the bench 2026-12-30 (D-1574 3):** the app's
+   Dockerfile target `runner` (`RUNNER_APP_COMMIT` build arg, `RUNNER_PORT` 8700), `AGENT_RUNNER_URL` on the api and on
+   `worker-agent`; the runner image is rebuilt with every app release, and its `/health` `app_commit` compared with the
+   app's at rollout.
 5. **Confirm the staging box consumes the `ocr` queue.** Confirm the same on production before Phase 1 is promoted there.
 6. **Health checks:** the protected-resource document answers 200; `POST /mcp` with no token answers 401 with
    `WWW-Authenticate`; the api's `/health` gains `agent`, and `runner` from Phase 2.

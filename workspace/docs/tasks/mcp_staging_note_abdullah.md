@@ -98,3 +98,31 @@ column changes. It will be folded into the push's one migration file as usual.
 Umer connects one AI app with a test account on staging and drives the checks in the plan (§16) before production. His
 own claude.ai and ChatGPT tests run on staging too, not through a bench tunnel (D-1565), so staging is where §3's
 variables are first exercised end to end.
+
+## 7. Phase 2 (not yet pushed): two new containers
+
+**Draft, not sent; nothing to do until Phase 2 is promoted.** Phase 2 adds the estimate's computed figures to the AI
+tools (D-1574). The api still computes no money: the app's own estimate engine runs as a small Node service, and one
+worker takes the AI jobs. Both are new containers beside the existing ones (`deploy/compose.yml`, the workers block at
+lines 52–72; `rollout.sh` step 6 at line 100 recreates the workers):
+
+| Container | Image | Command / notes |
+|---|---|---|
+| `takeoff-runner` | the **app** repo's Dockerfile, target `runner` (build arg `RUNNER_APP_COMMIT=<app short hash>`) | serves `:8700` inside the compose network only, no published port; `mem_limit: 1g`; health check `GET /health`; one request at a time; reads nothing but what the api posts to it; no environment, no secrets |
+| `worker-agent` | the api image, as the other workers | `celery -A app.worker.celery_app.celery_app worker --loglevel=info --concurrency=1 -Q agent -n agent@%h`; `stop_grace_period` as the others |
+
+Environment, api **and** every worker (the api answers the summary and preview tools itself; `worker-agent` runs the
+Calculate checks): `AGENT_RUNNER_URL=http://takeoff-runner:8700` (unset, the tools that need it answer
+`runner_unavailable` and the api stays healthy), `AGENT_RUNNER_TIMEOUT=60` (default). The api's `/health` gains `runner`
+(`ok`, `error` or `off`) and `runner_app_commit` **outside** its `status`: a runner that is down degrades the AI tools,
+never the api, so the rollout's health gate is unchanged.
+
+Rollout: the runner image is rebuilt with every app release (it is the app's engine), and its `app_commit` should equal
+the app's commit after a rollout (`curl takeoff-runner:8700/health` from the api container shows it). Step 6 of
+`rollout.sh` adds `worker-agent` to the workers it recreates, and `takeoff-runner` is recreated when the app image
+changes. Queues consumed on staging and production: `celery`, `prepare,reads`, `previews`, `ocr` as today, plus `agent`.
+
+Database: Phase 2's migrations (`d1571a4e8b20`, `d1572b7c3e90`, `d1573c4a9f10` on the bench; folded into one file before
+the push) add tables and columns only: `assembly_component.mat_key`, `mat_manufacturer`, `mat_locked`;
+`takeoff_item.applied_assembly_uuid`; `agent_change_set`, `agent_change`; the pending-assembly columns on
+`assembly_template`. No existing column changes meaning.

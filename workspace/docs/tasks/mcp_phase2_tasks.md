@@ -193,8 +193,108 @@ unchanged in this piece; infra: the drive and the mirror in their own commit. Be
 `d1571a4e8b20`, `d1572b7c3e90` and `d1573c4a9f10` are folded into one file (down_revision `d1559f58a0c1`; the bench
 downgraded to the pushed head, then upgraded on the merged file; D-851) and `migration-proof.sh` runs. MCP impact: new tool (`propose_assembly`, `get_assembly`); changed tool (`list_assemblies`,
 `list_change_sets`, `withdraw_change_set`: wording and additive output); contract 1.2.0, 25 tools.
-The rest of Phase 2 (runner v0 and `worker-agent`, Review AI work, the `founder-active.sh` fix as a diff first) follows in
-the plan's order after that.
+The rest of Phase 2 (Review AI work, the `founder-active.sh` fix as a diff first) follows in the plan's order after that.
+
+**The fifth piece, runner v0 and `worker-agent` (D-1574; plan §8.3, §9.5, §9.7, §12.5), built 2026-12-30 and
+2026-12-31.** The app's estimate engine runs in Node as the bench service `takeoff-runner`; the api sends it one bundle of
+the stored inputs and gets the totals, every line's computed cost and the Needs attention list back, so an AI app reads
+the figures the Estimating screen shows. No migration. Built: app `src/runner/` (`server.ts` the `node:http` server, one
+request at a time, `GET /health`, `POST /estimate`, `POST /earthwork/recheck`; `estimate.ts` the port of the screen's
+pricing sequence; `attention.ts`; `wire.ts` the bundle's wire shapes; `earthwork.ts` the recheck), `tsconfig.runner.json`,
+`tsconfig.json`, `tsconfig.app.json`, `vite.config.ts` (one config, the browser build and `npm run build:runner`),
+`package.json`, `Dockerfile` (stages `runner-build` and `runner`); infra `docker-compose.yml` (`takeoff-runner` built from
+the app repo at target `runner`, `mem_limit 1g`, port 8700 inside the network only, a health check; `worker-agent`
+extending `worker` with `-Q agent -n agent@%h`, concurrency 1; `AGENT_RUNNER_URL` on the api and `worker-agent`;
+`worker-clone` also takes `agent`); api `app/features/agent/runner.py` (the httpx client, the health probe cached 60 s),
+`bundle.py` (the bundle from the same services and readers the routes use; the project's classification system's nodes,
+as the screen), `preview.py` (a savepoint the api rolls back, the outbox list restored, the figures as an AI app reads
+them), `tools/pricing.py` (tools 28 `get_estimate_summary`, 29 `preview_estimate_changes`, 30 `run_calculate`),
+`tools/estimate.py` (`list_estimate_lines` with each line's computed figures, `check_estimate` with the Needs attention
+categories and the totals, or `computed_note` when the runner cannot answer), `tools/account.py` (`get_job` names the
+Calculate check), `limits.py` (`agent_rate_runner_per_minute`, 12 a grant), `guide.py` (topics `estimate`, `changes`,
+`limits`, `start`), `registry.py` and `contract.json` (1.3.0, 28 tools), `worker/tasks/agent.py` (`run_calculate`, the
+recheck job: the kept inputs rebuilt, cut, fill and net, `matches_stored`, `stale`, `behind_engine`, `written` false),
+`worker/celery_app.py` (the `agent` queue), `main.py` (`/health` carries `runner` and `runner_app_commit` outside the
+status), `config.py` (`agent_runner_url`, `agent_runner_timeout`, `agent_rate_runner_per_minute`).
+**Saves and windows (UTC, 2026-12-31):** the app through `app-apply.sh` (check passed, tsc 0, eslint 0; applied 00:08:37,
+the dev server restarted 00:08:38–00:08:46); the runner image built alone (the fx stack stopped) and `takeoff-runner` and
+`worker-agent` started about 00:30, healthy; the api through `api-apply.sh` (formatting and the contract rewrite in a
+throwaway container of a scratch copy, never on the host; check `7b7a95713fd6da9c10c9`: ruff 0, format 0, mypy 0, one
+head, imports 0, contract 0 with 28 tools at 1.3.0; applied 00:52:07, answering 00:52:57), then the api recreated for
+`AGENT_RUNNER_URL` (00:53:27–00:54:03; `/health` `runner: ok`, `runner_app_commit 3926314-dirty`); the fix below applied
+through `api-apply.sh` (check `97268f84683a6ecf2295`, every gate 0; applied 01:27:46, answering 01:28:25; `worker-agent`
+ready 01:28:17). Founder-active answered quiet before every gated call; `Dockerfile` and `docker-compose.yml` are outside
+D-1507's list and were saved with the editor (D-1574 3).
+**Proofs (UTC, 2026-12-31).**
+- The runner against the grid, by hand (`drives/runner-compare-d1574.py`, new, read-only: the runner's figures for a
+  project and its saved Calculates rechecked). On the quantity table project "zz MyEq project" (`6855fea3`, rules 2) at
+  01:04: direct cost 714,921.51, bid total 936,954.06 (project rates), 141 items, 118 lines, 11 parents, 280 components,
+  45 shared resources; its C-200 Calculate (`v7u2`, 2026-11-04) rebuilt to the stored cut 11,630.0072 and fill 9,613.3815
+  CY, `matches_stored` true, not stale, `behind_engine` true (engine 11), 7 regions, 4 warnings. Its grid cannot be opened
+  by a session (the owner is a throwaway with no sign-in, D-1473), so the comparison ran on a fresh copy: throwaway
+  `fx.equip.20261231010839` (guarded browser, guard pass, 0 refusals), workspace `fx.runner.20261231010937`
+  (`5fe823ab-f48b-4f91-87d5-584e8d1f97ec`, AI apps and suggested changes allowed by its owner), the 3D test project
+  (`4df73dc7`, the guard list's copy source) copied twice by `drives/copy-3d-test.py` (D-995: `8bef026f` at 01:11 to seed
+  the tree, `95dd935a` "BENCH DUP 2026-12-31 01:13 — delete me" measured; 1,882 files and 1,613 takeoff rows each, the
+  source's counts equal before and after, 45/45 site machines, 58/58 spreads). The drive on the copy at 01:16: direct cost
+  765,194.38, bid total 1,030,434.08, 147 items, 124 lines; by division DIV 31 Earthwork 490,799.72, DIV 32 Exterior
+  Improvements 162,174.18, DIV 33 Utilities 111,496.37, DIV 03 Concrete 6.91, unclassified 717.20; its C-200 Calculate a
+  match as above. The copy's Estimating tab in the guarded browser at 01:19: Direct cost $765,194.38, Sales tax 7.5%
+  $26,270.52, Equipment rental tax 7.5% $15,516.48, Overhead 10% $80,698.14, Markup on Materials 10% $35,027.36, Profit
+  10% $92,270.69, Bond 1.5% $15,456.51, Bid total $1,030,434.08 (34.7% over direct): every figure equal to the runner's
+  to the cent. (The 780,813.14 of earlier release proofs was the same project's grid on 2026-12-20; the source's prices
+  and rental tax moved since.)
+- **Drive `drives/qt-changes-d1572.py`,** the §9.7 rows added (its `quantity-table.sh` line still waits for the founder's
+  yes, D-1563; run by hand, founder-active first). Run 1 at 01:17: 94 checks, 12 wrong: `preview_estimate_changes`
+  answered `internal_error` (`MissingGreenlet`: the savepoint's rollback expired the project row, which the tool read
+  afterwards, D-1574 11) and five expectations of the drive's were wrong (the attention texts, `not_checked`, the hand
+  figure). The fix applied at 01:27 (above); run 2 at 01:29: 94 checks, 3 wrong, the hand figure 8,192.47 against the
+  engine's 7,913.28: the applied assembly's crew has no wage in a workspace with no wage set (D-747), so its labour is
+  flagged and prices nothing, the drive's assumption, not the engine's; run 3 at 01:36: 95 checks, 2 wrong, the flag's
+  wording ("Labor: missing data: wage for Boilermaker"); **run 4 at 01:41: 95 checks, 41 MCP calls, all right.** The rows:
+  `get_estimate_summary` (rules 2, totals); the five priced changes previewed as drafts move the direct cost by 7,913.28
+  (materials 7,634.09: Mortar 29.08224 SF, Brick and Assembly brick 290.8224 SF each at 12.5, SF wastage 0; the Masons'
+  crew 279.19: 290.8224 / 50 h × 48 × 1 head) and the twin by the same, nothing landed; `list_estimate_lines` and
+  `check_estimate` carry the same total and the twin's figures and attention; `run_calculate` on the page → `no_calculate`;
+  before the accept, `include_pending` names the set with 6 changes and the preview on the pending set reads before equal
+  to the summary and after equal to the summary with the set applied; after the accept the summary equals that after,
+  bid total included; nothing landed from either preview.
+- **Smoke through Claude Code** (`claude mcp add … intelcost-d1574 http://localhost:8000/mcp` in the scratch folder, the
+  login in a pseudo-terminal with `--no-browser`, its URL opened in the guarded browser as the throwaway, "View and
+  suggest changes" for the one workspace, Allow, "Authentication successful" at 01:12:39). Run 5 (reads, 342 s): `get_guide
+  estimate`; `get_estimate_summary` on the copy → direct 765,194.38, bid 1,030,434.08, groups by division, attention
+  (23 "Materials without a price" reasons, …), counts; `list_estimate_lines` limit 3 → each line's `computed` (a 15 LF line
+  at 6.91, a 3,642.5342 BCY line at 11,772.24 with 9,142.59 shared equipment) and `computed.direct_cost` 765,194.38;
+  `check_estimate` → findings, attention, totals, `not_checked` (6 lines), `app_commit`; `group_by scope` with
+  `include_pending` → "No change set awaits review on this project." Run 6 (54 s): a draft `cost_components` add on
+  "Heavy Duty Asphalt Pavement" → refused "A Site Feature is not an estimate line: Estimating prices the lines its
+  Calculate writes" (conflict, as the app refuses it, D-746); an unknown `change_set` → `not_found`; `run_calculate` on
+  C-200 → job `c7ddee2e` queued and started; `get_job` → running ×3, then done: cut 11,630.0072, fill 9,613.3815, net
+  −2,016.6257 CY, strip 3,642.53 CY, 7 regions, 4 warnings (`partial_coverage` 94%, `flat_closed_contour` …),
+  `matches_stored` true, `stale` false, `behind_engine` true, `written` false; `run_calculate` on "A-101" → `not_found`
+  (no such sheet). Run 7 (41 s): a draft `cost_components` add on "Wall Type B" (723.8298 LF, `parent * 0.5` at 2.00) →
+  direct 765,194.38 → 765,918.21 (+723.83), bid 1,030,434.08 → 1,031,470.77 (+1,036.69), `lines_changed` 1, the line's
+  before (cost 0, "No rate: its Item Cost is 0") and after (723.83, unit cost 1.00), group Base Bid +723.83, status "not
+  proposed", `applied` false, `skipped` [], `flags` {}; `list_sheets`; `run_calculate` on "E101" → `invalid_arguments`
+  "Several sheets match; give the uuid" (two sheets E101); `get_job` on an unknown id → `not_found`. Passed.
+**The quantity table, the commits and the cleanup (2026-12-31):** the full quantity table ran after the last drive edit
+(the drive saved 01:35:51 UTC; the run 01:36:06 to 02:01:27 UTC): 344 rows, both engines equal to 1e-9 on 340; 37 worked
+answers right; 97 cost rows right to the cent; 391 earthwork rows right; 424 utility rows right; the MCP rows (143 items
+stored through the takeoff routes and read back through the tools) equal on both engines and right; 195 equipment rows
+right; passed; pass stamp `qt-1f5ae24f3676`, 0 failure lines (`qt-changes-d1572.py` is not in the table until the founder
+says yes to its line, D-1563; it was run by hand, above). Commits on `umer-dev`: app `1886dcf` (lint 0, typecheck 0,
+build 0; pass stamp `app-3a0d08ca637c`; 02:15:20 UTC); api `474e954` (ruff 0, format 0, mypy 0, one head `d1573c4a9f10`,
+contract ok 28 tools at 1.3.0; pass stamp `api-0eb5479239de`; 02:20:08 UTC); the infra commit (the compose file, the two
+drives, the workspace mirror with this record) follows this record. The runner image was rebuilt with the app commit
+(`RUNNER_APP_COMMIT=1886dcf`, a cached build, 02:15:50 to 02:15:56 UTC) and the service recreated **02:16:39 to 02:16:43
+UTC** (healthy at 02:16:51; `/health` reads `runner_app_commit` `1886dcf`); no other service was touched. Nothing pushed:
+api `474e954`, app `1886dcf` and the infra commits since `6fae629` wait for the founder's push (the three migrations
+`d1571a4e8b20`, `d1572b7c3e90` and `d1573c4a9f10` fold into one before the api push, D-851; this piece adds none).
+Cleanup: Claude Code's server entry removed; the Claude Code runs' logs and prompts, the typecheck scratch and the
+formatting script deleted; the two stage folders cleared; the browser's `.playwright-mcp` folder empty; the throwaway
+`fx.equip.20261231010839` purged 02:21:50 to 02:22:25 UTC with its one workspace `fx.runner.20261231010937` (both
+bench copies of the 3D test project in it; `--only`, 1 account and 1 workspace deleted, 0 refused, 0 kept); the founder's
+test account, the quantity table's `fx.equip.202611040642` and its project untouched.
 
 **Plan:** [MCP_AI_APPS_PLAN.md](MCP_AI_APPS_PLAN.md) §8.4 (this push), §9 (the rest of Phase 2). **Decisions:** D-1557 as
 D-1567 scoped it (the command layer first, as its own push), D-1568 (the assembly service comes first), D-1569 (change
@@ -279,12 +379,14 @@ sets may cover the whole project or several bid packages; plan only). **Phase 1'
 ## Left (Phase 2, in the plan's order, after the founder's "push")
 
 Done: `mat_key` and where-used (D-1571), change sets with the consent's access choice and the owner's switch (D-1572),
-proposed assemblies with `propose_assembly`, `get_assembly` and `list_assemblies` with sub-items (D-1573).
+proposed assemblies with `propose_assembly`, `get_assembly` and `list_assemblies` with sub-items (D-1573), runner v0 and
+`worker-agent` with `get_estimate_summary`, `preview_estimate_changes` and `run_calculate` (D-1574), the tester
+release-notes line for assemblies pricing from price lists (`docs/RELEASE_NOTES.md`, "For the next tester candidate") and
+the draft note for Abdullah on the two new staging containers (`mcp_staging_note_abdullah.md` §7, not sent).
 
-1. Runner v0 and `worker-agent`: `get_estimate_summary`, `preview_estimate_changes`, `run_calculate`.
-2. Review AI work (the app): the review screen over the change-set routes (list, read, accept, reject, undo), grouped by
+1. Review AI work (the app): the review screen over the change-set routes (list, read, accept, reject, undo), grouped by
    bid package (D-1569), the `via` shown in an item's history, the editor opened on a pending assembly row (D-1573).
-3. The `founder-active.sh` fix (D-1565: any `/mcp` request counts as founder activity), shown as a diff first (D-1563).
-4. A tester release-notes line for assemblies pricing from price lists; a draft note for Abdullah on the two new staging
-   containers (`worker-agent`, `takeoff-runner`), not sent.
-5. The `quantity-table.sh` line for `drives/qt-changes-d1572.py`, once the founder has said yes to its diff (D-1563).
+2. The `founder-active.sh` fix (D-1565: any `/mcp` request counts as founder activity), shown as a diff first (D-1563).
+3. The `quantity-table.sh` line for `drives/qt-changes-d1572.py`, once the founder has said yes to its diff (D-1563).
+4. Runner v1 (D-1574 5, 9): the pricing sequence lifted into `src/lib/estimate/compute.ts` for the screen and the runner
+   both; `run_calculate` writing the lines through `earthwork/lines.py` once the button's orchestration is a pure module.

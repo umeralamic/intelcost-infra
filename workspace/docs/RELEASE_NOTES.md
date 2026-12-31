@@ -2,6 +2,16 @@
 
 What a tester sees change, newest first. Each entry names its decisions in `DECISIONS.md`.
 
+## For the next tester candidate (in preparation, 2026-12-30)
+
+Lines for the candidate after `e57cc04` / `d995ed5`; they go out with it, not before.
+
+**What's new**
+
+- **Assemblies price from your price lists.** A material in an assembly can be picked from a price list, like a material
+  on an item; where the assembly is linked, that material is priced through the project's price-list order, with the
+  price's source shown. Assemblies saved before keep pricing as they did (D-1571).
+
 ## Tester candidate: framing, price lists and sharper sheets (2026-12-20; updated 2026-12-30)
 
 Prepared for the promotion of `umer-dev` to staging at api `e57cc04` and app `d995ed5` (the points without F58, whose

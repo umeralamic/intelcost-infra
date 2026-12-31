@@ -48,10 +48,25 @@ the sub-item priced from the list and a labour component on top, saved as an ass
   is refused, since a sub-item never has it.
 - The throwaways are removed.
 
+Then the rows of D-1574 11, the computed figures through the takeoff runner (plan §9.7):
+
+- `get_estimate_summary` answers the project's totals (pricing rules 2 on a new project); the five priced changes
+  previewed as drafts (`preview_estimate_changes` with `changes`, nothing proposed) move the direct cost by the
+  hand-worked figure for the shapes: materials 0.1 + 1 + 1 times the 290.8224 SF rectangle at 12.5 with the line's SF
+  wastage, and the Masons' crew at 290.8224 / 50 crew-hours times 48 times the crew's heads (the applied assembly's
+  crew carries roles without a wage in a workspace with no wage set, D-747: flagged "missing data: wage for …", priced
+  nothing); the twin is the line that moved, by the same figure; nothing landed. `list_estimate_lines` and
+  `check_estimate` carry the same computed total and the twin's figures and attention; `run_calculate` on a page with no
+  saved Calculate is refused `no_calculate`.
+- Just before the first set is accepted: `get_estimate_summary` with `include_pending` names the set with its six changes
+  and the summary with them applied; `preview_estimate_changes` on the pending set reads "before" equal to the summary
+  and "after" equal to the summary with the set applied; the set accepted, the summary equals that "after" to the cent
+  and beyond (the same engine on the same rows); nothing landed from either preview.
+
 The two engines read those stored inputs and nothing else (D-1572 8): identical inputs are identical lines in both;
-the direct comparison of totals comes with runner v0. stderr: this side's FAIL lines and its summary. stdout: one JSON
-line with the counts. An api without the AI apps feature or with AGENT_ENABLED off prints one SKIPPED line. The guard
-is imported first.
+the totals are compared with the grid's by hand (`drives/runner-compare-d1574.py`). stderr: this side's FAIL lines and
+its summary. stdout: one JSON line with the counts. An api without the AI apps feature or with AGENT_ENABLED off prints
+one SKIPPED line. The guard is imported first.
 """
 
 import guard  # noqa: F401  (first: the protected projects refused before any read or write, D-667)
@@ -502,6 +517,51 @@ async def run(out: Any) -> int:
         check("changes-suggest-on", (setting["apps_allowed"], setting["suggest_allowed"]), (True, True))
 
         before = await snapshot(ai)
+
+        # ---- The computed figures (D-1574 11) ---------------------------------------------------------------------
+        # The runner's summary before anything is proposed; then the five priced changes previewed as drafts: the
+        # direct cost moves by the hand-worked figure for the shapes (materials 0.1 + 1 + 1 times the area at 12.5 with
+        # the line's SF wastage; one labour component, the Masons' crew at area / 50 crew-hours times 48 times the crew's
+        # heads, no burden without a wage set; the applied assembly's crew carries roles without a wage in a workspace
+        # with no wage set, D-747, so the engine flags it and prices nothing for it), the twin is the line that moved,
+        # and nothing landed. The lines and the check carry the same computed figures; a page with no saved Calculate
+        # refuses run_calculate.
+        s0, refused = await tool("get_estimate_summary", {"project": project})
+        totals0 = s0.get("totals") or {}
+        check("runner-summary", (refused, s0.get("pricing_rules"), s0.get("untrusted"), isinstance((totals0.get("direct") or {}).get("item_cost"), float), isinstance((totals0.get("bid") or {}).get("total"), float)), (None, 2, True, True, True))
+        direct0, bid0 = (totals0.get("direct") or {}).get("item_cost"), (totals0.get("bid") or {}).get("total")
+        costs0 = await must("GET", f"{base}/estimate/costs", 200)
+        sf_wastage = float((costs0.get("unit_wastage") or {}).get("SF") or 0)
+        heads = sum(int(count) for _, count in crew.members)
+        area = 0.3 * 612 * 0.1 * 0.2 * 792 * 0.1  # RECT on the 8.5 x 11 in page at 0.1 ft a point: 18.36 x 15.84 ft
+        hand_materials = (area * 0.1 + area + area) * 12.5 * (1 + sf_wastage / 100)
+        hand_labour = (area / 50) * 48 * heads
+        hand_delta = round(hand_materials + hand_labour, 2)
+        draft, refused = await tool("preview_estimate_changes", {"project": project, "title": "QT preview", "changes": changes[:5]})
+        eff = draft.get("effect") or {}
+        draft_direct, draft_bid = eff.get("direct_cost") or {}, eff.get("bid_total") or {}
+        check("preview-draft", (refused, draft.get("status"), draft.get("changes_applied"), draft.get("skipped"), draft.get("applied"), draft.get("change_set"), draft.get("flags")), (None, "not proposed", 5, [], False, None, {}))
+        check("preview-draft-before-is-summary", (draft_direct.get("before"), draft_bid.get("before")), (direct0, bid0))
+        check("preview-draft-hand-figure", abs((draft_direct.get("delta") or 0) - hand_delta) <= 0.011, True)
+        if abs((draft_direct.get("delta") or 0) - hand_delta) > 0.011:
+            wrong.append(f"FAIL  preview-draft-hand-figure-where: {draft_direct}, hand {hand_delta} (materials {hand_materials:.4f}, labour {hand_labour:.4f}, heads {heads}, SF wastage {sf_wastage})")
+        twin_line = next((x for x in eff.get("lines") or [] if x.get("item_uuid") == ai), None)
+        check("preview-draft-twin-line", (twin_line is not None, (twin_line or {}).get("target"), abs(((twin_line or {}).get("delta") or 0) - hand_delta) <= 0.011), (True, True, True))
+        twin_after = (twin_line or {}).get("after") or {}
+        check("preview-draft-assembly-crew-unrated", any("missing data: wage for" in str(t).lower() for t in twin_after.get("attention") or []), True)
+        if not any("missing data: wage for" in str(t).lower() for t in twin_after.get("attention") or []):
+            wrong.append(f"FAIL  preview-draft-twin-after-where: {json.dumps(twin_after, default=str)[:600]}")
+        check("preview-draft-nothing-landed", exact(await snapshot(ai)) == exact(before), True)
+        lines_data, refused = await tool("list_estimate_lines", {"project": project, "limit": 50})
+        twin_row = next((x for x in lines_data.get("lines") or [] if isinstance(x.get("quantity_from"), dict) and x["quantity_from"].get("takeoff_item") == ai), None)
+        twin_attention = ((twin_row or {}).get("computed") or {}).get("attention") or []
+        check("runner-lines-computed", (refused, (lines_data.get("computed") or {}).get("direct_cost"), ((twin_row or {}).get("computed") or {}).get("cost"), any(str(t).startswith("Missing price") for t in twin_attention)), (None, direct0, 0.0, True))
+        checked, refused = await tool("check_estimate", {"project": project})
+        noprice = next((a for a in checked.get("attention") or [] if a.get("category") == "noprice"), {})
+        check("runner-check-totals", (refused, ((checked.get("totals") or {}).get("direct") or {}).get("item_cost"), any(e.get("item") == ai for e in noprice.get("examples") or []), isinstance(checked.get("not_checked"), list) and len(checked.get("not_checked") or []) > 0), (None, direct0, True, True))
+        data, refused = await tool("run_calculate", {"project": project, "sheet": sheet})
+        check("run-calculate-no-calculate", refused, "no_calculate")
+
         data, refused = await tool("propose_estimate_changes", proposal)
         check("changes-proposed", (refused, data.get("status"), data.get("changes"), data.get("pending"), data.get("flags"), [c["kind"] for c in data.get("changes_list", [])]), (None, "pending", 6, 6, {}, [c["kind"] for c in changes]))
         set1 = str(data.get("change_set"))
@@ -557,6 +617,23 @@ async def run(out: Any) -> int:
         sets = await must("GET", f"{base}/agent/change-set", 200)
         check("changes-app-list", [(x["uuid"], x["status"], len(x["changes"])) for x in sets], [(set1, "pending", 6)])
 
+        # The pending set previewed just before it is accepted, and the summary with it applied (D-1574 11): the
+        # preview's "before" is the summary now, its "after" equals the summary with the pending set applied, and, once
+        # the set is accepted below, the summary of what landed. Nothing landed from either.
+        s1, refused = await tool("get_estimate_summary", {"project": project, "include_pending": True})
+        totals1, with_pending = s1.get("totals") or {}, s1.get("with_pending") or {}
+        pending_effect = with_pending.get("effect") or {}
+        check("summary-with-pending", (refused, [(x.get("change_set"), x.get("changes_applied")) for x in with_pending.get("change_sets") or []], with_pending.get("skipped"), (with_pending.get("summary") or {}).get("pricing_rules")), (None, [(set1, 6)], [], 2))
+        still = await snapshot(ai)
+        p_set, refused = await tool("preview_estimate_changes", {"project": project, "change_set": set1})
+        eff_set = p_set.get("effect") or {}
+        set_direct, set_bid = eff_set.get("direct_cost") or {}, eff_set.get("bid_total") or {}
+        check("preview-pending", (refused, p_set.get("status"), p_set.get("changes_applied"), p_set.get("skipped"), p_set.get("applied"), p_set.get("change_set")), (None, "pending", 6, [], False, set1))
+        check("preview-pending-before-is-summary", (set_direct.get("before"), set_bid.get("before")), ((totals1.get("direct") or {}).get("item_cost"), (totals1.get("bid") or {}).get("total")))
+        check("preview-pending-equals-with-pending", (set_direct.get("after"), set_bid.get("after")), ((pending_effect.get("direct_cost") or {}).get("after"), (pending_effect.get("bid_total") or {}).get("after")))
+        check("preview-pending-moves", (set_direct.get("after") or 0) > (set_direct.get("before") or 0), True)
+        check("preview-pending-nothing-landed", exact(await snapshot(ai)) == exact(still), True)
+
         # Accepted through the app route: every change lands, and the twins are equal.
         decided = await must("POST", f"{base}/agent/change-set/{set1}/accept", 200, json={})
         check(
@@ -564,6 +641,9 @@ async def run(out: Any) -> int:
             (decided["change_set"]["status"], len(decided["done"]), decided["skipped"], decided["kept_machines"], sorted(c["state"] for c in decided["change_set"]["changes"])),
             ("accepted", 6, [], [], ["accepted"] * 6),
         )
+        s2, refused = await tool("get_estimate_summary", {"project": project})
+        totals2 = s2.get("totals") or {}
+        check("preview-pending-after-is-accepted-summary", (refused, set_direct.get("after"), set_bid.get("after")), (None, (totals2.get("direct") or {}).get("item_cost"), (totals2.get("bid") or {}).get("total")))
         after_ai, after_hand = await snapshot(ai), await snapshot(hand)
         check("changes-accepted-sub-items", [c.get("name_base") or c["name"] for c in after_ai["children"]], ["Sub A", "Sub B"])
         check("changes-accepted-components", [c["name"] for c in after_ai["components"]], [c["name"] for c in after_hand["components"]])
@@ -786,7 +866,7 @@ async def run(out: Any) -> int:
     out.write(json.dumps({"checks": n, "wrong": len(wrong), "mcp_calls": calls}))
     for line in wrong:
         err(line)
-    err(f"Change sets and proposed assemblies (D-1572, D-1573, this side): {n} checks, {calls} MCP calls, {'all right' if not wrong else f'{len(wrong)} wrong'}")
+    err(f"Change sets, proposed assemblies and computed figures (D-1572, D-1573, D-1574, this side): {n} checks, {calls} MCP calls, {'all right' if not wrong else f'{len(wrong)} wrong'}")
     return 1 if wrong else 0
 
 

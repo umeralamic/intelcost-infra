@@ -44209,3 +44209,134 @@ the app's routes. This piece puts the assembly proposals on those rails.
   `checks.formula_reads(component=True)` reads component formulas with `QTY` (an assembly's components, and the formulas
   a `cost_components` change gives, which D-1572 did not read at all), a sub-item's formula still refuses it, and topics
   `changes` and `assemblies` share one formula list, §9.4's. Proved by the drive's QTY rows and a Claude Code run.
+
+### D-1574 — Runner v0 built: the app's estimate engine runs in Node as `takeoff-runner`, the api sends it one bundle of the stored inputs and gets totals, line costs and Needs attention back; `get_estimate_summary`, `preview_estimate_changes` (a savepoint the api rolls back), `run_calculate` (a recheck job on the `agent` queue, `worker-agent`); `check_estimate` and `list_estimate_lines` gain the computed figures (2026-12-30; F58 Phase 2, plan §8.3, §9.5, §9.7, §12.5; follows D-1545, D-1557, D-1567, D-1573; contract 1.3.0)
+
+**Status:** decided and built 2026-12-30: the Phase 2 piece after proposed assemblies (D-1573). No migration. The two
+places where the build departs from the plan's wording (items 5 and 7) are amendments for the founder to confirm.
+**Area:** Estimating, Earthwork, F58, bench
+
+**Context.** The api stores the estimate's inputs and computes no money: a line's unit and extended cost, the totals by
+group, the bid summary and the Needs attention list are worked out by the app's `src/lib/estimate` in the browser, and a
+Calculate's volumes by its `src/lib/takeoff/earthwork`. D-1545 and D-1567 set the shape: runner v0 is that code run in
+Node, called by the api, with no canvas, pdf.js or OpenCV. This piece builds it and the four tools that need it.
+
+**Decision.**
+
+1. **Where the runner's code lives: `src/runner/` in the app repo**, not a top-level `runner/`. D-1507's list of app
+   source (`src/`, `public/`, `index.html`, `package.json`, the configs, `tsconfig*.json`) is what `app-apply.sh` accepts
+   and the founder gate refuses elsewhere; a top-level folder would have needed the allow-list widened, a gate-script
+   edit (D-1563), or saves outside the gate. Under `src/` the runner is app source as plan §8.3 asks, typechecked and
+   linted by the normal gates. `src/runner/` imports only `src/lib/**` and Node's own modules: nothing from `src/features`
+   or `src/core` (React, the api client, `import.meta.env.VITE_*`). The wire transforms the app's feature modules do
+   (`costsAsRead`, `fromWire`, `equipmentApi.state`, `bidFromWire`, `spreadFromWire`, the compact item decoder) are
+   written again in `src/runner/wire.ts` against the same wire shapes, because the originals sit beside the api client.
+2. **One Vite config, two builds.** `vite.config.ts` becomes a function of `isSsrBuild`: the browser build as before;
+   the runner build (`npm run build:runner` = `vite build --ssr src/runner/server.ts --outDir dist-runner`) with no
+   plugins, `ssr.noExternal: true` (the pure libraries bundled, Node's modules external), one file `server.mjs`. Vite
+   replaces `import.meta.env.DEV` in an SSR build, which is what lets `earthwork/volume/crossings.ts` run in Node. A
+   second config file would have fallen outside D-1507's list. `tsconfig.runner.json` (lib ES2023, types `node`, the `@`
+   paths) is referenced from `tsconfig.json`, and `tsconfig.app.json` excludes `src/runner` (it has no DOM).
+3. **The image and the two bench services.** The app's Dockerfile gains the stages `runner-build` (from `dev`, the
+   runner build) and `runner` (the pinned Node image, `dist-runner/` only, user `node`, `RUNNER_PORT` 8700, the app
+   commit as `RUNNER_APP_COMMIT`, a health check); the Dockerfile is a build definition outside D-1507's list and is saved
+   with the editor (nothing running reads it until an image is built). `docker-compose.yml`: `takeoff-runner` (built from
+   the app repo at target `runner`, `mem_limit: 1g`, no published port, `restart: unless-stopped`) and `worker-agent`
+   (extends `worker`, `-Q agent -n agent@%h`, concurrency 1); the api and `worker-agent` get `AGENT_RUNNER_URL`
+   (`http://takeoff-runner:8700`); `worker-clone` also consumes `agent`. The runner image is built alone, the fx stack
+   stopped; the api's recreate for the new variable is one reload window, founder-active first.
+4. **The runner's contract** (`src/runner/server.ts`, `node:http`, one request at a time through a promise lock, bodies
+   up to 64 MB, JSON in and out, no secrets, no store): `GET /health` → `{status, app_commit, engine_version, uptime_s,
+   busy}`; `POST /estimate` takes the bundle of item 6 and returns the project total and bid summary, the groups by
+   division with their totals, every line's shown costs and attention reasons, the unallocated shared equipment, the
+   project-wide equipment flags and `not_checked`; `POST /earthwork/recheck` takes a stored Calculate's kept inputs and
+   result and returns the volumes rebuilt from them, whether they match the stored numbers (`sameNumbers`,
+   `REBUILD_TOLERANCE_CY`) and whether the engine has moved on (`ENGINE_VERSION`).
+5. **The pricing sequence is a port of the Estimating screen's, called with the same library functions.**
+   `src/runner/estimate.ts` does what `EstimatingView.tsx` does between `deriveLines` and `computeBid`, in its order:
+   lines and earthwork headings, components in bid order, the component env, the burden rates, `evaluateHost`, shared
+   equipment, the weather extension, `computeLineCost` per leaf (rules 1 and 2), the parent's own cost, `countedCost` for
+   a retired item, the unallocated lines, `groupLines` by division, `totalOf`, the project total, overtime by spread,
+   rental tax, `computeBid`. The screen is the founder's main screen (D-1252), so v0 copies the orchestration rather
+   than lifting it; **v1 lifts it into `src/lib/estimate/compute.ts` for the screen and the runner both.** Drift is
+   guarded two ways: the quantity table's rows (item 9) and a hand-run comparison of the runner's totals with the
+   grid's (`drives/runner-compare-d1574.py`, read-only: the runner's figures for a project and its saved Calculates
+   rechecked). Run 2026-12-31 on a fresh copy of the 3D test project in a throwaway workspace, the runner and the
+   Estimating grid gave the same figures to the cent: direct cost 765,194.38, bid total 1,030,434.08, and every bid
+   line equal (sales tax 26,270.52, equipment rental tax 15,516.48, overhead 80,698.14, markup on materials 35,027.36,
+   profit 92,270.69, bond 15,456.51). The quantity table project's own grid cannot be opened by a session (its owner is
+   a throwaway with no sign-in since D-1473), so there the runner's figure stands alone (714,921.51 direct, 936,954.06
+   bid) beside its C-200 Calculate rechecked (a match). Needs attention in v0 is the part the pricing inputs
+   decide (no rate, no quantity, missing price, library rates changed, a spread's warning, a subcontract with no
+   subcontractor, a sheet with no scale, a parent's own components, pricing rules changed, a stale IntelCost price, an
+   expired quote, a thrust block's CY, the clearing, burn, fence, size and pit notes, awaiting materials, uncovered
+   usage, mob/demob counted twice); what reads a stored Calculate's or site's result (flat contours, no proposed grade,
+   run, structure and dewatering flags, unpriced structures) and the job-balance staleness are reported in
+   `not_checked`, v1's.
+6. **The bundle** (`app/features/agent/bundle.py`): one JSON document in the wire shapes the app already reads, built by
+   the same services and the routes' own readers (`_costs_read`, `_component_read` with the makers, `SpreadRead`,
+   `EquipmentState`, `bid.get_project`, `PayItemRead`, the equipment library `bundle`, the production config and roles,
+   `with_custom_crews(current_rates)`, the overtime read, the latest material release, the sheets, layers, folders and
+   variables, the nodes and scopes of the project's classification system (its own, else CSI where enabled, else the
+   first enabled system, as the screen's `useProjectSystem` picks it; the build of 2026-12-30 passes one system, not
+   every enabled one), the subcontractors, scopes and package overrides, the earthwork results and
+   stale sheets, the project with its currency and unit system, and `item_details_compact`). Importing a route's private
+   reader is accepted here so the runner reads exactly what the browser reads; the components route's
+   `line_sync.fill_missing` (a write on read) is left out.
+7. **The reads call the runner from the api process** (`app/features/agent/runner.py`, httpx, `AGENT_RUNNER_TIMEOUT`
+   60 s), not through `worker-agent` as §8.3's table said: a summary or a preview is answered inside the tool call, and a
+   job would have added a poll for a one-second compute. **`run_calculate` is the job** on the `agent` queue, run by
+   `worker-agent` (`app/worker/tasks/agent.py`), so a Calculate never waits behind a Load. The worker and the api share
+   the client. A runner that is down or slow answers `runner_unavailable` on the tools that need it;
+   `list_estimate_lines` and `check_estimate` still answer from the stored data with `computed: null` and a note. One
+   limit, `agent_rate_runner_per_minute` (12 a grant), on the calls that reach the runner. **Amendment of §8.3 for the
+   founder to confirm.**
+8. **The preview saves nothing and uses the real commands.** `preview_estimate_changes` (a change set by id, or the
+   changes of a `propose_estimate_changes` call not yet proposed) builds the before bundle, opens a savepoint
+   (`session.begin_nested()`), applies each change through D-1572's `_apply` (the command layer, the assembly service,
+   the pricing order) as transient rows, builds the after bundle, rolls the savepoint back, restores the outbox's
+   after-commit list to what it was (a rollback does not clear it), and sends both bundles to the runner. It returns each
+   affected line's unit and extended cost before and after, the totals and bid before and after, the price effect and the
+   flags (missing price, no crew, production outside the library's range as the spread warns). A locked item refuses as
+   the accept would. No preview id: the plan's 30-minute id has no use while nothing is stored; a second call recomputes.
+   `get_estimate_summary(include_pending)` previews every pending set of the project the same way.
+9. **`run_calculate` v0 rechecks and writes nothing.** It needs `canEditEstimates`, as the plan says, and reads the
+   sheet's stored Calculate (`earthwork/result/{sheet}/inputs`: the kept inputs the button saved), rebuilds the volumes
+   with `buildModel`, and reports cut, fill and net, the units, whether they equal the stored result, whether the sheet
+   is stale (the drawing changed since) and whether the engine version moved. **The write through `earthwork/lines.py`
+   the plan named is v1's:** the button's lines come from an orchestration in `ProjectTakeoff.tsx` and `useVolumes.ts`
+   (linked survey, markups, extras, geotech, utilities, the lines) that is not yet a pure module, and a result written
+   from less than the button writes would land different lines. A sheet with no Calculate says so. **Amendment of §9.5
+   for the founder to confirm.**
+10. **Contract 1.3.0** (28 tools): `get_estimate_summary`, `preview_estimate_changes` (both `intelcost.read`: a preview
+    changes nothing) and `run_calculate` (`intelcost.write`); `list_estimate_lines` (computed costs), `check_estimate`
+    (Needs attention, the totals), `get_job` (the `run_calculate` kind) with additive output and wording. The guide's
+    `estimate`, `changes` and `limits` topics say what the runner adds. The api's `/health` gains `runner` (the probe
+    cached 60 s, `off` when unset) **without** entering the status: a runner down degrades the AI tools, not the api, and
+    staging's rollout treats degraded as down.
+11. **Proof.** `drives/qt-changes-d1572.py` gains the §9.7 rows: the price effect `preview_estimate_changes` reports
+    equals `get_estimate_summary` after the accept minus before, the totals equal the hand-worked figures for the drive's
+    shapes, and `run_calculate` on a sheet with a saved Calculate reports a match; the drive's `quantity-table.sh` line
+    still waits for the founder's yes (D-1563). The runner-versus-grid comparison of item 5 is run by hand and recorded
+    in the task file. **Found by the first hand run (2026-12-31) and fixed in the same piece:** the savepoint's rollback
+    expires every row the changes touched, the project included (the commands stamp it), and `preview_estimate_changes`
+    read the project after it, which loads outside the event loop's greenlet (`MissingGreenlet`, an internal error);
+    now `after_bundle` refreshes the project and the tools take what they need from the project and the staged rows
+    before the savepoint. The hand figure also corrected a wrong assumption of the drive's, not of the engine's: an
+    assembly applied in a workspace with no wage set carries its crew's roles without a wage (D-747), so its labour is
+    flagged "Missing data: wage for …" and prices nothing; only the crew_production change's labour counts.
+
+**Consequences.**
+- Files. App: `src/runner/server.ts`, `estimate.ts`, `attention.ts`, `wire.ts`, `earthwork.ts`; `vite.config.ts`,
+  `tsconfig.json`, `tsconfig.app.json`, `tsconfig.runner.json`, `package.json` (`build:runner`), `Dockerfile`. Api:
+  `app/config.py` (`agent_runner_url`, `agent_runner_timeout`, `agent_rate_runner_per_minute`), `agent/runner.py`,
+  `agent/bundle.py`, `agent/preview.py`, `agent/tools/pricing.py` (the three tools), `agent/tools/estimate.py`,
+  `agent/tools/account.py` (`get_job`), `agent/tools/__init__.py`, `agent/limits.py`, `agent/guide.py`,
+  `agent/registry.py` (1.3.0), `agent/contract.json`, `worker/tasks/agent.py`, `worker/celery_app.py` (the `agent`
+  queue), `main.py` (`/health`). Infra: `docker-compose.yml`, `drives/qt-changes-d1572.py`,
+  `drives/runner-compare-d1574.py` (new, the hand comparison of item 5), the mirror.
+- Plan §8.3 (items 1, 3, 7 here), §9.5 (items 8, 9), §9.7 (item 11) and §12.5 item 4 amended; FEATURES' F58 row
+  carries the MCP impact: new tool (three), changed tool (`list_estimate_lines`, `check_estimate`, `get_job`).
+- Staging (the note for Abdullah, plan §12.5): the two containers, `AGENT_RUNNER_URL` on the api and `worker-agent`, the
+  runner image rebuilt with every app release and its `app_commit` compared with the app's at rollout (v1 makes the api
+  report a mismatch itself).

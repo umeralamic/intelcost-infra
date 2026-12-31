@@ -193,6 +193,9 @@ services:
       AGENT_ISSUER: "${AGENT_ISSUER:-http://localhost:8000}"
       AGENT_ACCESS_TTL: "${AGENT_ACCESS_TTL:-600}"
       AGENT_ALLOWED_ORIGINS: '["http://localhost:6274"]'
+      # The estimate engine in Node (F58, D-1574 7): the AI apps' estimate reads call it inside the tool call;
+      # unset, those tools answer the stored inputs with `computed: null` and say the runner is off.
+      AGENT_RUNNER_URL: http://takeoff-runner:8700
       # Geo. Empty by default, which is what makes the bench inert and every signup
       # Tier 1. Point them at the fake to drive the MaxMind branches (F2-S5, F2-S8):
       #   FAKE_VPN=1 docker compose --profile fakes up -d maxmind-fake
@@ -367,6 +370,41 @@ services:
       watchfiles --filter python --sigint-timeout 10
       "nice -n 19 celery -A app.worker.celery_app.celery_app worker --loglevel=info --concurrency=1 -Q ocr -n ocr@%h"
       /srv/app
+
+  # The AI apps' jobs (F58, D-1574 3): `run_calculate`'s recheck now, the AI Workflow runs later, on the `agent`
+  # queue, one at a time and niced, so a Load, a Calculate or Choose pages never waits behind an AI app. It calls
+  # takeoff-runner below. Production runs the same (deploy/compose.yml's worker-agent, when it is added).
+  worker-agent:
+    extends:
+      service: worker
+    environment:
+      AGENT_RUNNER_URL: http://takeoff-runner:8700
+    command: >
+      watchfiles --filter python --sigint-timeout 10
+      "nice -n 19 celery -A app.worker.celery_app.celery_app worker --loglevel=info --concurrency=1 -Q agent -n agent@%h"
+      /srv/app
+    depends_on:
+      takeoff-runner:
+        condition: service_started
+
+  # The app's estimate engine in Node (F58, D-1574 3): the api's runner for the AI apps' estimate reads and
+  # `run_calculate`'s recheck. Built from the app repo's `runner` stage (the SSR bundle alone, no node_modules),
+  # stamped with the app commit it was built from (`/health` answers it; the api compares it at rollout, plan §12.5).
+  # No port on the host: the api and worker-agent reach it on the compose network. One request at a time, 1 GB cap.
+  # Rebuild it after an app change under src/lib or src/runner, alone, never while the quantity table runs:
+  #   RUNNER_APP_COMMIT=$(git -C ../intelcost-app-react rev-parse --short HEAD) docker compose build takeoff-runner
+  #   docker compose up -d --no-deps takeoff-runner
+  takeoff-runner:
+    # Back on a Docker or machine start, and again after an exit (D-1482).
+    restart: unless-stopped
+    build:
+      context: ../intelcost-app-react
+      target: runner
+      args:
+        RUNNER_APP_COMMIT: ${RUNNER_APP_COMMIT:-bench}
+    mem_limit: 1g
+    environment:
+      RUNNER_PORT: "8700"
 
   # The scheduler. It only enqueues: at 03:00 UTC it puts `purge_trashed_projects` on
   # the queue and the worker runs it (F4-S27). Production scheduling is Abdullah's
@@ -813,7 +851,7 @@ services:
       STRIPE_API_BASE: http://stripe-fake-clone:12111
     command: >
       celery -A app.worker.celery_app.celery_app worker --loglevel=info --concurrency=1
-      -Q celery,prepare,reads,previews,ocr -n clone@%h
+      -Q celery,prepare,reads,previews,ocr,agent -n clone@%h
     volumes: !override
       - ${CLONE_API_TREE:-../.scratch/clone-api}/app:/srv/app
       - ../test-data-local:/test-data-local:ro
