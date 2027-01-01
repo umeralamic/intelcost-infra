@@ -44798,7 +44798,12 @@ save), `features/takeoff/components/toolButton.ts` (its comment). MCP impact: no
 each item below is his to strike. Built and committed the same run: api `8c719f8`, app `084df64` on `umer-dev`, not
 pushed (his word); QT exit 0 (`qt-3f12622f5213`); the Inspector CLI and guarded-browser smokes passed
 (`docs/tasks/mcp_phase3_tasks.md`, piece 5). Item 6's wording, as built: the line says to open Plugins in Claude and
-upload the skill with code execution on.
+upload the skill with code execution on; **changed 2027-01-01 (the founder's wording, overnight brief Part 1 item 2;
+app `caf9298`):** both texts give the exact path: in Claude on the web or desktop, open claude.ai/plugins, choose
+Add, then Upload plugin, and pick the file you downloaded; file creation and code execution must be on in Claude's
+settings. The zip was checked against Claude's upload rules the same night and needed no change (one folder
+`intelcost-workflows/` with one `SKILL.md` directly inside, 42,703 bytes unzipped, `name` 19 characters without the
+words claude or anthropic, `description` 464 characters).
 **Area:** F58 AI apps over MCP; Backend; Frontend; the MCP contract
 
 **Context.** Plan §10.6: the IntelCost workflow files and the guide produce `get_guide` (built), the MCP prompts and a
@@ -44870,3 +44875,226 @@ once for each.
 `main.py` (the skill router), `contract.json`. App: `features/agent/{api.ts,HowToConnect.tsx}`,
 `features/agent/workflows/WorkflowsPanel.tsx`, `pages/SettingsAiAgents.tsx`. Infra: `drives/qt-changes-d1572.py`.
 The marketing setup page (Phase 4, after D-1555) links the same address.
+
+### D-1583 — No fixture-suite run for now: a staging promotion rests on the quantity table, the staging smoke checklist and the founder's own checks; the full suite is parked until he asks for it; D-1057 stays in force; raised once more only when a production promotion is planned (the founder, 2027-01-01; D-1057, D-814, D-68)
+
+**Status:** decided by the founder in the overnight brief of 2026-12-31 (2027-01-01 UTC), Part 1 item 3; recorded in
+run, no run made. The sentences that stated the old step ("required before any deploy to testers or promotion to
+`main`") in `CLAUDE.md`, `docs/tasks/SINCE_ARCHIVE.md`, `docs/RELEASE_NOTES.md` (the 2026-12-20 package and the
+2026-11-13 candidate), `docs/tasks/mcp_staging_note_abdullah.md` and section 0 of the 2026-12-20 note for Abdullah
+(`intelcost-infra/morning-report-2026-12-20/NOTE_FOR_ABDULLAH.md`, outside git) now say this instead.
+**Area:** Process; Release
+
+**Context.** The fixture suite was archived at `fixtures-archive-2026-09-28` (D-68) and paused on this laptop (D-1057:
+to move to the test laptop). Since 2026-12-20 the staging notes stated a full restored run (`./fx-suite.sh release`,
+D-814) as a step before any promotion, with none done since 2026-11-16/17 (116 of 165 passed), and every report since
+repeated it as an unmet step.
+
+**Decision (the founder's words, 2027-01-01).** No fixture-suite run for now. Staging promotions go on the quantity
+table, the staging smoke checklist and his own checks. The full suite is parked until he asks for it. D-1057 stays in
+force (no run on this laptop). It is raised once more only when a production promotion is planned.
+
+**Consequences.** The promotion notes drop the fixture step as a requirement and name this decision; the reports stop
+carrying it as an unmet step; `SINCE_ARCHIVE.md` stays as the record of what a restored run has to cover when it runs.
+Nothing else changes: the suite, its restore steps, `fx-suite.sh` and the fixture-suite updates stay as they are.
+
+### D-1584 — F59 General requirements begins (plan piece A1): the founder's answers on the model (P-1, P-3, P-8 with the five sheet-audit choices, P-10, P-11, P-12 with fix 7, P-13), the build's conditions for the overnight run, and what stays open (the founder, 2026-12-31 evening and the overnight brief of 2027-01-01; plan `docs/tasks/BID_FORM_AND_GR_PLAN.md` §2.1, §15, §19)
+
+**Status:** the founder answered the plan's §15 on 2026-12-31 (evening); in the overnight brief of 2027-01-01 he said the
+§19 sheet audit is reviewed, said yes to its five choices and allowed the migration. His instruction: log the answered
+proposals as decisions now that this piece starts (here and D-1585 to D-1589); P-19, §7.1, §7.5 and the five proposed
+nodes stay open. Step a (sheetless lines) is built in the same run: D-1585.
+**Area:** Estimating; General requirements (F59); Backend; Frontend
+
+**Decision (the founder's answers, and his conditions for the run).**
+1. **P-1 (A13):** general requirements are on for new projects and off for existing ones. **The run's condition:** behind
+   a feature flag off by default, on only in his throwaway workspaces; none of his projects changes; a new project gets
+   no general requirements until the starter release is approved and loaded.
+2. **P-3 (A9):** the starter data (plan §7) loads only after his approval. §7.1 (staffing shares) and §7.5 (the line
+   list) are **not approved**: they live in throwaway fixtures only, as placeholders; nothing is published to the bucket
+   and no starter data is loaded into any real workspace.
+3. **P-8:** general requirement lines are ordinary takeoff items with a driver row; `takeoff_item.sheet_id` becomes
+   nullable with an `origin` column, under the §19 audit, with his five choices all yes: (1) the Sheet filter gains
+   "No sheet"; (2) general requirement and bid-item lines are hidden from the Takeoff panel; (3) no marks on them (no
+   Resume, no Insert-row anchor); (4) existing Insert-row items keep their sheet and its cascade (no data change);
+   (5) they do not count toward the trial's item cap (by `origin`). The migration and every api change in §19's list go
+   in one api-apply, and the bench runs them before the app piece.
+4. **P-10 (A12):** the marker is a flag on the classification node (`workspace_classification.general_requirements`),
+   seeded on the general requirements roots, inherited down the tree. **The run's condition:** if the flag has to be set
+   on nodes of workspaces that already exist, it is set when a workspace first turns general requirements on, not in
+   the migration; if that cannot work, the piece parks and says so. The five proposed nodes (§7.5) go into no template:
+   a throwaway workspace's own nodes carry them for testing.
+5. **P-11:** supervision is priced as a labor component with staff rows, the weekly cost converted to hourly; no new
+   cost kind.
+6. **P-12, with fix 7:** the base bid's general requirement lines live in one chosen package (default the first base
+   package) and spread over all base sections by cost unless pinned.
+7. **P-13:** the check's tolerance 20 %, a quantity driver's 5 %, unit prices to cents, half away from zero.
+8. **Percent drivers (the overnight brief):** a percent driver's basis is direct cost or direct labor. A percent of the
+   bid is circular, so the two §7.5 lines priced that way (general liability, builder's risk) are **parked** until he
+   picks their formula; the morning report proposes one (a gross-up like the bond, or left to the bid's markups).
+9. **Still open:** P-19 (the C20 crews and C21 overlaps proposals, the §20 trial), §7.1, §7.5 and the five proposed
+   nodes.
+
+**Consequences.** D-1585 (step a), then the rest of migration 2.1 and the general requirements api (step b), the pure
+driver module and the two-pass engine in the grid and the runner with §17's rows (step c), the screens in order (step d:
+the group in the package tab, the driver dialog, the Duration panel, the check panel, the settings page) and the read
+tool and change kind (step e), each committed on its own. Until the flag is on, nothing a person sees changes. The
+feature rows: F59 in `MANAGER.md` (In Progress) and `FEATURES.md` (Working), the plan as its spec until P-23's spec
+file is written.
+
+### D-1585 — Sheetless lines (F59 step a, migration 2.1 part 1): `takeoff_item.origin` (drawing, manual, general_requirement, bid_item) and a nullable `sheet_id` under the check `origin <> 'drawing' OR sheet_id IS NOT NULL`; every §19 reader changed in the same api-apply; the app's five places (in run, 2027-01-01; D-1584 3; plan §2.1, §19)
+
+**Status:** built in the overnight run of 2027-01-01 on the founder's yes to P-8; the commits, the migration proof and
+the quantity table are in the morning report. Nothing a person sees changes until a line without a sheet exists, and
+only the later steps make one.
+**Area:** Takeoff; Estimating; Backend; Frontend
+
+**Decision.**
+1. **The column.** `takeoff_item.origin`, text, not null, default `drawing`: what made the line. `drawing` is every row
+   before this and every measured item; `manual` is Estimating's Insert row from now on (existing rows stay `drawing`);
+   `general_requirement` and `bid_item` come with the later steps.
+2. **The sheet.** `sheet_id` nullable, its cascade kept (a drawing line dies with its sheet); the check
+   `ck_takeoff_item_origin_sheet` (`origin <> 'drawing' OR sheet_id IS NOT NULL`). A line with no sheet has no shapes: a
+   shape on a sheetless `manual` line must name its sheet, and a general requirement or bid-item line refuses shapes.
+3. **The readers** (the §19 list, one api-apply with the migration): `ItemRead.sheet_uuid` optional and `_item_read`
+   without its assert (`sheet_uuids` stays `[]`); `_sheet_of_item` and `commands.sheet_of` return none, and `announce`
+   sends `sheet_uuid` null (the project frame; a sheet's window ignores what is not on it); the Unfiled rename, the
+   batch-shapes event and the survivors' event after a sheet delete guard the lookup; `snapshot.restore` brings a null
+   sheet back as null; `item_details_json` blanks the sheet fields (the compact read already joins left); the Sheets
+   panel's rows skip a sheetless line (it sits under no sheet); `_measure` measures over the geometry's sheets when the
+   home is null, and a general requirement or bid-item line is never measured (its typed quantity stands);
+   `set_sub_items` copies `origin`; `PRUNED_WITH` gains `("takeoff_item", "sheet_id")` so a duplicate copies a null as
+   null; the assembly apply announces a sheetless host on the project frame; the trial cap leaves general requirement
+   and bid-item lines out (choice 5).
+4. **The app:** `TakeoffItem.sheet_uuid: Uuid | null` and `origin`; `createItem` without a sheet for `manual`,
+   `general_requirement` and `bid_item`; the Sheet filter offers "No sheet" when a line has none (choice 1); the Insert
+   row creates with `origin: manual`, and anchored to a sheetless line it creates with no sheet (choice 3); the Takeoff
+   panel hides `general_requirement` and `bid_item` lines (choice 2); Resume is off for them (choice 3); the quantity
+   explanation's wording for them ("Typed") comes with the screens of step d, which make the first such line.
+5. **Downgrade:** the check and `origin` drop; a line with a null sheet is anchored to its project's first sheet so the
+   NOT NULL can return (it stays a manual line), and a project with no sheet has them deleted after the downgrade
+   prints their count. A downgrade is never run on a bench holding founder data without the founder's yes.
+6. **Proof:** the migration proof on a scratch database (`migration-proof.sh`), then on a throwaway: a line with no
+   sheet created, the project listed, its detail opened, edited, given sub-items, deleted, undone, the project
+   duplicated, a sheet deleted; the quantity table unchanged.
+
+**Consequences.** Api: the migration, `takeoff/{models,schemas,routes,commands,snapshot,service,detail_json}.py`,
+`drawing/{routes,service}.py`, `project/duplicate.py`, `assembly/service.py`, `billing/caps.py`, and the readers the
+nullable sheet made mypy narrow: `takeoff/protection.py` (a kept item's sheet may be none), `earthwork/lines.py` and
+`earthwork/utilities.py` (a Calculate's line and a utility structure always have theirs). App: `core/api/types.ts`,
+`features/takeoff/api.ts`, `features/takeoff/items/origin.ts` (new: `neverDrawn`, `inTakeoffPanel`),
+`features/estimate/EstimatingView.tsx`, `pages/ProjectTakeoff.tsx` (also: Estimating's Add Sub-item looked its parent
+up among this sheet's items only, so a sheetless line never opened the dialog; the project's items are the fallback,
+found by the proof), `features/takeoff/components/ItemRow.tsx`. Not reachable yet: a sheetless line is in no sheet's
+Takeoff panel, so it has no Delete of its own on a screen until step d's general requirements group; the proof deleted
+and restored one through the endpoints the app's undo uses. MCP
+impact: none (`list_items` and `get_item` read the same `ItemRead`, whose `sheet_uuid` may now be null; no tool, input
+or contract change).
+
+### D-1586 — General requirements pricing and the check (P-2, P-4, P-7, P-26): the typed duration is priced and the contract time is a limit with a flag; the check row is the whole job's size band, alternates at the base bid's band; the firm's percent table ships as the editable "Starter table", within the published ranges of reference 1.8; the job type is suggested from the divisions the estimate holds and confirmed by the user (the founder, 2026-12-31; plan §3)
+
+**Status:** answered 2026-12-31 (evening), logged as piece A1 starts (D-1584). Built with steps b to d.
+**Area:** Estimating; General requirements (F59)
+
+**Decision.** (P-2, A5) The duration a person types is what the time drivers price; the owner's contract time is a limit
+shown with a flag when the typed duration exceeds it, never the price's basis. (P-4, A7) The check against the table
+reads the row of the whole job's size band; an alternate is checked at the base bid's band, not at its own. (P-7) The
+firm's percent table is the built-in check table of every workspace, shown as "Starter table" in the release, editable,
+each figure within the published ranges of reference 1.8 (plan §13). (P-26) The job type the check uses is suggested
+from the divisions the estimate holds (plan §3.2) and confirmed by the user before it counts.
+
+**Consequences.** `workspace_gr_rate` and `project_gr_settings` (plan §2.1), the check panel (§6.4) and the settings
+page (§6.11); §17's `gr-check` row.
+
+### D-1587 — Bid Form answers (P-5, P-6, P-9, P-14, P-15, P-24): rule (a) is the form's default and (b) is per item; options 4 and 6 read as general requirements inside the items; an alternate is marked by `takeoff_layer.bid_role` in the package's rename dialog; the bottom lines are by ratio as §4.5 defines; the Bid Form is closed to guests in v1; Excel only, no print (the founder, 2026-12-31; plan §4)
+
+**Status:** answered 2026-12-31 (evening), logged as piece A1 starts (D-1584). Built with piece B (plan §14).
+**Area:** Estimating; Bid Form (F60)
+
+**Decision.** (P-5, D3) The unit-price rule (a) is the form's default and rule (b) is chosen per item. (P-6) Options 4
+and 6 of the form read as general requirements inside the items, as the plan's §4.7 words them. (P-9) An alternate,
+unit-price, allowance or excluded package is marked by `takeoff_layer.bid_role` in the package's existing rename dialog,
+never inferred from its name. (P-14, C5) The bottom lines are struck by ratio as §4.5 defines, not each markup on its
+own base per section. (P-15) The Bid Form is closed to guests in version 1. (P-24) Its print is Excel only (Estimating
+has no print).
+
+**Consequences.** Migration 2.2 (plan §2.2), the Bid Form tab (§6.5 to §6.9), the export (§9.2); the §17 rows on the
+form's figures.
+
+### D-1588 — Schedule answers (P-15, P-17, P-18, P-20, P-25): the Schedule sits behind one allowlist entry, off by default; the Gantt is drawn by the app in SVG; stage lists and scope rules are bucket releases seeded per workspace by node id; weather is the project's table when a start date exists, else one lost day per four field weeks plus holidays; the default scope is every division and every base package, alternates off (the founder, 2026-12-31; plan §5)
+
+**Status:** answered 2026-12-31 (evening), logged as piece A1 starts (D-1584). Built with pieces H1 and H2 (plan §14).
+P-19 (the default lags) stays open: the C20 crews and C21 overlaps proposals (§5.2, §5.3) and the §20 trial are what
+the founder decides on.
+**Area:** Estimating; Schedule (F61)
+
+**Decision.** (P-15) The Schedule tab is behind one allowlist entry, off by default. (P-17) The Gantt is the app's own
+SVG drawing, no library. (P-18) The stage lists and the scope rules are releases in the data bucket (hard rule 15),
+seeded per workspace by node id, with the workspace's overrides. (P-20) Weather comes from the project's weather table
+when a start date exists; without one, one lost day per four field weeks plus holidays, until typed. (P-25, H4) The
+default scope is every division and every `base` package; alternates are off.
+
+**Consequences.** Migration 2.3 (plan §2.3), the Schedule tab (§6.12), the rule-table releases (appendices A and B,
+for the founder's review); §17's schedule rows.
+
+### D-1589 — Import, the AI side, the pieces and their order (P-16, P-21, P-22, P-23): E2 PDF import through Extract Schedule's route and meter (group `schedule`); the order is D-1577, A1, B with E1, E3, its read tool and link kinds, G, H1, H2, the rest of E, the rest of F, A14, each read tool with its piece; A14 last; features F59, F60 and F61 with one spec file each (the founder, 2026-12-31; plan §9, §10, §14)
+
+**Status:** answered 2026-12-31 (evening), logged as piece A1 starts (D-1584). D-1577 came first in his order and is
+parked in the morning report of 2027-01-01 with the decision it needs, so A1 started the same night (it does not depend
+on it).
+**Area:** Estimating; F58 AI apps over MCP; Process
+
+**Decision.** (P-16) The E2 PDF import goes through Extract Schedule's route and meter, in the AI group `schedule`: no
+new AI tool and no new group. (P-21, changed by him) The order: D-1577; A1; B together with E1, E3, the Bid Form's read
+tool and its link kinds; G; H1; H2; the rest of E; the rest of F; A14; each read tool ships with its piece. (P-22) A14
+(the overhead and profit suggestion) is built as the last piece, about 4 hours. (P-23) Three features, F59 General
+requirements, F60 Bid Form and F61 Schedule, each with one spec file, their decisions logged as `D-NNNN` on his
+answers.
+
+**Consequences.** `FEATURES.md` gains the three rows as each piece starts (F59 now); `MANAGER.md` carries F59 In
+Progress with the plan as its spec; the spec files follow P-23 when each piece starts.
+
+### D-1590 — General requirements schema and api (F59 step b, migration 2.1 part 2): the seven tables, the package's bid role, the node flag set by code when a workspace first turns general requirements on, and a `genreq` api behind the `general_requirements` flag, off by default (in run, 2027-01-01; D-1584 3 b; plan §2.1, §3)
+
+**Status:** built and committed in the overnight run of 2027-01-01: api `e20dd2b` (migration `d1590a4f7b21`, run on
+the bench 06:58 UTC; the `genreq` feature, `main.py`, `models_registry.py`, `TakeoffLayer`, `WorkspaceClassification`,
+the trial cap skip in `takeoff/service.py`) and `db12c7a` (the `gr_line_template.node_id` index declared on the model,
+which the first migration proof found undeclared). The proof of item 5 passed on the throwaway workspace (flag off: 404 on
+both reads; flag on: the settings turned on flagged the five roots once, duration 40+2+3+1 = 46 weeks, a percent
+driver with basis `bid` refused 422, a line made on `01` with no sheet and its driver, the driver changed to
+`direct_labor` and off, a package set alternate additive with 2 weeks added and back to base, a price and a rate
+row written; only that workspace has a flagged node). The migration proof passed on the second run (`upgrade=0
+check=0 heads=1`, schema 6,655 lines with 0 differing, stamp `migproof-9f6f930011c6`; the first run found the
+undeclared index). The quantity table's line is in the morning report. Nothing a person sees changes: the api is mounted but answers 404 for a workspace whose flag is
+off, and no screen calls it until step d. The `general_requirements` feature flag row exists on the bench, off
+globally, naming the throwaway workspace only.
+**Area:** Estimating; Backend
+
+**Decision.**
+1. **The schema** is plan §2.1 as written, schema only (hard rule 15): `takeoff_layer.bid_role` (default `base`)
+   and `alternate_kind`; `workspace_classification.general_requirements` (default false); `gr_line_template`,
+   `workspace_gr_rate` (the seven percents as columns: permit, utilities, toilets, power, mobilization, cleaning,
+   supervision, plus the two overhead-and-profit percents), `workspace_gr_price`, `project_gr_settings`,
+   `project_duration` (`schedule_id` a bare column until migration 2.3 adds its key), `layer_duration_delta`,
+   `gr_line_driver` (`time_scope_layer_id` in place of the plan's text `time_scope`: the alternate's id, null for
+   the base bid). Every table starts empty; the starter rows come from the bucket release after the founder's yes.
+2. **The node flag** is never set by the migration (the founder, 2027-01-01). When a project first turns general
+   requirements on, the service flags the workspace's general requirements roots by code and system (MasterFormat
+   `01`, UniFormat `Z10`, NRM 1 `9`, NRM 2 `1`, CESMM `A`) if none of its nodes is flagged yet; the flag is editable
+   per node after that (the settings page, step d).
+3. **The api** (`app/features/genreq/`, four files) behind `flag.is_on(workspace, "general_requirements")`:
+   absent or off answers 404, so the feature does not exist for a workspace until the flag names it. Project reads
+   and writes: the settings, the duration, an alternate's weeks, a package's bid role and kind, a general
+   requirement line (a `TakeoffItem` with `origin = 'general_requirement'` on a flagged node, no sheet, in the
+   project's home package) with its driver. Workspace reads and writes: the templates, the check table, the
+   prices. Pricing a line from its driver is step c (the pure module and the two-pass engine); step b stores the
+   driver and leaves `computed` empty.
+4. **Percent drivers** take `direct_cost` or `direct_labor` as their basis (D-1584); the api refuses any other.
+   The two percent-of-bid lines stay parked (D-1584 8).
+5. **Proof:** the migration proof on a scratch database; on a throwaway workspace with the flag on, the settings
+   turned on (the nodes flagged once), a duration typed, a line made on a flagged node with a driver and read back
+   with `list_items`' `origin`; a workspace with the flag off gets 404; the quantity table unchanged.
+
+**Consequences.** Api: the migration, `genreq/{models,schemas,service,routes}.py`, `models_registry.py`,
+`takeoff/models.py` (`TakeoffLayer`), `classification/models.py`, `main.py` (the router). MCP impact: none (the
+read tool and the change kind come with step e).

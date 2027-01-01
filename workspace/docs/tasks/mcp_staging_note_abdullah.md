@@ -10,12 +10,14 @@ only, no change to any existing table); nothing to configure, nothing to run, un
 **To promote without F58:** take `umer-dev` at api `e57cc04` and app `d995ed5`, the last commits before it. Everything
 after them on `umer-dev` is F58 Phase 1: api `665dc9b` and `881a1d2`; app `a194113`, `7e4748e` and `3e9c1f9`.
 
-**Before any promotion, with or without F58 (added 2026-12-31):** the full fixture-suite run restored from
-`fixtures-archive-2026-09-28` (`./fx-suite.sh release`; D-814, D-1057; `docs/tasks/SINCE_ARCHIVE.md`) against the
-commits being promoted, with no fixture failing alone. None has been done since 2026-11-16/17. The step in full (where
-it runs, the commands, the hours and memory it takes, the fixtures known to need updates, the fx database rebuild) is
-section 0 of the 2026-12-20 note in `intelcost-infra/morning-report-2026-12-20/`; a tree that includes F58 also needs
-`f3-s1` updated (it expects 25 capabilities and F58 adds two).
+**Before any promotion, with or without F58 (added 2026-12-31; changed 2027-01-01, D-1583):** no fixture-suite run is
+required for a staging promotion. Staging rests on the quantity table (`./quantity-table.sh`), the staging smoke
+checklist and Umer's own checks. The full run restored from `fixtures-archive-2026-09-28` (`./fx-suite.sh release`;
+D-814, D-1057; `docs/tasks/SINCE_ARCHIVE.md`) is parked until Umer asks for it, and is raised once more only when a
+production promotion is planned. For the record: none has been done since 2026-11-16/17; the step in full (where it
+runs, the commands, the hours and memory it takes, the fixtures known to need updates, the fx database rebuild) stays
+as section 0 of the 2026-12-20 note in `intelcost-infra/morning-report-2026-12-20/`, and a tree that includes F58 also
+needs `f3-s1` updated (it expects 25 capabilities and F58 adds two).
 
 ## What it is
 

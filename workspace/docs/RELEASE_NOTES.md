@@ -11,6 +11,9 @@ Lines for the candidate after `e57cc04` / `d995ed5`; they go out with it, not be
 - **Assemblies price from your price lists.** A material in an assembly can be picked from a price list, like a material
   on an item; where the assembly is linked, that material is priced through the project's price-list order, with the
   price's source shown. Assemblies saved before keep pricing as they did (D-1571).
+- **A line with no sheet.** A row inserted on Estimating no longer borrows a sheet: it has none, it sits in no sheet's
+  Takeoff panel, and Estimating's Sheet filter gained a **No sheet** choice that shows such lines (D-1585). General
+  requirements built from the job's duration are coming behind this (F59); nothing of them shows yet (D-1590).
 
 ## Tester candidate: framing, price lists and sharper sheets (2026-12-20; updated 2026-12-30)
 
@@ -18,13 +21,14 @@ Prepared for the promotion of `umer-dev` to staging at api `e57cc04` and app `d9
 code is dark and goes with its own note). The tester text, the smoke checklist and Abdullah's note are in
 `intelcost-infra/morning-report-2026-12-20/`, outside git (D-1259).
 
-**Before promotion (added 2026-12-31):** the full fixture-suite run restored from `fixtures-archive-2026-09-28`
-(`./fx-suite.sh release`, D-814, D-1057; `docs/tasks/SINCE_ARCHIVE.md`) against these two commits, with no fixture
-failing alone. None was done for the 2026-12-09 promotion or for this package: the last run covering every fixture was
-2026-11-16/17 (116 of 165 passed), the last `release` 2026-11-07, the last run of any kind 2026-11-24. The step, what it
+**Before promotion (added 2026-12-31; changed 2027-01-01, D-1583):** no fixture-suite run is required for this
+staging promotion. It rests on the quantity table, the staging smoke checklist and the founder's own checks. The full
+run restored from `fixtures-archive-2026-09-28` (`./fx-suite.sh release`, D-814, D-1057; `docs/tasks/SINCE_ARCHIVE.md`)
+is parked until the founder asks for it, and is raised once more only when a production promotion is planned. For the
+record: none was done for the 2026-12-09 promotion or for this package; the last run covering every fixture was
+2026-11-16/17 (116 of 165 passed), the last `release` 2026-11-07, the last run of any kind 2026-11-24; the step, what it
 takes (about 4 hours clean, 7 to 9 with reruns; the bench up and idle; the fx database rebuilt; the fixtures already
-known to need updates) and where it runs (the test laptop, or this one once D-1057 is lifted) are section 0 of
-Abdullah's note in that folder. Plan only: nothing started.
+known to need updates) and where it runs are section 0 of Abdullah's note in that folder.
 
 **What's new**
 
@@ -62,8 +66,9 @@ Abdullah's note in that folder. Plan only: nothing started.
 
 ## Tester candidate: panels, utilities and sheets (2026-11-13)
 
-Tagged `tester-candidate-2026-11-13`. The fixture suite still has to pass on the test laptop before this goes to
-testers (D-1057).
+Tagged `tester-candidate-2026-11-13`. A fixture-suite pass on the test laptop was the condition for testers when this
+was written (D-1057); since 2027-01-01 (D-1583) a staging promotion rests on the quantity table, the staging smoke
+checklist and the founder's own checks instead.
 
 **Takeoff and Sheets panels**
 

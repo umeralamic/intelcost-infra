@@ -303,16 +303,18 @@ fixtures, test suites or test scripts. After each block, in this order:
 **MCP impact (D-1550 4).** Every feature report and every ✅ row in `FEATURES.md` carries one line: `MCP impact: none`,
 `new tool`, `changed tool` or `workflow update` (was `playbook update` until D-1567 renamed AI Playbooks to AI Workflows).
 
-**The fixture suite is paused (D-1057):** no `fx-suite.sh` run on this laptop (release or alone) until the founder
-says so; it moves to the test laptop, and release to testers or main stays blocked until it passes there. Only the
+**The fixture suite is paused (D-1057) and parked (D-1583):** no `fx-suite.sh` run on this laptop (release or alone)
+until the founder says so. A staging promotion rests on the quantity table, the staging smoke checklist and the
+founder's own checks; the full suite is raised once more only when a production promotion is planned. Only the
 main bench and marketing run here (D-1055); the fx stack is stopped with restart "no".
 
 Then commit and push the block on `umer-dev`, log its decisions, and tick its PARITY lines.
 Each report carries the running list of features changed since the tag
 ([docs/tasks/SINCE_ARCHIVE.md](docs/tasks/SINCE_ARCHIVE.md)). **A release run restored from
-the tag is required before any deploy to testers and before any promotion to `main`:**
-`./fx-suite.sh release` from `intelcost-infra/` (D-814: every fixture, each in the mode it needs, failures again alone,
-one summary; restore steps in `intelcost-infra/README.md`, "The fixture suite, archived").
+the tag is no longer a step before a staging promotion (D-1583, 2027-01-01):** `./fx-suite.sh release` from
+`intelcost-infra/` (D-814: every fixture, each in the mode it needs, failures again alone, one summary; restore steps
+in `intelcost-infra/README.md`, "The fixture suite, archived") is raised once more only when a production promotion
+is planned.
 
 `api-b`, `app-b` and `app-prod` are stopped, not deleted; start them for a check that needs
 them.
