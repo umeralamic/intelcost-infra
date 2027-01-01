@@ -2,7 +2,8 @@
 
 **Status:** in progress since 2026-12-31, on the founder's word after the Phase 2 push ("start Phase 3 per plan §10, one
 report per piece"). Built in five pieces, in the plan's order, each with its gates, the quantity table, a smoke and a
-report; committed locally on `umer-dev`, pushed only on his "push". **Decision:** D-1578 (the pieces, the data model
+report; committed locally on `umer-dev`, pushed only on his "push". Pieces 1 to 4 pushed 2027-01-01 00:07–00:15 UTC;
+piece 5 built the same night (D-1582), committed, awaiting his push. **Decision:** D-1578 (the pieces, the data model
 made exact, scopes and rights, versions, defaults, the run mechanics). **Plan:**
 [MCP_AI_APPS_PLAN.md](MCP_AI_APPS_PLAN.md) §10 (labels D-1547, button D-1546, files D-1548, runs D-1554), §11 safety.
 **Owed from before:** the founder's hand test of api `82b6165` precedes any staging promotion that includes it.
@@ -15,7 +16,7 @@ made exact, scopes and rights, versions, defaults, the run mechanics). **Plan:**
 | 2 | api | Runs: `agent/runs.py` (queue with the defaults resolved per project, claim with a 15-minute lease, update, expiry, cancel, retry, remove, list), tools `get_runs`, `claim_run`, `update_run`, a `run` input on `propose_estimate_changes` and `propose_assembly` so a run's sets carry `run_uuid`; the run routes; `agent.run.changed`; the beat task `expire_agent_runs`; a decision on a run's last pending set finishes the run | 1.5.0, 33 tools |
 | 3 | app | The toolbar button "AI Workflows" (D-1546; the one exception to D-1425), the panel (`FloatingPanel`, `Tabs` with counts), the Workflows tab: the shared tree (`components/ui/tree.tsx`), the three groups, search, "+" Folder and Workflow, the row menu (Edit, Duplicate to workspace, Duplicate to mine, Move, Delete, History), the editor (Name, Instructions, Defaults, What to return), versions with Restore; Settings › AI agents' "Set up AI Workflows" | none |
 | 4 | api, app | **Re-planned by the founder on 2026-12-31 (D-1579; plan §10.1, §10.3 to §10.5, §10.8).** Api: migration (`use_when` on workflows and versions, `question` and `position` on runs), `start_run` (chat-first), `update_run` with `waiting_for_you` and a `question`, `get_runs` and `claim_run` with the top-to-bottom order, `use_when` in `list_workflows` and `get_workflow`, the 50,000 limit, the guide reworded, `POST …/run/order`, `GET …/run/{run}/effect`, `run` on a change set's read; the QT drive's run rows. App: the Runs tab (the "Start in your AI app" card with Open Claude, Open ChatGPT and Copy phrase; rows with status, elapsed time, progress, the question, "N changes, +$X" and Review; Move up, Move down, Cancel, Retry, Remove; All, Waiting for you, Done; the first-use strip), "Add to AI runs" from ticked workflows with the scope dialog, "Ask AI" on right-click in Takeoff and Estimating, "Copy prompt", "Use this when" in the editor, the header's Connected state, the status line's reminder | 1.6.1 (1.6.0, then the wording patch), 34 tools |
-| 5 | api, app | The MCP prompts from the workflow files (`prompts/list`, `prompts/get`), `get_guide` wording for runs, the Claude skill zip built by the api (never committed, D-1259) and "Download for Claude" in the panel | prompts capability; tools unchanged |
+| 5 | api, app | The MCP prompts from the workflow files (`prompts/list`, `prompts/get`), `get_guide` wording for runs, the Claude skill zip built by the api (never committed, D-1259) and "Download for Claude" in the panel. **Built 2026-12-31 (D-1582; the record below).** | 1.8.0: the prompts capability, the 9 prompts held in the contract; tools unchanged (34) |
 
 ## Records
 
@@ -611,3 +612,103 @@ and 6 amended; plan §10.1, §10.3 to §10.5, §10.8), built 2026-12-31.**
   contract 1.7.0, 34 tools. **Open for the founder:** his hand test of api `82b6165` is still owed (on the remote with
   everything else; it must precede any staging promotion that includes it); the other six `use_when` texts stand as
   approved; piece 5 next, then D-1577.
+
+### Piece 5: the MCP prompts, the Claude skill zip, "Download for Claude" (D-1582), 2026-12-31 (2027-01-01 UTC)
+
+- **Opened** on the founder's item 6 ("then piece 5 (MCP prompts, skill zip, Download for Claude), then D-1577"). Logged
+  as D-1582 before building; its eight readings are his to strike.
+- **Api (stage `p5-api`, 11 files).** New `agent/prompts.py`: `listing()` (`start-my-runs` first, then one prompt per
+  IntelCost workflow file in the files' order: review-estimate, review-takeoff, add-sub-items-and-cost-components,
+  assign-crews-and-production, build-an-assembly, price-with-my-lists, find-legends, verify-scale; each named by its
+  slug, titled by its title, described by its Use this when, with the optional arguments `project` and `scope`, text of at
+  most 200 characters) and `get(name, arguments)` (one user message: the row's Copy prompt phrase, the scope when given,
+  then the sentence that says to `start_run` it as `builtin:<slug>`, follow the steps the run returns, report with
+  `update_run` and ask with `waiting_for_you` rather than guess; with no project, to ask which project first; `start-my-
+  runs` returns the card's phrase and the `get_runs`, `claim_run`, `update_run` flow); `PromptError` with the codes
+  `unknown_prompt` and `invalid_arguments`. `agent/mcp.py`: the `prompts: {listChanged: false}` capability, `prompts/list`
+  (the stateless shape adds `ttlMs` 300,000 and `cacheScope` public), `prompts/get` (a `PromptError` logs
+  `protocol_error` with its code and answers -32602, status 400 in the stateless shape as an unknown tool does). New
+  `agent/skill.py`: `GET /agent/skill.zip` (public, `TransactionalRoute`, out of the schema; the zip built in memory on
+  each request, `ZIP_DEFLATED`, fixed entry dates, mode 0644; `Content-Disposition: attachment;
+  filename="intelcost-workflows.zip"`, `Cache-Control: public, max-age=3600`, the ETag the body's SHA-256 prefix):
+  `intelcost-workflows/SKILL.md` (front matter `name`, `description` of 480 characters, `metadata` with the server
+  version; 68 lines: what IntelCost is, how to connect with this environment's MCP address, the two ways to start, the
+  eight workflows with their Use this when and a link each, the rules), `reference/<slug>.md` per workflow (Use this
+  when, folder, returns, tools, defaults, the steps) and `reference/guide.md` (the server instructions, every `get_guide`
+  topic, the 34 tools in a table); 18,803 bytes, 10 entries. `agent/contract.py`: the snapshot gains `prompts` (name,
+  title, description, arguments) and the compare refuses a prompt removed or renamed or an argument made required, the
+  missing-parts check covers a prompt's title, description and argument descriptions; `contract.json` regenerated
+  ("recorded 34 tools and 9 prompts at 1.8.0"). `agent/guide.py`: the `workflows` and `runs` topics name the prompts and
+  the skill as one-line starts that carry no steps. `agent/registry.py`: `SERVER_VERSION` 1.8.0 with its changelog line.
+  `agent/schemas.py`: `ConnectionRead.skill_url`; `agent/urls.py`: `skill_url()`; `agent/app_routes.py` fills it;
+  `main.py` mounts `agent_skill_router` beside the other three under `agent_enabled`.
+- **App (stage `p5-app`, 4 files).** `agent/api.ts`: `AgentConnection.skill_url`. `agent/workflows/WorkflowsPanel.tsx`:
+  the connection read (`agentKeys.connection`) and, in the header before the Connected state, the link "Download for
+  Claude" with the download glyph (`data-ai-skill-download`; `href` the api's `skill_url`, a plain `download` link,
+  `shrink-0 whitespace-nowrap` so it never wraps beside a long connection name). `agent/HowToConnect.tsx`: the prop
+  `skillUrl` and, after the Claude card's steps, the line "Optional: Download for Claude, a skill with IntelCost's
+  workflows and guide. In Claude, open Plugins (Customize on an older sidebar) and upload it, with code execution on;
+  Claude then knows the workflows before it calls IntelCost." (`data-ai-skill-note`; Claude's help center, read
+  2027-01-01: skills on Free, Pro, Max, Ultra, Team and Enterprise, code execution required, uploaded under Plugins or
+  the older Customize › the skills list; the capitalised word in D-1579 10's list stays out of the text).
+  `pages/SettingsAiAgents.tsx` passes `skillUrl`.
+- **Infra.** `drives/qt-changes-d1572.py`: three rows after `changes-tools-list`: `prompts-list` (the sorted names equal
+  the contract's prompts), `prompts-get-find-legends` (`prompts/get` with the project "fx.qt-changes project" answers 200
+  with the text naming the workflow, the project, `start_run` and `builtin:find-legends`) and `prompts-get-unknown`
+  (`no-such-prompt`: status 400, -32602).
+- **Checks.** The contract-write helper (a gated `docker run` of the bench api image on the stage) 01:25:08–01:30:13
+  UTC: ruff format 0, mypy 0, write 0, check 0 (ruff check found five lines over 100 characters, rewrapped);
+  `api-apply.sh check` 01:30:57–01:36:09 UTC passed (`bbaa7ffe7df5aa97c438`: ruff 0, format 0, mypy 0, one head
+  `d1579b7e2c44`, imports 0, contract 0); `app-apply.sh check` 01:24:51–01:30:35 UTC passed (`b2308339dd40fcaf4e1a`,
+  tsc 0, eslint 0), and again after the header link's `whitespace-nowrap` and the two texts' rewording 02:02:04–02:07:15
+  UTC (`821d3991c27839c180d7`, tsc 0, eslint 0). Applied after founder-active answered quiet each time: api 01:37:25–
+  01:37:32 UTC, the api answering again at 01:38:29 (the reload window 01:37:32–01:38:29 UTC); app 01:39:15–01:39:20 UTC
+  and the reworded stage 02:12:10–02:12:18 UTC (the dev server's reload each time, after the quantity table released its
+  locks).
+- **Smoke by hand (D-1550 3, hard rule 8; the setup recorded, D-1321).** The throwaway `fx.equip.20270101013958` signed
+  in through the guarded browser (session server from 01:34 UTC; the guard had passed in this browser; the first
+  `page.goto` timed out at 30 s right after the app apply, the retry passed). `p5-setup.js` and `p5-token.js` (scratch,
+  run from the signed-in page; the first failed after its writes on the sandbox's missing dynamic import, the second
+  re-found them) built the workspace `fx.p5.20270101014055` (`8c2e6fea-775b-4ff8-ab72-4673cdc4d375`, AI apps allowed by
+  its owner), the project "zz piece 5 smoke D-1582" (`39d79baf-8271-4349-ab4e-5e1c648c546c`, no sheets) and an AI
+  app's own sign-in through the QT drive's flow (client "fx.p5 inspector 20270101014137", view access on that one
+  workspace; the access token in a private file, deleted after). **MCP Inspector CLI 2.5.0** (`--cli --transport http`,
+  `MCP_AUTO_OPEN_ENABLED=false`, stderr to a file), 01:42:07–01:43:06 UTC: `prompts/list` answered the nine prompts in
+  the order above with `project` and `scope` optional and every title and description; `prompts/get find-legends` with
+  `project=zz piece 5 smoke D-1582` and `scope=the sheets A1 to A3` answered its Use this when as the description and
+  the one user message `Run my IntelCost workflow "Find Legends" on the project "zz piece 5 smoke D-1582". Stay inside
+  the sheets A1 to A3. Start it with start_run (workflow builtin:find-legends) so it shows in my Runs tab, follow the
+  steps the run returns with the IntelCost tools, report with update_run, and when you need my answer report status
+  waiting_for_you with your question rather than guess.`; `prompts/get start-my-runs` the card's phrase and flow; an
+  unknown prompt the error `Unknown prompt: no-such-prompt.` on stderr; no header echoed. **The skill zip** by `curl`:
+  200, the attachment name, the hour's cache, ETag `"8de97dae2c55dc1cf3d018c8e8174266"`, 18,803 bytes, 10 entries,
+  SKILL.md 68 lines, guide.md with the 34 tool rows. **The guarded browser** (`p5-smoke.js`, 01:53–01:54 UTC): the
+  project page with `?ai=runs` at 1600 × 900 shows the toolbar button and the panel, its header's "Download for Claude"
+  (`href` `http://localhost:8000/agent/skill.zip`) downloads `intelcost-workflows.zip`, read back as the same 10 entries
+  and the same SHA-256 (`8de97dae…6d9e94a82eb426`) as the `curl` copy; Settings › AI agents' Claude card carries the
+  note and the same link; `p5-01`, `p5-02` (both retaken 02:14–02:15 UTC after the reworded stage was applied, so they
+  show the committed text; the first `page.goto` after that apply timed out at 30 s, the retry passed). The script's
+  first two tries failed on the script itself: it
+  looked for the panel one second after the toolbar, before the two reads that offer it (the capabilities, then the
+  workspace's AI setting) had answered under the quantity table's load; it now waits for the panel or the button, not a
+  clock (D-1321's "wait on what the page shows").
+- **Quantity table** (`QT_OWNER=D-1582`, after the api and app applies) 01:39:57–02:11:47 UTC, exit 0: 344 rows, both
+  engines equal on 340, the MCP rows 278 checks and 124 calls all right, the change-set rows now 125 checks and 59
+  in-process MCP calls (the three prompt rows added to piece 4's 122 and 56) all right, no failure lines; stamp
+  `qt-3f12622f5213`.
+- **Commits (`umer-dev`, not pushed; the founder's word):** api `8c719f8` (`gate-commit.sh api --owner D-1582`
+  02:12:51–02:14:03 UTC: ruff 0, format 0, mypy 0, one head, the contract ok at 1.8.0; pass stamp `api-167352898555`;
+  11 files, +555 −19, `prompts.py` and `skill.py` new); app `084df64` (`gate-commit.sh app --owner D-1582` 02:15:13–
+  02:28:29 UTC: lint 0, typecheck 0, build 0; pass stamp `app-21f6bcf525f3`; 4 files, +27 −2). Infra: the mirror and
+  `drives/qt-changes-d1572.py` in the commit noted in the report.
+- **Cleanup:** the throwaway `fx.equip.20270101013958` and its workspace `fx.p5.20270101014055` purged by full email
+  (`purge-bench-accounts.py --only <email> --purge`, 02:17:43–02:18:06 UTC: 1 account, 1 workspace, 0 refused; the
+  founder's `fx.mcptest.20261230115557` untouched); the stages `p5-api` and `p5-app` byte-compared with the committed
+  trees and deleted; the AI app's token file deleted right after the Inspector run; the Playwright MCP's scratch
+  scripts (`p5-setup.js`, `p5-token.js`, `p5-smoke.js`), its console logs, snapshots and download copies deleted; the
+  `curl` copy of the zip and its extraction deleted; the browser parked on `about:blank`, the session server ending on
+  its own clock at 02:34 UTC; `p5-01` and `p5-02` stay in `intelcost-infra/morning-report-2026-12-31/` (out of git,
+  D-1259).
+- **MCP impact:** workflow update (no tool changed; the contract 1.8.0 adds the nine prompts and the skill download).
+  **Open for the founder:** his hand test of api `82b6165` is still owed; the D-1582 readings are his to strike; D-1577
+  next.

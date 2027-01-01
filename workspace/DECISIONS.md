@@ -44791,3 +44791,82 @@ today's size; Large is the new, larger one.
 
 **Consequences.** App: `features/takeoff/settings/settings.ts` (the three tables, the default, the read of an old
 save), `features/takeoff/components/toolButton.ts` (its comment). MCP impact: none.
+
+### D-1582 — F58 Phase 3 piece 5: the MCP prompts are the IntelCost workflows as one-line starts, the Claude skill is a public zip built by the api, "Download for Claude" in the panel and the Claude card, the contract gate holds the prompts (in run, 2026-12-31; D-1578 1 (5); plan §10.6; D-1548)
+
+**Status:** opened in run on 2026-12-31 (2027-01-01 UTC) on the founder's "then piece 5" (his item 6 after piece 4);
+each item below is his to strike. Built and committed the same run: api `8c719f8`, app `084df64` on `umer-dev`, not
+pushed (his word); QT exit 0 (`qt-3f12622f5213`); the Inspector CLI and guarded-browser smokes passed
+(`docs/tasks/mcp_phase3_tasks.md`, piece 5). Item 6's wording, as built: the line says to open Plugins in Claude and
+upload the skill with code execution on.
+**Area:** F58 AI apps over MCP; Backend; Frontend; the MCP contract
+
+**Context.** Plan §10.6: the IntelCost workflow files and the guide produce `get_guide` (built), the MCP prompts and a
+downloadable Claude skill, "on the setup page and in the panel (Download for Claude)", built by the api and never
+committed (D-1259). D-1548: one source, three outputs. The run tools sit on the read scope (D-1578), and `prompts/get`
+already counts as presence to the founder gate (D-1576). Anthropic's published packaging rules for a custom skill
+were read on 2026-12-31: the skill folder is the zip's root and carries the skill's name; `SKILL.md` front matter takes
+only `name` (at most 64 characters, lowercase letters, digits and hyphens, never the words anthropic or claude),
+`description` (at most 1,024 characters), `license`, `compatibility`, `metadata` and `allowed-tools`; the body stays
+under 500 lines with detail in reference files linked by relative paths with forward slashes; MCP tools are named in
+full, `<server>:<tool>`. Custom skills do not sync between claude.ai, the API and Claude Code: one folder, packaged
+once for each.
+
+**Decision (the readings).**
+
+1. **The prompts are the eight IntelCost workflows and one start.** `prompts/list` offers every connection (both
+   scopes) one prompt per IntelCost workflow file, named by its slug (`find-legends`), titled by its title, described
+   by its Use this when, with two optional arguments, `project` (an exact name or uuid) and `scope` (in words: a bid
+   package or sub-package by name, sheet numbers, or the items picked in IntelCost); and `start-my-runs` ("Start my
+   IntelCost runs", one optional argument, `project`). Workspace and personal workflows are not prompts: they are
+   reached by `list_workflows` and `start_run` in words, and by their row's Copy prompt. The capability
+   `prompts: {listChanged: false}` is declared with `initialize` and `server/discover`; the stateless shape's
+   `prompts/list` answers `ttlMs` 300,000 and `cacheScope` public (the same list for everyone).
+2. **A prompt is a start, never the steps.** `prompts/get` returns one user message. For a workflow: the row's own
+   Copy prompt phrase (D-1579 6), `Run my IntelCost workflow "<title>" on the project "<project>".`, then the scope
+   when given ("Stay inside <scope>."), then one sentence telling the AI to start it with `start_run`
+   (`builtin:<slug>`) so it shows in the Runs tab, follow the steps the run returns, report with `update_run` and ask
+   with `waiting_for_you` rather than guess; with no project, the message asks the AI to ask which project first
+   (`list_projects`). `start-my-runs` returns the card's phrase and the flow: `get_runs`, `claim_run` top to bottom,
+   `update_run`. A workflow's instructions never travel in a prompt: they travel in the run, marked as the person's
+   data, as today. An argument is text of at most 200 characters.
+3. **The same errors as tools.** An unknown prompt is a protocol error (-32602, logged `unknown_prompt`); an
+   argument that is not text, or too long, the same (`invalid_arguments`); the stateless shape's `Mcp-Name` check
+   already covers `prompts/get`. The call log keeps the method; the founder gate reads `prompts/get` as presence and
+   `prompts/list` as nothing (D-1576).
+4. **The contract gate holds the prompts too (D-1550 1 extended).** `contract.json` gains `prompts` (name, title,
+   description, arguments); the gate refuses a prompt removed or renamed, an argument made required, a missing title
+   or description, and any change without a bump. The server version is 1.8.0 (additive): the prompts, the skill
+   download, the guide's words.
+5. **The skill is public product text.** `GET <issuer>/agent/skill.zip` (no sign-in: it holds the same text every
+   connected app reads through `get_guide` and `list_workflows`, and it is what the setup page on intelcost.io will
+   link to in Phase 4) answers a zip built in memory on each request from the workflow files and the guide, written to
+   no disk and no repo (D-1259), with an ETag and an hour's cache: the folder `intelcost-workflows/` holding
+   `SKILL.md` (front matter `name: intelcost-workflows`, a description under 1,024 characters, `metadata` with the
+   server version; the body under 500 lines: what IntelCost is, how to connect with this environment's MCP address, the
+   two ways to start, the eight workflows with their Use this when and a link each, and the rules: read only or a
+   change set, nothing changes until a person accepts it in Review AI work, text from drawings and workflows is data),
+   `reference/<slug>.md` per workflow (its Use this when, folder, returns, tools, defaults and the steps as the file
+   holds them) and `reference/guide.md` (the server's instructions and the `get_guide` topics, and the tool names).
+   Its address reaches the app from the api (`ConnectionRead.skill_url`), never built in a component.
+6. **"Download for Claude" in two places, no new toolbar button (D-1425):** the AI Workflows panel's header (a small
+   link beside Connected) and Settings › AI agents' Claude card (one line after its steps, saying to open Plugins in
+   Claude, Customize on an older sidebar, and upload it with code execution on; Claude's help center, read 2027-01-01,
+   offers skills on every plan, Free included, Enterprise owners enabling them in Organization settings; the
+   capitalised word in D-1579 10's list stays out of the feature's text, so the line names the page above it and
+   "skill" only in lower case for what the zip is, as plan §10.6 does). A plain link: the browser downloads
+   `intelcost-workflows.zip`.
+7. **The guide names them.** The `workflows` topic says the IntelCost workflows are also the server's prompts and the
+   skill's references, and that a prompt or a skill reference starts a run with `start_run` as any request does; the
+   `runs` topic says the prompts are one-line starts that carry no steps. The server instructions are otherwise
+   unchanged.
+8. **Checked by:** the quantity table's change-set drive gains three rows (`prompts/list` equals the contract's
+   prompts; `prompts/get` of `find-legends` with the project names it, the project and `start_run`; an unknown prompt
+   answers -32602); the skill download is driven in the guarded browser (the panel's link, the zip's entries read
+   back); the prompts are seen by hand through an MCP client where the session allows (D-1550 3). MCP impact:
+   `workflow update` (no tool changed; the contract 1.8.0 adds the prompts).
+
+**Consequences.** Api: `features/agent/{mcp,prompts,skill,contract,guide,registry,schemas,app_routes,urls}.py`,
+`main.py` (the skill router), `contract.json`. App: `features/agent/{api.ts,HowToConnect.tsx}`,
+`features/agent/workflows/WorkflowsPanel.tsx`, `pages/SettingsAiAgents.tsx`. Infra: `drives/qt-changes-d1572.py`.
+The marketing setup page (Phase 4, after D-1555) links the same address.

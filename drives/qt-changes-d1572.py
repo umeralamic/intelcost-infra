@@ -521,6 +521,15 @@ async def run(out: Any) -> int:
         check("changes-grant-access", [g.get("access") for g in mine], ["suggest"])
         r = await mcp("tools/list")
         check("changes-tools-list", sorted(t["name"] for t in r.json()["result"]["tools"]), sorted(contract["tools"]))
+        # The prompts (D-1582 8): the contract's, by name; one workflow prompt with the project filled in names the
+        # workflow, the project and start_run; a prompt the server lacks is a protocol error (-32602), as an unknown tool.
+        r = await mcp("prompts/list")
+        check("prompts-list", sorted(p["name"] for p in r.json()["result"]["prompts"]), sorted(contract.get("prompts", {})))
+        r = await mcp("prompts/get", {"name": "find-legends", "arguments": {"project": "fx.qt-changes project"}}, "find-legends")
+        said = str((((r.json().get("result") or {}).get("messages") or [{}])[0].get("content") or {}).get("text") or "")
+        check("prompts-get-find-legends", (r.status_code, 'workflow "Find Legends"' in said, 'project "fx.qt-changes project"' in said, "start_run" in said and "builtin:find-legends" in said), (200, True, True, True))
+        r = await mcp("prompts/get", {"name": "no-such-prompt"}, "no-such-prompt")
+        check("prompts-get-unknown", (r.status_code, (r.json().get("error") or {}).get("code")), (400, -32602))
         account, refused = await tool("get_account", {})
         check("changes-account-access", (refused, account.get("access"), [x.get("suggest_allowed") for x in account.get("workspaces", []) if str(x.get("uuid")) == workspace_uuid]), (None, "suggest", [False]))
 

@@ -751,6 +751,13 @@ The IntelCost workflow files and a general guide produce `get_guide` and the MCP
 skill: a zip with `SKILL.md` and one reference file per workflow, on the setup page and in the panel ("Download for
 Claude"). The zip is built with the api and never committed (D-1259).
 
+**Built 2026-12-31 (D-1582, Phase 3 piece 5):** `prompts/list` and `prompts/get` from the workflow files (one prompt
+per IntelCost workflow, named by its slug, and `start-my-runs`; a prompt is a one-line start, the steps stay in the
+run), the zip built in memory on each request by `agent/skill.py` at `GET <issuer>/agent/skill.zip`
+(`intelcost-workflows/SKILL.md`, `reference/<slug>.md`, `reference/guide.md`; the app reads its address from
+`ConnectionRead.skill_url`), "Download for Claude" in the panel header and Settings › AI agents' Claude card; the
+contract gate holds the prompts (1.8.0). The setup page's link waits on Phase 4.
+
 ### 10.7 IntelCost workflows v1 (the founder reviews the text)
 
 | Folder | Workflow | What it does | Main tools | Returns |
