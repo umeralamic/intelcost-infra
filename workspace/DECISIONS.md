@@ -45298,3 +45298,70 @@ load wherever the project read answers, not only once the project has it on, so 
 **Consequences.** App: `src/features/genreq/WorkspaceSettings.tsx`, `ProjectSettingsDialog.tsx`,
 `src/pages/SettingsGeneralRequirements.tsx`, the route `settingsGeneralRequirements`. One more GET per estimating
 view open on a flagged workspace. MCP impact: none.
+
+### D-1602 — First enable makes a starter line only for the templates on for the job's type and the base bid's direct cost band; a template with an off reason starts off, a band percent is resolved from the table, and a template may name its line
+
+**Status:** decided 2027-01-01. Built in F59 d6 (app `e2b030a2`), for the load into the founder's bench workspace.
+**Area:** Estimating
+
+**Decision.** Plan §7.5's "on by default" column says for which job types and sizes a starter is on. A template's
+`on_for` carries it as `job_types` (absent: every type), `cost_from` (inclusive) and `cost_below` (exclusive), whole-job
+direct cost in dollars; the band cost is the base bid's direct cost, as the check's (§3.2). At first enable
+(D-1601 3) a line is made only for a template that is not hidden and is on for the job type and the band; one with
+an `off_reason` is made with its driver off, and the State cell's title shows the reason. A `percent` template may
+carry `percent_of_band: {check_line, factor}`: the line starts at the table's percent for the job's band times the
+factor (§7.5's permits line, "the band's percent until the jurisdiction's figure is typed", and plan review at half
+the permit); the template's own `percent` stays when the table has no band. A template may carry
+`default_params.line_name`, the line's own name where two starters share a node (§7.5's temporary power hook-up and
+its monthly energy). Size-banded staffing (§7.1) is one template per role and band, each on for its band, so a
+300,000 job and a 2,000,000 job get different shares without a table the schema does not have.
+
+**Consequences.** App: `src/features/genreq/starters.ts` (`templateOnFor`, `starterParams`, `starterName`),
+`grSaveSettings` and `grStateText` in `EstimatingView.tsx`. Api: none (`on_for` and `default_params` are the
+template's own JSON). The workspace settings page shows each band as its own row. MCP impact: none.
+
+### D-1603 — A figure read back in the request that wrote it goes through `_dec`: a Decimal stays, a float is taken by its shortest text
+
+**Status:** decided 2027-01-01. Built (api `00de76c`, applied on the bench 20:14:12 UTC).
+**Area:** Api
+
+**Decision.** The general requirements read schemas take `Decimal` with digit limits. A row written in the same
+request still holds the Python float it was given (SQLAlchemy does not refresh it), and `Decimal(0.35)` is its
+55-digit binary expansion, so the first price with an inexact float made `PUT /api/workspace/{w}/genreq` a 500
+after the write had been flushed (the transaction rolled back; 2027-01-01 20:01 UTC, the load's proof on the
+throwaway). Every read-back conversion in `app/features/genreq/service.py` (settings, duration, layer deltas, rates,
+prices) now goes through `_dec(value)`: a Decimal from the database is returned as it is, a float through
+`Decimal(str(value))`, which for a value the write schema already bounded to the column's places is the typed
+figure. No schema or table changes.
+
+**Consequences.** Api: `app/features/genreq/service.py` only. MCP impact: none (the read tool's figures are the same
+values, now returned instead of a 500).
+
+### D-1604 — The section 7 drafts loaded into the founder's bench workspace as its own rows (109 templates, 24 prices, his 19-row percent table, five nodes), the flag on for it; nothing in any of his projects
+
+**Status:** decided 2027-01-01, the founder's message 1 ("WHEN STEP D IS DONE"). Done on the bench by SQL after the
+same rows were proven through the api on a throwaway workspace.
+**Area:** Estimating, bench
+
+**Decision.** (1) The rows are the workspace's own (`is_seed` false), written by psql into the bench database in one
+transaction, not through a bucket release and not by any drive (the drives' guard refuses a founder workspace by
+design, D-667; psql is outside it and his message asks for exactly these writes). (2) The five proposed nodes
+(01.15, 01.01.09, 01.02.01.04, 01.04.06, 01.05.07) are that workspace's own nodes under their parents, `sort_key`
+the code as the api makes it, never a template change. (3) Staffing by his rule: shares by job size for general contractor jobs, a
+lower row for site and single-trade jobs (the shares are in the workspace's own rows and the private plan, §7.1);
+residential follows the size bands (a full-trade job in his table). (4) The percent table is his firm's 19
+rows (the reference workbook's rate sheets as read in the private reference notes, §1.4), with the general-contractor
+rows' whole-job overhead and profit percents; the site toilets rate has five places and is stored rounded (the column holds
+four places). (5) Prices are §7.2's six weekly staff costs, §7.3's 17 site prices, and one placeholder, a laborer
+week of [P] (grade D) for the progressive-cleaning crew. (6) Templates are §7.5's lines, one per
+band where the size rule differs; a line whose rule needs a figure the driver cannot read (a typed LF, CY or count)
+starts off with a reason that says what to type; "typed" lines are amount lines, off. (7) The feature flag names the
+workspace; general requirements stay off in every one of his projects. (8) The BENCH DUP copy he asked for in that
+workspace is not made by a session: the copier refuses a founder workspace as a target by design (D-729) and no
+session signs in as him (D-1473); he makes the copy himself with Duplicate, or says which source and mechanism he
+wants a session to use.
+
+**Consequences.** Bench database only (workspace 3104): `gr_line_template` 109, `workspace_gr_price` 24,
+`workspace_gr_rate` 19, `workspace_classification` +5, `feature_flag.general_requirements` +1 workspace. No repo
+holds the figures (hard rule 15; the load script and its SQL live in the session's scratch folder). MCP impact:
+none.
