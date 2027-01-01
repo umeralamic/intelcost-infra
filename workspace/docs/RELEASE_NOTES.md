@@ -18,6 +18,14 @@ Prepared for the promotion of `umer-dev` to staging at api `e57cc04` and app `d9
 code is dark and goes with its own note). The tester text, the smoke checklist and Abdullah's note are in
 `intelcost-infra/morning-report-2026-12-20/`, outside git (D-1259).
 
+**Before promotion (added 2026-12-31):** the full fixture-suite run restored from `fixtures-archive-2026-09-28`
+(`./fx-suite.sh release`, D-814, D-1057; `docs/tasks/SINCE_ARCHIVE.md`) against these two commits, with no fixture
+failing alone. None was done for the 2026-12-09 promotion or for this package: the last run covering every fixture was
+2026-11-16/17 (116 of 165 passed), the last `release` 2026-11-07, the last run of any kind 2026-11-24. The step, what it
+takes (about 4 hours clean, 7 to 9 with reruns; the bench up and idle; the fx database rebuilt; the fixtures already
+known to need updates) and where it runs (the test laptop, or this one once D-1057 is lifted) are section 0 of
+Abdullah's note in that folder. Plan only: nothing started.
+
 **What's new**
 
 - **Framing members.** Draw an area in the new **Framing members** mode, then click **Draw member** and two points along

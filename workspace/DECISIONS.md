@@ -44501,6 +44501,21 @@ count. (c) Each line names the app and the workspace uuid, never arguments or co
 none). Infra: `founder-active.sh` (the diff first, D-1563), its header, plan §9.8 and this entry. Until the script is
 saved on his yes, D-1565 3 stands as built.
 
+**Amendment (the founder, 2026-12-31, on the piece 4 report): the fallback.** Checked in `features/agent/mcp.py`
+before the script was saved: the `agent: mcp` line is written once per signed-in request, when the call ends (after
+`_handle` returns), for every outcome `_handle` produces, a tool's own exception included (`except Exception` →
+outcome `error`). Three paths skip it: a forbidden Origin (403, before the sign-in check), a missing or invalid bearer
+(401; a `(sign-in)` row in `agent_call_log` when a header was sent, but no line), and an exception before `_handle`
+(the sign-in check or the body read). The line comes after the tool ran, not before: a call in flight shows nothing
+until it ends, as with the access line. So, as he set: **a `POST /mcp` access line with no `agent: mcp` line within
+5 s counts as presence** (the 5-minute rule) under the label "an AI app on /mcp (no agent line)"; a `GET` or `DELETE`
+on `/mcp` still counts as nothing. The script was saved on his yes of 2026-12-31 (the same message) at 22:56:55 UTC,
+the quantity table run, and infra committed. Proven live at 23:13:18 UTC: one `POST /mcp` with no bearer answered
+401, the api log held its access line and no agent line, and the script answered "ACTIVE an AI app on /mcp (no agent
+line): a request at 23:13:18 UTC, under 5 min of quiet" (exit 1); the smoke's ten signed-in calls before it each had
+their agent line within 15 ms of the access line, and the script counted them as "Claude Code on /mcp: 6 write tool
+calls" (the two `none` calls left out).
+
 ### D-1577 — `run_calculate` v1 lands the Calculate as a change set the person accepts in Review AI work, a stale sheet refused by name, built on its own after Phase 3 (the founder, 2026-12-31; follows D-1574 9, plan §9.5)
 
 **Status:** opened at the founder's request on 2026-12-31 as he confirmed the D-1574 amendments; **decided by the
@@ -44726,3 +44741,36 @@ new `RunsTab.tsx`, `AddToRunsDialog.tsx` and `start.ts` (the links and phrases),
 menus), `features/estimate/EstimatingView.tsx` (Ask AI in the row menu). Infra: `drives/qt-changes-d1572.py` (the run
 rows; a QT input). MCP impact: new tool (`start_run`); changed tool (`update_run`, `get_runs`, `claim_run`,
 `list_workflows`, `get_workflow`, `get_guide`); contract 1.6.1 (1.6.0, then the wording patch).
+
+### D-1580 — Piece 4 reviewed: two "Use this when" edits, a change copied from a similar priced item is marked "copied from <item>", and money shows as currency (the founder, 2026-12-31)
+
+**Status:** the founder's review of the piece 4 report, 2026-12-31 ("Use this when texts: approved, with two edits";
+"show money as currency with the project's symbol and thousands separators"). Built the same day as a piece 4 follow-up,
+before the push he ordered with it; the record is in [mcp_phase3_tasks.md](docs/tasks/mcp_phase3_tasks.md).
+**Area:** F58 AI apps over MCP
+
+**Decision (the founder).**
+1. The eight `use_when` lines stand as written in plan §10.7, with two edits: Find Legends ends "…before reviewing
+   counts or symbols in the takeoff."; Add sub-items and cost components adds "Changes copied from similar priced items
+   are marked so they can be checked closely."
+2. A change copied from a similar priced item is marked. The AI names the item it copied from: `copied_from`, that
+   item's uuid, on a `sub_items` or `cost_components` payload. The api checks it is an item of the same project and not
+   the target, keeps its uuid and name on the change (`payload.copied_from`) and flags the change `copied`; Review AI
+   work shows "copied from <item>" on the change, so a person checks it closely. The workflow's steps tell the AI to
+   set it on every change that follows a sibling.
+3. Money is shown as currency with the project's symbol and thousands separators ("+$4,280.00 direct cost") in the Runs
+   tab and in Review AI work: the before, after and delta figures, the group deltas and "Priced … per …".
+
+**Consequences.** Api: `features/agent/changes.py` (the two payloads, the check, the flag), `guide.py` (topic
+`changes`), the two workflow files, `registry.py` 1.7.0 (additive: one new optional payload key), `contract.json`.
+App: `features/agent/workflows/RunsTab.tsx` and `features/agent/ReviewAiWork.tsx` (`formatMoney` with the project's
+`useCurrency`; the "copied from" mark). MCP impact: changed tool (`propose_estimate_changes` and
+`preview_estimate_changes`: `copied_from` on two payloads; `list_workflows` and `get_workflow`: two texts); contract
+1.7.0.
+
+**Status (2027-01-01).** Built, smoke-tested through Claude Code and the guarded browser (the three `copied_from`
+refusals, the two-change set flagged `copied`, the Runs tab's "2 changes, +$3,189.96 direct cost", Review AI work's
+"copied from Slab on grade" and "Direct cost $1,063.32 → $4,253.28 (+$3,189.96)"), committed as api `23f9396` and app
+`5a0a689`, and pushed with everything unpushed on his item 4 at 00:07–00:08 UTC (the record:
+`docs/tasks/mcp_phase3_tasks.md`, "Piece 4 follow-up"). Also fixed before the app commit: `copied_from` is left out of
+Review AI work's diff rows, since the mark already names the item.

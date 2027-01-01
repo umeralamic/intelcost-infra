@@ -775,11 +775,11 @@ Sheets) are parked with AI takeoff (§8.1).
 | Review Takeoff | The takeoff is done, or a stretch of it, and you want a read-only check before pricing: discipline sheets with no takeoff, possible double counts, marks on unscaled sheets, items with no classification or no sub-items. |
 | Review Estimate | The estimate is priced and you want a read-only check for gaps before the bid goes out: no crew, no price, production outside the library range, stale quantities or Calculate, and the totals. |
 | Price with my lists | Material components have no price, or carry IntelCost's own price, and you want them priced from the workspace's price lists in the project's order, as a change set to review. |
-| Add sub-items and cost components | Items have no sub-items or no cost components and you want the usual ones added, by a matching assembly or by the pattern their priced siblings follow, as a change set to review. |
+| Add sub-items and cost components | Items have no sub-items or no cost components and you want the usual ones added, by a matching assembly or by the pattern their priced siblings follow, as a change set to review. Changes copied from similar priced items are marked so they can be checked closely. |
 | Build an assembly | You want a new assembly in the workspace library, from a description or from a takeoff item's sub-items and components, priced from the lists and proposed for review. |
 | Assign crews and production | Labour components have no crew, or a production rate outside the library range, and you want crews and rates set from the workspace's own, as a change set to review. |
 | Verify Scale | Sheets are loaded and scaled and you want each scale checked against a printed dimension or scale bar before measuring. |
-| Find Legends | A set is loaded and you want to know where each discipline's legend or symbol schedule sits before counting symbols. |
+| Find Legends | A set is loaded and you want to know where each discipline's legend or symbol schedule sits before reviewing counts or symbols in the takeoff. |
 
 ### 10.8 Starting work in the AI app: the pre-filled links (D-1579 2)
 

@@ -523,3 +523,91 @@ and 6 amended; plan §10.1, §10.3 to §10.5, §10.8), built 2026-12-31.**
   `get_workflow`, `get_guide`); contract 1.6.1 (1.6.0 in `1bda459`, then the wording patch), 34 tools. **Open for the
   founder:** the eight `use_when` texts (plan §10.7) await his review; the `founder-active.sh` half of D-1576 awaits his
   yes; his hand test of api `82b6165` is still owed. Nothing pushed.
+
+### Piece 4 follow-up: his review (D-1580) and the founder-active fallback (D-1576), 2026-12-31
+
+- **His six items (pasted 2026-12-31 after the piece 4 report):** 1 the "Use this when" texts approved with two edits, and
+  a change copied from a similar priced item marked "copied from <item>"; 2 money as currency with the project's symbol
+  and thousands separators; 3 `founder-active.sh`: confirm when the api writes its agent line, add his fallback, save on
+  his yes, run the QT, commit infra; 4 the migration proof, then push everything unpushed; 5 the fixture-suite question,
+  plan only; 6 then piece 5, then D-1577. Logged as D-1580 (items 1 and 2) and the D-1576 amendment (item 3).
+- **Api (stage `p4c-api`, 6 files):** `changes.py`: `copied_from` on `SubItemsPayload` and `ComponentsPayload` (the uuid
+  of the similar priced item the rows follow), checked by `_copied_from` (the item must exist in the same project and not
+  be the item itself; refused on a component `remove`), stored in the payload as `{uuid, name}` and flagged `copied`;
+  `guide.py` topic `changes` documents it; `find-legends.md` and `add-sub-items-and-cost-components.md` at `version: 2`
+  with the reworded `use_when` (step 3 of the latter names `copied_from`); `registry.py` 1.7.0 with the changelog line;
+  `contract.json` regenerated ("MCP contract: recorded 34 tools at 1.7.0", a minor: two optional inputs, one flag value).
+  `api-apply.sh check` passed (`08b2ca20a4c1d962e25b`, 22:57:42–23:00 UTC: ruff, format, mypy, one head `d1579b7e2c44`,
+  the imports, the contract gate, all 0); applied 23:02:28 UTC, the api answered again 23:03:10 UTC.
+- **App (stage `p4c-app`, 3 files):** `RunsTab.tsx` and `ReviewAiWork.tsx` show money through `formatMoney` under the
+  project's currency (`useCurrency`), signed ("+$3,189.96"); `ReviewAiWork.tsx` marks a change whose payload carries
+  `copied_from` with `copied from <item>` (`data-ai-copied-from`, amber, title "Copied from a similar priced item: check
+  it closely") and drops the raw `copied` flag chip beside it; `api.ts` labels the flag "Copied from a similar item"
+  elsewhere. `app-apply.sh check` passed (`d2ac27b129509387e342`, 22:52–22:55:46 UTC, tsc and eslint 0); applied
+  23:02:06 UTC.
+- **`founder-active.sh` (D-1576, item 3):** the api writes `agent: mcp …` once per JSON-RPC call, after `_handle`
+  returns, for every signed-in request: tool errors, protocol errors and exceptions inside the dispatch included
+  (`_handle` catches every exception). Three paths skip it: a forbidden Origin (403, before auth), a missing or invalid
+  bearer (401; an `AgentCallLog` "(sign-in)" row only), and an exception before `_handle` runs (authenticate or the body
+  read). So his fallback: a `POST /mcp` access line with no `agent: mcp` line within 5 s counts as presence for 5 minutes
+  under the label "an AI app on /mcp (no agent line)"; GET and DELETE still count as nothing. Saved 22:56:55 UTC on his
+  yes (item 3; the final diff is in the report). The first `api-apply.sh check` that ran it read the file while `cp` was
+  still writing it and failed on a half-written node block; the next check, on the whole file, passed. Proven live at
+  23:13:18 UTC: one `curl -X POST /mcp` with no bearer answered 401, the api log held its access line and no agent line,
+  and founder-active answered "ACTIVE an AI app on /mcp (no agent line): a request at 23:13:18 UTC, under 5 min of
+  quiet" (exit 1) beside the smoke's own "ACTIVE Claude Code on /mcp: 6 write tool calls, the last 23:12:16 UTC (8
+  calls)". The smoke's 10 signed-in calls (2 `none`, 2 `presence`, 6 `edit`) each had their agent line within 15 ms of
+  the access line.
+- **Smoke (D-1550, by hand through Claude Code; the setup recorded, D-1321):** throwaway `fx.equip.20261231230617`
+  signed in through the guarded browser (session server from 22:52 UTC; the guard had passed in this browser);
+  `copy-setup.js` (scratch, run from the signed-in page) built the workspace `fx.copy.20261231230833`
+  (`04944e54-8581-46b7-b608-5fe2bfd13d06`; AI apps and suggesting allowed by its owner), the project "zz copied-from
+  smoke D-1580" (`edb93613-c8b9-4289-b70d-05f0842170c1`) with a blank 8.5 x 11 in page (`73f7fc26-e2d6-4ab8-abf2-
+  37752a348312`, 612 x 792 pt) at 0.1 ft a point, the bid package "Site", the SF items "Slab on grade"
+  (`vertices_json` `[[0.1,0.1],[0.4,0.1],[0.4,0.3],[0.1,0.3]]`, page fractions: 290.8224 SF) with the sub-item Vapor
+  barrier `parent * 1.1` SF and a material component CMU block, unit pricing, `parent * 1.125` EA, picked from the
+  workspace price "Smoke CMU block" (`fx-smoke-cmu-20261231230833`, $3.25 an EA), and "Paving"
+  (`[[0.1,0.5],[0.7,0.5],[0.7,0.8],[0.1,0.8]]`: 872.4672 SF, nothing on it); a second project with one item ("Elsewhere
+  slab") for the wrong-project refusal; one run of `builtin:add-sub-items-and-cost-components` on Paving. (The first
+  pass drew the rectangles in points, 290,822,400 SF: the run removed, the items deleted and redrawn as fractions,
+  `copy-fixup.js`.) Claude Code (`claude -p`, the local server entry `p4bench`, signed in through the consent page as
+  the throwaway with suggest access on that one workspace, 23:09:48 UTC; `claude mcp remove` at 23:13) ran 23:11:33–
+  23:12:32 UTC, 9 turns: `get_guide changes` (the copied_from paragraph served), `get_runs`, `claim_run` (Working, lease
+  to 23:26:49); the three refusals verbatim: "copied_from names the item itself; name the item copied.
+  (invalid_arguments)", "copied_from names no item f89acb89-… in this project. (not_found)" for the other project's
+  item, and the same for `00000000-0000-0000-0000-000000000001`; then the real set `fdd91383-4ab4-48c7-a18d-c10d079b8d4e`
+  "Copy the Slab on grade pattern to Paving", 2 changes, both flagged `copied` (sub_items; a cost_components add priced
+  $3.25 from the workspace price); `update_run` done, label "Ready to review", 1 pending set. In the browser the Runs
+  tab row read "2 changes, +$3,189.96 direct cost" (`p4r-01-runs-price-effect.png`; 872.4672 x 1.125 x $3.25), and
+  Review AI work showed both changes marked "copied from Slab on grade" with "Direct cost $1,063.32 → $4,253.28
+  (+$3,189.96) · Bid total $1,286.62 → $5,146.47 (+$3,859.85)" (`p4r-02-review-copied-from.png`). Nothing accepted.
+- **Reload windows:** the app dev server 23:02:06 UTC (seconds); the api 23:02:28–23:03:10 UTC. founder-active quiet
+  before each (23:01:51 and 23:02:13 UTC).
+- **Found in the smoke and fixed before the app commit:** Review AI work's generic diff rows repeated the mark as
+  "copied from: none → name Slab on grade"; `copied_from` joined the keys the diff leaves out (`HIDDEN`), the stage
+  checked again (`057c68de1c21e955dc9d`, 23:24:30–23:28:50 UTC), applied 23:29:12 UTC and re-checked in the browser
+  (the two marks, no "copied from:" row; `p4r-03-review-copied-from-after-hide.png`).
+- **Commits (both on `umer-dev`):** api `23f9396` through `gate-commit.sh api --owner D-1580` 23:23:05–23:23:52 UTC
+  (ruff, format, mypy, one head `d1579b7e2c44`, the contract gate, all 0; pass stamp `api-7463d2572c5f`; 6 files, +66
+  −13); app `5a0a689` through `gate-commit.sh app --owner D-1580` 23:30:41–23:42:13 UTC (data_files, round_dots, lint,
+  typecheck, build all 0; pass stamp `app-ad7f05103528`; 3 files, +42 −17). The migration proof `migration-proof.sh
+  --owner D-1579` 23:29–23:31:25 UTC: staging `17109108df7d` merged; upgrade, check and heads 0; the bench at head
+  `d1579b7e2c44`; the schema 6,394 lines with 0 differing; stamp `migproof-7463d2572c5f`. The quantity table
+  (`QT_OWNER=D-1580`) 23:43:55–00:07:05 UTC, exit 0: 344 rows passed, the change-set rows 122 checks and 56 in-process
+  MCP calls all right, stamp `qt-1fa29ee8a2ad`.
+- **Pushed on his item 4 (2027-01-01):** `gate-push.sh api --owner D-1580` 00:07:39–00:07:54 UTC, `origin/umer-dev`
+  `d93b0fd..23f9396` (081bc9a, 1bda459, 9b33287, 23f9396); `gate-push.sh app --owner D-1580` 00:08:03–00:08:13 UTC,
+  `4d474ae..5a0a689` (7e71a15, a20f659, 5a0a689); infra (`founder-active.sh` and the mirror with these records) with the
+  commit noted below.
+- **Cleanup:** the throwaway `fx.equip.20261231230617` and its workspace `fx.copy.20261231230833` purged by full email
+  (`purge-bench-accounts.py --only <email> --purge`, 23:43:33–23:43:52 UTC: 1 account, 1 workspace, 0 refused; the
+  founder's `fx.mcptest.20261230115557` untouched; a first try with the bare stamp matched nothing); the stages
+  `p4c-api`, `p4c-app` and `d1576-infra` byte-compared with the committed trees and deleted; the Claude Code server entry
+  removed, its run and sign-in files deleted; the browser parked on `about:blank`, the session server ended on its own
+  clock at 23:52 UTC; the Playwright MCP's scratch files of the day deleted; the three `p4r-*` screenshots stay in
+  `intelcost-infra/morning-report-2026-12-31/` (out of git, D-1259).
+- **MCP impact:** changed tool (`propose_estimate_changes`, `preview_estimate_changes`: `copied_from` on two payloads
+  and the flag `copied`; `list_workflows`, `get_workflow`: two `use_when` texts; `get_guide`: the `changes` topic);
+  contract 1.7.0, 34 tools. **Open for the founder:** his hand test of api `82b6165` is still owed (on the remote with
+  everything else; it must precede any staging promotion that includes it); the other six `use_when` texts stand as
+  approved; piece 5 next, then D-1577.

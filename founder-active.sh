@@ -12,11 +12,19 @@
 # minutes except the open tab's own heartbeat. Run it before EACH save of a batch (the gate spends the stamp).
 # D-1418: a read the app made on its own (the app marks it `ic_auto=1`: a refetch with no click, key, navigation or
 # tab return in the 15 s before it, or from a hidden tab) is not the founder at work and does not count. Writes count.
-# D-1565 3: any request to /mcp (the AI apps' endpoint) counts as founder activity, whoever makes it. His AI-app tests
-# run on an fx.* workspace and never touch a founder workspace's routes, so the log's /mcp lines are the only sign of
-# them; the bench's other MCP callers over HTTP are the session's own smokes (the quantity table's MCP rows run
-# in-process and write no access line), and a smoke waiting on itself costs nothing. The OAuth routes do not count (a
-# client refreshes its token on its own).
+# D-1576 (was D-1565 3): the AI apps' calls on /mcp count by what they are, whoever makes them (his AI-app tests run on
+# an fx.* workspace and never touch a founder workspace's routes). The api writes one line per JSON-RPC call,
+# `agent: mcp method=<m> tool=<t> kind=<k> outcome=<o> app="<label>" workspace=<uuid>`, and the kind is what the call
+# means here: `edit` (a write tool: propose_estimate_changes, propose_assembly, withdraw_change_set, run_calculate,
+# claim_run, update_run) counts as a founder edit for the whole window; `presence` (a read-only tool, prompts/get,
+# resources/read) counts as a request under the 5-minute rule; `none` (initialize, ping, tools/list, resources/list,
+# prompts/list, a notification, a protocol error) counts as nothing. The /mcp access lines themselves count as nothing
+# now: a client's reconnect, listing or ping is not the founder at work. One fallback (the founder, 2026-12-31): the api
+# writes its line when a signed-in call ends, so a POST /mcp whose access line has no `agent: mcp` line within 5 s (a
+# forbidden Origin, a missing or invalid bearer, an exception before the call was read) counts as presence under the
+# 5-minute rule. The bench's other MCP callers over HTTP are the session's own smokes (the quantity table's MCP rows run
+# in-process and write no line), and a smoke waiting on itself costs nothing. The OAuth routes do not count (a client
+# refreshes its token on its own).
 #
 # Exit 0: quiet. Exit 1: the founder is active (say so, and wait or ask). Exit 2: it could not tell (no
 # guard list, no api log): treat it as active.
@@ -65,23 +73,41 @@ const quietSince = Date.now() - QUIET_MIN * 60 * 1000;
 const tick = (method, path) => method === "PATCH" && /\/work-session(\/|$)/.test(path);
 // D-1418: an automatic read (a refetch the app made on its own, marked ic_auto=1) is not the founder at work.
 const automatic = (method, query) => method === "GET" && /[?&]ic_auto=1(&|$)/.test(query ?? "");
-// D-1565 3: a request to /mcp (a JSON-RPC POST, the GET of its event stream or the DELETE that ends a session) is
-// founder activity whoever makes it, and counts as an edit for the whole window: the tool it calls is in the body,
-// so a read and a write look alike in the log.
-const MCP_LABEL = "an AI app on /mcp";
-const MCP = /(\d{4}-\d\d-\d\dT[\d:]+)\S* .*"(GET|POST|DELETE) \/mcp(?:\/[^ ?"]*)?(?:\?[^ "]*)? HTTP\//;
+// D-1576: the api writes one line per JSON-RPC call on /mcp with the kind the call means here: `edit` (a write tool)
+// is a founder edit for the whole window, `presence` (a read-only tool, prompts/get, resources/read) a request under
+// the 5-minute rule, `none` (initialize, ping, the listings, a notification, a protocol error) nothing. The label
+// names the app, so the message says which app is there. The /mcp access lines count as nothing (a reconnect or a
+// ping is not the founder at work); they never match the workspace pattern below, so no second rule is needed. One
+// fallback (the founder, 2026-12-31): the api writes its line when a signed-in call ends, and three paths write none
+// (a forbidden Origin, 403; a missing or invalid bearer, 401; an exception before the call was read), so a POST /mcp
+// access line with no agent line within 5 s counts as presence (the 5-minute rule), never as an edit.
+const MCP = /(\d{4}-\d\d-\d\dT[\d:]+)\S* .*agent: mcp method=(\S+) tool=(\S+) kind=(edit|presence|none) outcome=(\S+) app="([^"]*)" workspace=(\S+)/;
+const POST_MCP = /(\d{4}-\d\d-\d\dT[\d:]+)\S* .*"POST \/mcp(?:\/[^ ?"]*)?(?:\?[^ "]*)? HTTP\//;
+const NO_LINE = "an AI app on /mcp (no agent line)";
+const agentAt = [];
+const posts = [];
 const seen = new Map();
 for (const line of fs.readFileSync(0, "utf8").split("\n")) {
   const mcp = line.match(MCP);
   if (mcp) {
-    const at = mcp[1];
-    const s = seen.get(MCP_LABEL) ?? { n: 0, edits: 0, lastEdit: null, last: at, lastSeen: null };
+    const [, at, , , kind, , app] = mcp;
+    agentAt.push(Date.parse(`${at}Z`));
+    if (kind === "none") continue;
+    const label = `${app || "an AI app"} on /mcp`;
+    const s = seen.get(label) ?? { n: 0, edits: 0, lastEdit: null, last: at, lastSeen: null, mcp: true };
     s.n += 1;
-    s.edits += 1;
-    s.lastEdit = at;
+    if (kind === "edit") {
+      s.edits += 1;
+      s.lastEdit = at;
+    }
     if (Date.parse(`${at}Z`) >= quietSince) s.lastSeen = at;
     s.last = at;
-    seen.set(MCP_LABEL, s);
+    seen.set(label, s);
+    continue;
+  }
+  const post = line.match(POST_MCP);
+  if (post) {
+    posts.push(post[1]);
     continue;
   }
   const m = line.match(/(\d{4}-\d\d-\d\dT[\d:]+)\S* .*"(GET|POST|PUT|PATCH|DELETE) (\/api\/workspace\/([0-9a-f-]{36})(?:\/project\/([0-9a-f-]{36}))?[^ ?]*)(\?[^ ]*)?/);
@@ -99,14 +125,23 @@ for (const line of fs.readFileSync(0, "utf8").split("\n")) {
   s.last = at;
   seen.set(label, s);
 }
+for (const at of posts) {
+  const t = Date.parse(`${at}Z`);
+  if (agentAt.some((a) => Math.abs(a - t) <= 5000)) continue;
+  const s = seen.get(NO_LINE) ?? { n: 0, edits: 0, lastEdit: null, last: at, lastSeen: null, mcp: true };
+  s.n += 1;
+  if (t >= quietSince) s.lastSeen = at;
+  s.last = at;
+  seen.set(NO_LINE, s);
+}
 const editing = [...seen].filter(([, s]) => s.edits > 0);
 const present = [...seen].filter(([, s]) => s.edits === 0 && s.lastSeen);
 if (editing.length === 0 && present.length === 0) {
   const open = [...seen].map(([label, s]) => `${label} (last ${s.last.slice(11, 19)} UTC)`).join(", ");
-  console.log(`founder-active: quiet (no founder edit or MCP call in the last ${minutes} min, no founder request but the heartbeat in the last ${QUIET_MIN})${open ? `; a tab is open: ${open}` : ""}`);
+  console.log(`founder-active: quiet (no founder edit or MCP write in the last ${minutes} min, no founder request or MCP read but the heartbeat in the last ${QUIET_MIN})${open ? `; a tab or an AI app is open: ${open}` : ""}`);
   process.exit(0);
 }
-for (const [label, s] of editing) console.log(label === MCP_LABEL ? `founder-active: ACTIVE ${label}: ${s.edits} MCP calls, the last ${s.lastEdit.slice(11, 19)} UTC (D-1565)` : `founder-active: ACTIVE ${label}: ${s.edits} edits, the last ${s.lastEdit.slice(11, 19)} UTC (${s.n} requests)`);
+for (const [label, s] of editing) console.log(s.mcp ? `founder-active: ACTIVE ${label}: ${s.edits} write tool calls, the last ${s.lastEdit.slice(11, 19)} UTC (${s.n} calls, D-1576)` : `founder-active: ACTIVE ${label}: ${s.edits} edits, the last ${s.lastEdit.slice(11, 19)} UTC (${s.n} requests)`);
 for (const [label, s] of present) console.log(`founder-active: ACTIVE ${label}: a request at ${s.lastSeen.slice(11, 19)} UTC, under ${QUIET_MIN} min of quiet`);
 console.log("Tell the founder and wait instead of saving or restarting (D-1252, D-1254).");
 process.exit(1);
