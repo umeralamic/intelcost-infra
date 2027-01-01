@@ -45229,3 +45229,72 @@ tsc=… eslint=…`, `CHECK ruff_check=… ruff_format=… mypy=… alembic_head
 any apply.
 
 **Consequences.** None in code. The memory note on the exit code is corrected.
+
+### D-1598 — Fewer commits for screens: from F59 step d2 on, screens are grouped (d2 and d3 in one commit, d4 and d5 in one), anything that changes a calculation, the api or the database keeps one commit per piece, the quantity table runs once per lettered step after its last commit, and the report per lettered step stays (the founder, 2027-01-01 17:03 UTC)
+
+**Status:** decided 2027-01-01 by the founder. Applied from step d2.
+**Area:** Process
+
+**Decision.** To save clock time without dropping a check: (1) screens are grouped into fewer commits; I choose the
+grouping (step d: d2 + d3 as app `edd55e63`, d4 + d5 as `677ea9fc`); one commit per piece stays for anything
+that changes a calculation, the api or the database; (2) the quantity table runs once per lettered step, after its
+last commit, not after every commit; (3) every check still runs before a step is reported done, and the report per
+lettered step stays; (4) after step d, while step e's checks run, one full cycle of each gate is timed on this machine
+without changing any script (app-apply check, api-apply check, gate-commit for the app and for the api, the quantity
+table drive by drive, migration-proof, the wait for founder-active), for a table of minutes, what takes them, what
+would cut them without dropping or loosening any check, and the minutes each change would save. Nothing in a gate
+script or hook changes until he says yes (D-1563).
+
+**Consequences.** Step d is three app commits (d1 `ecc5b8c`, d2 + d3 `edd55e63`, d4 + d5 `677ea9fc`) and one quantity-table run.
+The gate-timing table is owed with the step e report.
+
+### D-1599 — Step d's words: the package tab's column is "Status" (was "State"), a staff share reads "Time · 25% of full time", and "Driver" stays the column's and the dialog's word until the founder picks the rename, because "Basis" already names a production basis in Estimating
+
+**Status:** decided 2027-01-01 (the founder's message of 16:40 UTC; his "Basis" call waits on the clash he asked to hear about).
+**Area:** Estimating
+
+**Decision.** The founder asked for "Basis" in place of "Driver" (the column, the menu's "Change driver" and the d2
+dialog's title) and "Status" in place of "State", and for a share to read as "Time · 25% of full time"; and to be told
+first if Estimating already used "Basis" for something else. It does: the component dialog's production basis field,
+the export's Equipment sheet "Basis" column, "Labor Pricing Basis" and the wage strip's segment. So "Status" and the
+share words shipped in d1; "Driver" stays, held in one constant (`GR_DRIVER_WORD` in the pure module) so his word
+("Basis", "Priced by" or another) is one edit, and the row menu's "Change driver…" and the dialog's title follow it.
+
+**Consequences.** App: `GR_DRIVER_WORD`, `GR_STATE_LABEL` in `src/lib/estimate/generalRequirements.ts`. D-1593's
+"Typed" wording question is closed by the Status column: a typed-over line's status reads "typed".
+
+### D-1600 — Percent of cost (plan §3.4) in the check panel: every on line the table has a rate for turns to a percent of its scope's direct cost, each table line's percent shared equally by the lines under it, the driver it had kept in `params.previous`; "built up again" brings each kept driver back
+
+**Status:** decided 2027-01-01. Built in F59 step d4 (app).
+**Area:** Estimating
+
+**Decision.** The plan's percent-of-cost fallback prices a project "at the table's rates" without saying how a table
+line with several built lines under it is split. The panel's button does it like with like: for each scope (the base
+bid and each alternate package) with a band, the on lines whose check line the table has a rate for are grouped by
+check line; each line in a group becomes `percent` of `direct_cost` at the band's percent ÷ the group's size (four
+places), `typed_over` false, with `{driver_kind, params, typed_over}` it had kept in `params.previous`; a line already
+priced this way (a `percent` driver holding `previous`) is left alone; lines with no check line, off lines and lines
+in a scope with no band keep their driver. "Price built up again" writes each kept driver back. The project's `mode`
+follows the button. A line's own dialog still edits the percent line as any percent line.
+
+**Consequences.** App: `grSetMode` in `EstimatingView.tsx`, `bandPct` in the pure module. Api: none (`params` is the
+driver's own JSON). MCP impact: none; step e's read tool shows `params.previous` as part of the driver.
+
+### D-1601 — The workspace settings page ships with "Staffing by job size" as a note until §7.1 is approved and has a table; the project's switch lives in the sidebar's Setup lines; the starter lines are offered at first enable with the §3.7 question; the workspace's templates, rates and prices load wherever the workspace is offered the feature
+
+**Status:** decided 2027-01-01. Built in F59 step d5 (app).
+**Area:** Estimating
+
+**Decision.** (1) Plan §6.11 lists a "Staffing by job size" tab; §7.1 is not approved and the schema has no table for
+it, so the tab is a note saying the shares live on the supervision starter's params (the load into his bench
+workspace uses his shares of 2027-01-01 there) until a decision adds the table. (2) The project's switch is a Setup
+line in the estimate's sidebar ("General Requirements"), no toolbar button (D-1425), shown only where the workspace
+is offered the feature (the project read answered). (3) At first enable with starter lines in the workspace, the
+dialog asks §3.7's question ("This project has N general requirement lines already. Add the starter lines beside
+them, or keep only mine"); a starter line is added on its node in the home package for each template that is not
+hidden and whose `on_for.job_types`, when given, holds the job type. (4) The workspace's templates, rates and prices
+load wherever the project read answers, not only once the project has it on, so the dialog can offer them.
+
+**Consequences.** App: `src/features/genreq/WorkspaceSettings.tsx`, `ProjectSettingsDialog.tsx`,
+`src/pages/SettingsGeneralRequirements.tsx`, the route `settingsGeneralRequirements`. One more GET per estimating
+view open on a flagged workspace. MCP impact: none.
