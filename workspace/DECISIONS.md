@@ -44774,3 +44774,20 @@ refusals, the two-change set flagged `copied`, the Runs tab's "2 changes, +$3,18
 `5a0a689`, and pushed with everything unpushed on his item 4 at 00:07–00:08 UTC (the record:
 `docs/tasks/mcp_phase3_tasks.md`, "Piece 4 follow-up"). Also fixed before the app commit: `copied_from` is left out of
 Review AI work's diff rows, since the mark already names the item.
+
+### D-1581 — Toolbar icon sizes one step up: Small is the old Medium, Medium the old Large, Large a little larger, the default Medium; a size saved before reads as the size it showed (the founder, 2027-01-01)
+
+**Context.** The toolbar's icon size (Settings › Toolbar › Icon size, saved on the device) had legacy's three sizes:
+Small 14 px icons on 36 px buttons with 9 px labels, Medium 18/40/10, Large 24/48/11, the default Large. The founder:
+"small is too small and is not useable".
+
+**Decision.** (1) Small becomes the old Medium (18/40/10), Medium the old Large (24/48/11), and Large a little larger:
+28 px icons, 54 px buttons, 12 px labels. (2) The default is Medium, so a new device looks as the old default did.
+(3) A device that saved its settings before this change holds the old key (every Save writes the whole settings, so
+"lg" sits on devices that never chose a size): it is read as the size the person was looking at, "lg" as Medium and
+"md" or "sm" as Small, and the settings then carry `toolbar.iconScale: 2`, so nothing changes on anyone's screen until
+they choose Large (the same approach as D-1483's `hiddenOnce`). The founder's own device therefore shows Medium at
+today's size; Large is the new, larger one.
+
+**Consequences.** App: `features/takeoff/settings/settings.ts` (the three tables, the default, the read of an old
+save), `features/takeoff/components/toolButton.ts` (its comment). MCP impact: none.
