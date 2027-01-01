@@ -622,13 +622,15 @@ try {
       });
     });
   }, [COST_CASES, ENV_ITEMS, ENV_SHEET, pythonSeed]);
-  // General requirements rows (F59 step c1, D-1594): the driver module's figures through the app's own engine, the
-  // way the grid and the runner price a general requirement line (rules 2, no wastage, multiplier 1).
+  // General requirements rows (F59 step c1, D-1594; c4, D-1592): the driver module's figures through the app's own engine,
+  // the way the grid and the runner price a general requirement line (rules 2, no wastage, multiplier 1); the table check
+  // (§3.2) and the bid's gross-up through the same modules.
   genreq = await page.evaluate(async (cases) => {
     const gr = await import("/src/lib/estimate/generalRequirements.ts");
     const comps = await import("/src/lib/estimate/components.ts");
     const costing = await import("/src/lib/estimate/costing.ts");
     const ot = await import("/src/lib/estimate/overtime.ts");
+    const bs = await import("/src/lib/estimate/bidSummary.ts");
     const price = (c, weeks) => {
       const x = c.ctx ?? {};
       const ctx = { scope: { weeks, directCost: x.directCost ?? 0, directLabor: x.directLabor ?? 0 }, weekHours: x.weekHours ?? 40, prices: new Map(Object.entries(x.prices ?? {})), laborerRate: x.laborerRate ?? null, grossSf: x.grossSf ?? null, hardscapeSf: x.hardscapeSf ?? null, sheetCount: x.sheetCount ?? null, laborHours: x.laborHours ?? null, typedQuantity: x.typedQuantity ?? null, costKind: x.costKind ?? null };
@@ -639,7 +641,7 @@ try {
       const labor = evals.find((e) => e.kind === "labor");
       const rule = { overtime: true, daily: false, daysPerWeek: 5 };
       return {
-        state: r.state, staff: r.staff, note: r.note, quantity: r.quantity, unit: r.unit, components: r.components.length,
+        state: r.state, staff: r.staff, note: r.note, quantity: r.quantity, unit: r.unit, components: r.components.length, bidPct: r.bidPct ?? null,
         itemCost: cost.itemCost, laborCost: cost.laborCost, equipmentCost: cost.equipmentCost, materialCost: cost.totalMaterialCost, otherCost: cost.otherCost, subcontractCost: cost.subcontractCost, manHours: cost.totalManHours, laborBurden: cost.laborBurden ?? 0,
         burdenFraction: labor ? (labor.burdenFraction ?? null) : null,
         // §3.6: staff labor never enters the overtime base; beside it, what the premium would be on a production crew of the same dollars.
@@ -651,6 +653,16 @@ try {
       if (c.kind === "weeks") return { priced: gr.pricedWeeks(c.duration), withFloat: gr.weeksWithFloat(c.duration), over: gr.contractTimeCheck(c.duration).over, weekHours: gr.weekHours(c.duration) };
       if (c.kind === "scope") return { weeks: gr.scopeWeeks({ duration: c.duration ?? null, alternate: c.alternate ?? null }) };
       if (c.kind === "marker") return { gr: gr.isGeneralRequirement(c.item, new Map(Object.entries(c.nodes))) };
+      if (c.kind === "check") {
+        const k = gr.tableCheck({ rates: c.rates, jobType: c.jobType, directCost: c.directCost, bandCost: c.bandCost ?? null, built: c.built ?? [], tolerancePct: c.tolerancePct ?? null });
+        const out = { band: k.band ? `${k.band.band_low}-${k.band.band_high}` : null, sevenBuilt: k.sevenBuilt, sevenTable: k.sevenTable, sevenRatio: k.sevenRatioText, sevenFlagged: k.sevenFlagged, notInTable: k.notInTable, grandTotal: k.grandTotal };
+        for (const r of k.rows) Object.assign(out, { [`${r.line}Table`]: r.table, [`${r.line}Built`]: r.built, [`${r.line}Ratio`]: r.ratioText, [`${r.line}Flagged`]: r.flagged });
+        return out;
+      }
+      if (c.kind === "bid") {
+        const s = bs.computeBid(c.totals, { ...bs.NO_BID_RATES, ...c.rates });
+        return { total: s.total, ...Object.fromEntries(s.lines.map((l) => [l.key, l.amount])) };
+      }
       const out = price(c, c.ctx?.weeks ?? null);
       if (c.alternateWeeks !== undefined) out.alternate = price(c, c.alternateWeeks).itemCost;
       return out;
@@ -3708,5 +3720,5 @@ console.log(
     : `MCP rows (D-1550): ${mcpRows.rows.length} items stored through the takeoff routes and read back through list_takeoff_items (${mcpRows.read_one} through get_takeoff_item) equal the browser's engine, the api's and the hand answers to the 4 places the tools give, units right`,
 );
 console.log(`change-set rows (D-1572, D-1573, D-1574): ${changeRows.checks} checks, ${changeRows.mcp_calls} MCP calls in the api's process (a set proposed, accepted, undone; proposed assemblies; the computed figures), all right`);
-console.log(`general requirements rows (F59 c1, D-1594): ${GENREQ_CASES.length} rows, the five drivers, the weeks, the marker and burden once, right to the cent`);
-console.log(`general requirements in the runner (F59 c3, D-1594): ${RUNNER_EXPECT.lines.length} lines of one bundle through the takeoff-runner (app ${runnerRows.app_commit}), Qty, Unit, state and every cent equal to the grid's engine and the hand answers`);
+console.log(`general requirements rows (F59 c1 and c4, D-1594, D-1592): ${GENREQ_CASES.length} rows, the five drivers, the weeks, the marker, burden once, the table check and the bid's gross-up, right to the cent`);
+console.log(`general requirements in the runner (F59 c3 and c4, D-1594, D-1592): ${RUNNER_EXPECT.lines.length} lines of one bundle through the takeoff-runner (app ${runnerRows.app_commit}), Qty, Unit, state, the percent-of-bid line in its bid and every cent equal to the grid's engine and the hand answers`);

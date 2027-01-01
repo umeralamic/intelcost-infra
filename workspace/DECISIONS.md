@@ -45206,6 +45206,16 @@ its stamp quoted in the report.
 and agreed 2027-01-01), the morning report's table line. The browser-side rows of the driver module (c1) live in
 `browser/lib/genreq-cases.mjs` and need no drive.
 
+**Findings while the rows were written (2027-01-01, step c4), each fixed in the api with the drive:** (1) an item's
+snapshot (`takeoff/snapshot.py`, D-73) did not carry the `gr_line_driver` row, which the cascade takes with the line,
+so a package deleted with its contents and restored brought a general requirement line back without its driver; the
+row now travels with the item, its alternate emptied when that package is gone, as the other references are. (2) A
+typed quantity (`PUT …/quantity`) and every recompute rewrote a count-type line's unit to the tool's own (EA), so a
+general requirement line made in SF read EA once a quantity was typed; `_set_unit` now leaves a never-drawn line
+(`origin` in `general_requirement`, `bid_item`) in the unit it was made with or typed in. (3) The second-tab proof was
+driven by hand: an assembly applied from one tab to a sheetless line showed its sub-item in a second tab 2.4 s later
+with no reload (the project-frame announce, step a).
+
 ### D-1597 — The app-apply and api-apply exit codes are right; the zero I reported came from my background wrapper's trailing `echo`, whose exit the harness returned; a background check runs with no trailing command, and every report quotes the script's CHECK line (the founder's check 9, 2027-01-01; D-1507, D-1521)
 
 **Status:** decided 2027-01-01.
