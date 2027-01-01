@@ -12,6 +12,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { APP, openBrowser } from "./lib/bench.mjs";
 import { COST_CASES, ENV_ITEMS, ENV_SHEET } from "./lib/cost-cases.mjs";
 import { GENREQ_CASES } from "./lib/genreq-cases.mjs";
+import { RUNNER_EXPECT, runRunnerRows } from "./lib/genreq-runner-cases.mjs";
 import { CREDIT_CASES } from "./lib/credit-cases.mjs";
 import { EARTHWORK_CASES } from "./lib/earthwork-cases.mjs";
 import { UTILITY_CASES } from "./lib/utility-cases.mjs";
@@ -3389,6 +3390,12 @@ for (const [i, c] of GENREQ_CASES.entries()) {
     } else if (!cent(got, want)) wrong.push(`${c.id}.${field}: ${got}, expected ${want}`);
   }
 }
+// General requirements in the runner (F59 step c3, D-1594): one bundle through the takeoff-runner's POST /estimate on
+// the compose network, its two passes against the same hand-worked cents. A runner that cannot be reached fails the
+// table: it is part of the bench, and the api's AI apps price with it.
+const runnerRows = await runRunnerRows();
+if (runnerRows.skipped) wrong.push(`runner general requirements rows: SKIPPED (${runnerRows.skipped})`);
+else for (const line of runnerRows.wrong) wrong.push(`runner.${line}`);
 
 // Registration rows: the browser's fit against the api's, field by field, and both against
 // the hand-worked answer (numbers to 1e-9).
@@ -3702,3 +3709,4 @@ console.log(
 );
 console.log(`change-set rows (D-1572, D-1573, D-1574): ${changeRows.checks} checks, ${changeRows.mcp_calls} MCP calls in the api's process (a set proposed, accepted, undone; proposed assemblies; the computed figures), all right`);
 console.log(`general requirements rows (F59 c1, D-1594): ${GENREQ_CASES.length} rows, the five drivers, the weeks, the marker and burden once, right to the cent`);
+console.log(`general requirements in the runner (F59 c3, D-1594): ${RUNNER_EXPECT.lines.length} lines of one bundle through the takeoff-runner (app ${runnerRows.app_commit}), Qty, Unit, state and every cent equal to the grid's engine and the hand answers`);
