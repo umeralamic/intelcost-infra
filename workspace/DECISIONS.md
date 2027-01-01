@@ -45098,3 +45098,124 @@ globally, naming the throwaway workspace only.
 **Consequences.** Api: the migration, `genreq/{models,schemas,service,routes}.py`, `models_registry.py`,
 `takeoff/models.py` (`TakeoffLayer`), `classification/models.py`, `main.py` (the router). MCP impact: none (the
 read tool and the change kind come with step e).
+
+### D-1591 — D-1577 resolved as option B: the api assembles the bundle at run time and refuses a run when anything changed since the Calculate; accepting the set follows the button and rewrites the other job members' balance lines too; Review AI work shows those lines grouped by sheet; built after step e (the founder, 2027-01-01 morning; D-1577, the morning report of 2027-01-01)
+
+**Status:** decided 2027-01-01 (his answer 1 of the morning). Not built: it follows F59 step e. Its session hours are owed
+with step e's report.
+**Area:** Estimating; F58 AI apps over MCP
+
+**Decision.** Of the three options parked in the morning report, B: the api assembles the earthwork bundle at run time
+and refuses the run when anything changed since the Calculate (a shape, a surface, a rate, a link). Accepting the
+proposed set follows the Calculate button's own path and rewrites the other job members' balance lines too, never the
+one sheet alone. Review AI work must show those lines grouped by sheet, so nothing on another sheet is rewritten
+unseen. Built after F59 step e, not before.
+
+**Consequences.** The D-1577 row stays parked in `MANAGER.md` until step e closes; the estimate of its session hours
+goes in step e's report. MCP impact: changed tool (when built).
+
+### D-1592 — The two percent-of-bid lines (bond, liability, builder's risk) are one gross-up solved with the bond in one step after profit: total = subtotal ÷ (1 − bond% − liability% − builder's risk%), each line = its rate × the total, shown with its rate and amount; off by default; built in F59 step c4 (the founder, 2027-01-01; D-1584 8; plan §7.5)
+
+**Status:** decided 2027-01-01 (his answer 2). Built in step c4 (`bidSummary.ts` and the runner), with its rows.
+**Area:** Estimating; Bid
+
+**Decision.** A percent-of-bid line is not taken one after another on a running subtotal: the bond and the percent-of-
+bid lines are solved together, once, after profit and the pay items. `total = subtotal ÷ (1 − bond% − liability% −
+builder's risk%)`; each line's amount is its rate × that total, to the cent, and each shows its rate and its amount.
+Check figure (invented): subtotal 150,000.00, bond 1.5%, liability 1.0% → total 153,846.15, bond 2,307.69, liability 1,538.46.
+The lines stay off by default (§7.5); with no percent-of-bid line the bond alone is the gross-up it is today.
+
+**Consequences.** `computeBid` takes the percent-of-bid rates beside `bondPct`; the runner's bid matches to the cent;
+quantity-table rows carry the check figure. MCP impact: none (the Bid Form's read tool comes with F60).
+
+### D-1593 — Three small answers: the "Typed" wording waits for step d; the two column changes of step b stand (`gr_line_driver.time_scope_layer_id` for the plan's text `time_scope`, `project_duration.schedule_id` a bare column until migration 2.3); the `general_requirements` flag stays SQL-only, no admin switch yet (the founder, 2027-01-01; D-1590 1)
+
+**Status:** decided 2027-01-01 (his answers 3, 4 and 5).
+**Area:** Estimating; Backend; Admin
+
+**Decision.** (3) The words for a line whose quantity was typed over its driver are decided with the screens of step
+d, not before. (4) Both column changes stand as built. (5) The flag is set by SQL on the bench and by the founder
+only; no admin switch is built for it yet.
+
+**Consequences.** None in code now; step d names the state in its dialog and the group's State column.
+
+### D-1594 — The weeks a general requirement runs on: `priced_weeks` = field + start-up + close-out, what every time driver reads; `weeks_with_float` = priced + float, shown and compared with the contract time, never priced; `total_weeks` goes (the founder's check 7, 2027-01-01; plan §3.5; D-1586)
+
+**Status:** decided 2027-01-01. Built in F59 step c: the pure module (c1, app) and the api's duration read (c3).
+**Area:** Estimating
+
+**Decision.** Step b's `DurationRead.total_weeks` summed all four parts, float included, and called it the W a time
+line runs on; that priced the float. Two figures take its place: `priced_weeks` (field + start-up + close-out) is
+what every time driver prices on; `weeks_with_float` (priced + float) is shown in the Duration panel and compared
+with the owner's contract time (the flag of D-1586). Float is never priced unless a later decision adds the tick.
+
+**Consequences.** App: `src/lib/estimate/generalRequirements.ts` (`pricedWeeks`, `weeksWithFloat`, `contractTimeCheck`,
+`scopeWeeks`). Api: `DurationRead` gains the two fields and loses `total_weeks` (c3). The step-c commits carry this
+number. MCP impact: none yet (the read tool of step e reads the two fields).
+
+### D-1595 — Proof first: `migration-proof.sh --before`, a rehearsal run before the bench upgrade (a clone of the bench's schema at the bench's revision migrated to head and compared with a fresh build, then downgraded and compared with the bench; no stamp; schema only, no rows, said in the header and the result line); the bench-first order of steps a and b recorded (the founder's check 6, 2027-01-01; D-1563)
+
+**Status:** proposed 2027-01-01: the complete diff of the script against the proposal was shown to the founder at
+12:20 UTC with the two proofs to run after saving; the save waits for his yes (D-1563). The order of steps a and b
+is recorded here as it happened.
+**Area:** Process; Backend
+
+**Decision.**
+1. **What happened.** In steps a and b of 2027-01-01 the bench ran its upgrade to head before the migration proof
+   both times (step a: the bench 05:44:03 to 05:44:48 UTC, the proof 05:54; step b: the bench 06:58:24 to 06:58:35,
+   the first proof 07:18 refused on an undeclared index, the second passed 07:26), because the script requires the
+   bench at head (`bench_at_head=0`) and only then compares an empty scratch build with it. The founder's rule is
+   the other order: prove, then upgrade the bench.
+2. **The rehearsal.** `--before` runs with the migration file in the tree (placed by `api-apply.sh apply` alone) and
+   the bench below the head. Two scratch databases, both dropped on exit: an empty one migrated to head (the alembic
+   model check clean, exactly one head) and a clone of the bench's schema and its `alembic_version` row, migrated to
+   head and compared with the first (0 lines differ), then downgraded to the bench's revision and compared with the
+   bench (0 differ). It writes no stamp: the stamping proof still runs after the bench upgrade. The bench's own
+   database is never written.
+3. **The limit.** The clone carries the bench's schema and no rows: a step that fails only against data (a NOT NULL
+   column with no default, a unique index over rows that repeat, a backfill) passes the rehearsal and can still fail
+   on the bench. The header and the result line say so. A clone with rows was measured at 173 MB on disk, a 7.1 MB
+   custom dump in 2 s and a 34 s restore; the founder decides whether the clone takes rows.
+4. **The two proofs after saving** (D-1563): (a) the normal mode on the current clean tree prints the same result
+   line it printed at 07:26 and exits 0; (b) a forced mismatch exits 1 in both modes, forced on the tree side only
+   (a throwaway local commit declaring an index the bench lacks for the normal mode; a throwaway no-op migration whose
+   downgrade drops an index, placed through `api-apply.sh`, for `--before`), the bench never written.
+
+**Consequences.** `intelcost-infra/migration-proof.sh` (after his yes); the api repo's `CLAUDE.md` migration steps and
+`intelcost-infra/README.md` name the order. Every migration from here: the file alone through `api-apply.sh`, the
+rehearsal, the bench upgrade, the stamping proof, then the code that needs it.
+
+### D-1596 — The six sheetless paths step a's smoke left out become permanent quantity-table rows in a drive of their own, `drives/qt-genreq-d1596.py`, with eight lines in `quantity-table.sh`; the drive touches only its own throwaway's id in the `general_requirements` flag row, the lines go in with the drive, and a full quantity table follows with its stamp quoted (the founder's check 8 and his conditions, 2027-01-01; plan §19)
+
+**Status:** decided 2027-01-01. Built in F59 step c4 (the drive and the lines), after the six are proved by hand on
+the throwaway.
+**Area:** Estimating; Process
+
+**Decision.** The six paths, each a row: a general requirement line in SF and one in LF with a typed quantity keep it
+and are never marked stale; an AI change set on a sheetless line (sub-items and cost components) proposed, accepted
+and undone; a share link's item details with a sheetless line in the project; undo of a deleted layer or folder that
+holds one; moving one out of Unfiled; applying an assembly to one with a second tab open. The drive follows
+`qt-changes-d1572.py`: the api in its own process, a throwaway `fx.*` account and workspace made and removed, one
+JSON line out, FAIL lines on stderr, a skipped run a failure. His three conditions: (1) the drive appends its own
+throwaway workspace id to the flag row's list on start and removes that one id at the end, each in one statement on
+the one row, and fails itself if the row does not read afterwards as it read before; (2) the lines go into
+`quantity-table.sh` in the same commit as the drive, never before it exists; (3) a full quantity table runs after,
+its stamp quoted in the report.
+
+**Consequences.** `intelcost-infra/drives/qt-genreq-d1596.py`, `quantity-table.sh` (eight lines, D-1563 applies: shown
+and agreed 2027-01-01), the morning report's table line. The browser-side rows of the driver module (c1) live in
+`browser/lib/genreq-cases.mjs` and need no drive.
+
+### D-1597 — The app-apply and api-apply exit codes are right; the zero I reported came from my background wrapper's trailing `echo`, whose exit the harness returned; a background check runs with no trailing command, and every report quotes the script's CHECK line (the founder's check 9, 2027-01-01; D-1507, D-1521)
+
+**Status:** decided 2027-01-01.
+**Area:** Process
+
+**Decision.** `app-apply.sh` and `api-apply.sh` exit 1 on a failed check (`die`), as their headers say. The reported
+exit 0 was the exit of `echo "exit=$?" >> log` that my wrapper appended after the script; the log itself ended
+`api-apply: the staged change does not pass (mypy=1)` and `exit=1`. The scripts do not change. A background check is
+run as the script alone, so the harness's exit code is the script's, and the report quotes the CHECK line (`CHECK
+tsc=… eslint=…`, `CHECK ruff_check=… ruff_format=… mypy=… alembic_heads_exit=… heads=… imports=… contract=…`) before
+any apply.
+
+**Consequences.** None in code. The memory note on the exit code is corrected.

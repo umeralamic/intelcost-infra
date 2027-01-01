@@ -11,6 +11,7 @@ import { readFile, writeFile } from "node:fs/promises";
 
 import { APP, openBrowser } from "./lib/bench.mjs";
 import { COST_CASES, ENV_ITEMS, ENV_SHEET } from "./lib/cost-cases.mjs";
+import { GENREQ_CASES } from "./lib/genreq-cases.mjs";
 import { CREDIT_CASES } from "./lib/credit-cases.mjs";
 import { EARTHWORK_CASES } from "./lib/earthwork-cases.mjs";
 import { UTILITY_CASES } from "./lib/utility-cases.mjs";
@@ -78,6 +79,7 @@ const changeRows = JSON.parse(await readFile(`${QT}/changes-py.json`, "utf8"));
 const browser = await openBrowser();
 let web;
 let costs;
+let genreq;
 let equipmentAnswers;
 let waterAnswers;
 let dewaterAnswers;
@@ -619,6 +621,40 @@ try {
       });
     });
   }, [COST_CASES, ENV_ITEMS, ENV_SHEET, pythonSeed]);
+  // General requirements rows (F59 step c1, D-1594): the driver module's figures through the app's own engine, the
+  // way the grid and the runner price a general requirement line (rules 2, no wastage, multiplier 1).
+  genreq = await page.evaluate(async (cases) => {
+    const gr = await import("/src/lib/estimate/generalRequirements.ts");
+    const comps = await import("/src/lib/estimate/components.ts");
+    const costing = await import("/src/lib/estimate/costing.ts");
+    const ot = await import("/src/lib/estimate/overtime.ts");
+    const price = (c, weeks) => {
+      const x = c.ctx ?? {};
+      const ctx = { scope: { weeks, directCost: x.directCost ?? 0, directLabor: x.directLabor ?? 0 }, weekHours: x.weekHours ?? 40, prices: new Map(Object.entries(x.prices ?? {})), laborerRate: x.laborerRate ?? null, grossSf: x.grossSf ?? null, hardscapeSf: x.hardscapeSf ?? null, sheetCount: x.sheetCount ?? null, laborHours: x.laborHours ?? null, typedQuantity: x.typedQuantity ?? null, costKind: x.costKind ?? null };
+      const r = gr.grLine({ driver_kind: c.driver.kind, params: c.driver.params ?? {}, state: c.driver.state ?? "on", typed_over: c.driver.typed_over ?? false }, { itemUuid: c.id, name: c.name ?? null, unit: c.unit ?? null }, ctx);
+      const burden = x.burden == null ? undefined : { byCraft: {}, fallback: x.burden };
+      const evals = r.components.map((row) => comps.evaluateComponent(row, { parent: r.quantity, qty: r.quantity }, burden));
+      const cost = costing.computeLineCost({ quantity: r.quantity, unit: r.unit, input: gr.grCostInput(), unitWastage: new Map(), components: evals, netQty: r.quantity, burdenFallback: burden?.fallback, rules: 2 });
+      const labor = evals.find((e) => e.kind === "labor");
+      const rule = { overtime: true, daily: false, daysPerWeek: 5 };
+      return {
+        state: r.state, staff: r.staff, note: r.note, quantity: r.quantity, unit: r.unit, components: r.components.length,
+        itemCost: cost.itemCost, laborCost: cost.laborCost, equipmentCost: cost.equipmentCost, materialCost: cost.totalMaterialCost, otherCost: cost.otherCost, subcontractCost: cost.subcontractCost, manHours: cost.totalManHours, laborBurden: cost.laborBurden ?? 0,
+        burdenFraction: labor ? (labor.burdenFraction ?? null) : null,
+        // §3.6: staff labor never enters the overtime base; beside it, what the premium would be on a production crew of the same dollars.
+        overtime: x.hoursPerDay ? ot.overtimePremium(rule, x.hoursPerDay, r.staff ? 0 : cost.laborCost) : null,
+        overtimeIfProduction: x.hoursPerDay ? ot.overtimePremium(rule, x.hoursPerDay, cost.laborCost) : null,
+      };
+    };
+    return cases.map((c) => {
+      if (c.kind === "weeks") return { priced: gr.pricedWeeks(c.duration), withFloat: gr.weeksWithFloat(c.duration), over: gr.contractTimeCheck(c.duration).over, weekHours: gr.weekHours(c.duration) };
+      if (c.kind === "scope") return { weeks: gr.scopeWeeks({ duration: c.duration ?? null, alternate: c.alternate ?? null }) };
+      if (c.kind === "marker") return { gr: gr.isGeneralRequirement(c.item, new Map(Object.entries(c.nodes))) };
+      const out = price(c, c.ctx?.weeks ?? null);
+      if (c.alternateWeeks !== undefined) out.alternate = price(c, c.alternateWeeks).itemCost;
+      return out;
+    });
+  }, GENREQ_CASES);
   // Sub-item formula rows (D-244, D-245): lib/takeoff/subItems, before and after drawing.
   subs = await page.evaluate(async (cases) => {
     const envs = await import("/src/lib/takeoff/subItems/env.ts");
@@ -3342,6 +3378,17 @@ for (const [i, c] of COST_CASES.entries()) {
     } else if (!cent(got, want)) wrong.push(`${c.id}.${field}: ${got}, expected ${want}`);
   }
 }
+// General requirements rows (D-1594): every figure to the cent, every word and flag exact.
+for (const [i, c] of GENREQ_CASES.entries()) {
+  for (const [field, want] of Object.entries(c.expect)) {
+    const got = genreq[i]?.[field];
+    if (want === null) {
+      if (got !== null) wrong.push(`${c.id}.${field}: ${got}, expected null`);
+    } else if (typeof want === "boolean" || typeof want === "string") {
+      if (got !== want) wrong.push(`${c.id}.${field}: ${got}, expected ${want}`);
+    } else if (!cent(got, want)) wrong.push(`${c.id}.${field}: ${got}, expected ${want}`);
+  }
+}
 
 // Registration rows: the browser's fit against the api's, field by field, and both against
 // the hand-worked answer (numbers to 1e-9).
@@ -3654,3 +3701,4 @@ console.log(
     : `MCP rows (D-1550): ${mcpRows.rows.length} items stored through the takeoff routes and read back through list_takeoff_items (${mcpRows.read_one} through get_takeoff_item) equal the browser's engine, the api's and the hand answers to the 4 places the tools give, units right`,
 );
 console.log(`change-set rows (D-1572, D-1573, D-1574): ${changeRows.checks} checks, ${changeRows.mcp_calls} MCP calls in the api's process (a set proposed, accepted, undone; proposed assemblies; the computed figures), all right`);
+console.log(`general requirements rows (F59 c1, D-1594): ${GENREQ_CASES.length} rows, the five drivers, the weeks, the marker and burden once, right to the cent`);
