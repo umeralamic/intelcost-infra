@@ -45688,6 +45688,10 @@ one, or on a flagged node) are left out of them with the switch off too, so the 
 7. **Review AI work** lists the calculated sheet's lines first, then the job's other sheets with the balance lines
    rewritten on each.
 8. The layout allowance's bid row is not synced again on accept: it follows the assumptions, and changed assumptions refuse.
+9. **The engine runs once per state of the drawing (added 2027-01-02, from the smoke).** The price effect and the accept
+   each ran the same Calculate the proposal had run, 36 s each on a job with a stitched site. The answer is kept in Redis
+   for an hour under a hash of the whole bundle and of the app commit the runner was built from. The bundle is still read
+   from the database each time, so anything the Calculate reads that moved gives another hash and a fresh run.
 
 **Consequences.** The recheck that wrote nothing is gone: `run_calculate` with no difference still answers the figures
 and "Nothing would change". MCP impact: changed tool (`run_calculate`).
@@ -45730,7 +45734,8 @@ list too, so a copy's bid total was lower than the original's by their amount.
    section reads negative; nothing multiplies them by -1 in the estimate. (h) The share of the bond that the pay items
    cause goes into the other items, since the owner's price for a pay item is fixed. (i) Pay items join the first base
    section when a form starts. (j) A package's multiplier multiplies the takeoff quantity as it does the cost,
-   so a unit price stays the price of one unit.
+   so a unit price stays the price of one unit. (k) An in-lieu alternate shows its own price beside the total. The
+   base lines it would replace have nowhere to be held as a credit yet, so the form does not work out the net change.
 6. **Permissions.** Reading takes the project; every write takes Edit estimates. Share guests see nothing (P-15).
 
 **Consequences.** Build order: the migration and the api; the module in the grid; the runner to the cent; the quantity

@@ -8,7 +8,8 @@ Prints the runner's direct cost (the grid's headline), the bid total and its lin
 the needs-attention counts, the top-level groups, and for each saved Calculate of the project the rebuild's cut, fill
 and net, whether they give the stored numbers (`matches_stored`), whether the sheet's lines read stale, and whether
 the engine moved on since the result was computed (`behind_engine`). The bundle is built as the MCP tools build it
-(`app.features.agent.bundle.build`), for the workspace's owner. The guard is imported first (D-667): a protected
+(`app.features.agent.bundle.build`), for the workspace's owner. A Calculate's lines
+against the button's are `calculate-d1577.py`'s. The guard is imported first (D-667): a protected
 project is refused before any read.
 """
 
@@ -34,7 +35,16 @@ from app.features.earthwork.models import EarthworkResult
 from app.features.project.models import Project
 from app.features.workspace.capabilities import WorkspaceRole
 from app.features.workspace.models import Workspace, WorkspaceMember
-from app.worker.tasks.agent import _stored_numbers
+
+
+def _stored_numbers(result: dict[str, object]) -> dict[str, object] | None:
+    """The stored result's totals and regions as the engine compares them (`sameNumbers`, D-423); none when it kept no
+    totals. Here since D-1621: the worker proposes a Calculate now and no longer rechecks one."""
+    cut, fill, regions = result.get("cutCY"), result.get("fillCY"), result.get("regions")
+    if not isinstance(cut, int | float) or not isinstance(fill, int | float):
+        return None
+    kept = [r for r in regions if isinstance(r, dict)] if isinstance(regions, list) else []
+    return {"cutCY": cut, "fillCY": fill, "regions": [{k: r.get(k) for k in ("id", "cutCY", "fillCY")} for r in kept]}
 
 
 def money(value: object) -> str:
