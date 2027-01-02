@@ -45644,7 +45644,10 @@ document's section 7 drafts are in the mirror as well.
 **Proposed.** Replace the fixture's figures with invented round ones, work the four jobs again by hand, and rewrite the
 unpushed infra commits so history never carries the old ones.
 
-**Consequences.** The api and the app can be pushed on their own; infra waits.
+**Consequences.** Infra waits. Checked again later the same night: one rate (a single figure, not the table) is also in
+one unpushed api commit message and one replaced migration's docstring, and in one unpushed app commit message and one
+comment in `starters.ts`. So the api and the app are ready in every other way, and their push waits for the same choice:
+accept that one figure in their history, or rewrite those messages too.
 
 ### D-1620 — First enable picks the starters at the job's real direct cost, not at zero: a defect of D-1610 fixed
 
@@ -45740,6 +45743,10 @@ list too, so a copy's bid total was lower than the original's by their amount.
    put there later belongs to the first base section. (m) A package made an alternate, unit prices or an allowance
    after the form started gets a section of that kind: its own changes kind when nothing else uses it, otherwise a new
    one is made. Without this its lines would have stayed in the base bid.
+   (n) Suggest links (E3) ranks by the words a line and an item share, then the unit, then the section. It never offers
+   a line of one buried system (storm, sanitary, water) an item of another, a different printed size counts half, and
+   nothing is ticked for the estimator. (o) An import is one change with one undo; a number already on the form is
+   marked in the dialog before anything is written.
 6. **Permissions.** Reading takes the project; every write takes Edit estimates. Share guests see nothing (P-15).
 
 **Consequences.** Build order: the migration and the api; the module in the grid; the runner to the cent; the quantity
