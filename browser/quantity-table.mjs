@@ -12,6 +12,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { APP, openBrowser } from "./lib/bench.mjs";
 import { COST_CASES, ENV_ITEMS, ENV_SHEET } from "./lib/cost-cases.mjs";
 import { GENREQ_CASES } from "./lib/genreq-cases.mjs";
+import { GENREQ_RULE_CASES, STARTER_CASES } from "./lib/genreq-starter-cases.mjs";
+/** Every general requirements row the page prices: c1 and c4's, D-1607 and D-1608's, and D-1612's starter jobs. */
+const GENREQ_ALL = [...GENREQ_CASES, ...GENREQ_RULE_CASES, ...STARTER_CASES];
 import { RUNNER_EXPECT, runRunnerRows } from "./lib/genreq-runner-cases.mjs";
 import { CREDIT_CASES } from "./lib/credit-cases.mjs";
 import { EARTHWORK_CASES } from "./lib/earthwork-cases.mjs";
@@ -631,10 +634,14 @@ try {
     const costing = await import("/src/lib/estimate/costing.ts");
     const ot = await import("/src/lib/estimate/overtime.ts");
     const bs = await import("/src/lib/estimate/bidSummary.ts");
+    const st = await import("/src/features/genreq/starters.ts");
+    const money = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const price = (c, weeks) => {
       const x = c.ctx ?? {};
-      const ctx = { scope: { weeks, directCost: x.directCost ?? 0, directLabor: x.directLabor ?? 0 }, weekHours: x.weekHours ?? 40, prices: new Map(Object.entries(x.prices ?? {})), laborerRate: x.laborerRate ?? null, grossSf: x.grossSf ?? null, hardscapeSf: x.hardscapeSf ?? null, sheetCount: x.sheetCount ?? null, laborHours: x.laborHours ?? null, typedQuantity: x.typedQuantity ?? null, costKind: x.costKind ?? null };
-      const r = gr.grLine({ driver_kind: c.driver.kind, params: c.driver.params ?? {}, state: c.driver.state ?? "on", typed_over: c.driver.typed_over ?? false }, { itemUuid: c.id, name: c.name ?? null, unit: c.unit ?? null }, ctx);
+      // D-1608: `wages` is the project's wage set by craft name (an empty object: a project with none); the old rows' `laborerRate` stays.
+      const ctx = { scope: { weeks, directCost: x.directCost ?? 0, directLabor: x.directLabor ?? 0 }, weekHours: x.weekHours ?? 40, prices: new Map(Object.entries(x.prices ?? {})), wages: x.wages ? new Map(Object.entries(x.wages)) : null, laborerRate: x.laborerRate ?? null, grossSf: x.grossSf ?? null, hardscapeSf: x.hardscapeSf ?? null, sheetCount: x.sheetCount ?? null, laborHours: x.laborHours ?? null, typedQuantity: x.typedQuantity ?? null, costKind: x.costKind ?? null };
+      const driver = { driver_kind: c.driver.kind, params: c.driver.params ?? {}, state: c.driver.state ?? "on", typed_over: c.driver.typed_over ?? false };
+      const r = gr.grLine(driver, { itemUuid: c.id, name: c.name ?? null, unit: c.unit ?? null }, ctx);
       const burden = x.burden == null ? undefined : { byCraft: {}, fallback: x.burden };
       const evals = r.components.map((row) => comps.evaluateComponent(row, { parent: r.quantity, qty: r.quantity }, burden));
       const cost = costing.computeLineCost({ quantity: r.quantity, unit: r.unit, input: gr.grCostInput(), unitWastage: new Map(), components: evals, netQty: r.quantity, burdenFallback: burden?.fallback, rules: 2 });
@@ -642,6 +649,8 @@ try {
       const rule = { overtime: true, daily: false, daysPerWeek: 5 };
       return {
         state: r.state, staff: r.staff, note: r.note, quantity: r.quantity, unit: r.unit, components: r.components.length, bidPct: r.bidPct ?? null,
+        // D-1608: which rate a craft line used, and the Priced-by words as the grid shows them.
+        wageSource: r.wage?.source ?? null, wageCraft: r.wage?.craft ?? null, wageRate: r.wage?.rate ?? null, words: gr.grDriverWords(driver, r, { prices: ctx.prices, fmt: (n) => money.format(n) }),
         itemCost: cost.itemCost, laborCost: cost.laborCost, equipmentCost: cost.equipmentCost, materialCost: cost.totalMaterialCost, otherCost: cost.otherCost, subcontractCost: cost.subcontractCost, manHours: cost.totalManHours, laborBurden: cost.laborBurden ?? 0,
         burdenFraction: labor ? (labor.burdenFraction ?? null) : null,
         // §3.6: staff labor never enters the overtime base; beside it, what the premium would be on a production crew of the same dollars.
@@ -663,11 +672,27 @@ try {
         const s = bs.computeBid(c.totals, { ...bs.NO_BID_RATES, ...c.rates });
         return { total: s.total, ...Object.fromEntries(s.lines.map((l) => [l.key, l.amount])) };
       }
+      if (c.kind === "starters") {
+        // D-1612: the lines a job gets (`starterLinesFor`, the grid's and the dialog's function) and what the engine prices
+        // them at; counts, the states and the totals by kind to the cent.
+        const made = st.starterLinesFor(c.templates, c.rates, c.jobType, c.bandCost);
+        const counts = st.starterCounts(made);
+        const sums = { itemCost: 0, laborCost: 0, equipmentCost: 0, materialCost: 0, subcontractCost: 0, otherCost: 0 };
+        const states = {};
+        for (const l of made) {
+          if (l.state !== "on") continue;
+          const r = price({ id: l.template.key, driver: { kind: l.template.driver_kind, params: l.params }, ctx: { ...c.ctx, costKind: l.template.cost_kind } }, c.ctx.weeks);
+          states[r.state] = (states[r.state] ?? 0) + 1;
+          for (const k of Object.keys(sums)) sums[k] += r[k];
+        }
+        const toCents = (v) => Math.round(v * 100) / 100;
+        return { made: counts.made, on: counts.on, off: counts.off, calculated: states.calculated ?? 0, waiting: states.needs_basis ?? 0, inBid: states.in_bid ?? 0, ...Object.fromEntries(Object.entries(sums).map(([k, v]) => [k, toCents(v)])) };
+      }
       const out = price(c, c.ctx?.weeks ?? null);
       if (c.alternateWeeks !== undefined) out.alternate = price(c, c.alternateWeeks).itemCost;
       return out;
     });
-  }, GENREQ_CASES);
+  }, GENREQ_ALL);
   // Sub-item formula rows (D-244, D-245): lib/takeoff/subItems, before and after drawing.
   subs = await page.evaluate(async (cases) => {
     const envs = await import("/src/lib/takeoff/subItems/env.ts");
@@ -3391,8 +3416,8 @@ for (const [i, c] of COST_CASES.entries()) {
     } else if (!cent(got, want)) wrong.push(`${c.id}.${field}: ${got}, expected ${want}`);
   }
 }
-// General requirements rows (D-1594): every figure to the cent, every word and flag exact.
-for (const [i, c] of GENREQ_CASES.entries()) {
+// General requirements rows (D-1594; D-1607, D-1608, D-1612): every figure to the cent, every word and flag exact.
+for (const [i, c] of GENREQ_ALL.entries()) {
   for (const [field, want] of Object.entries(c.expect)) {
     const got = genreq[i]?.[field];
     if (want === null) {
@@ -3721,4 +3746,5 @@ console.log(
 );
 console.log(`change-set rows (D-1572, D-1573, D-1574): ${changeRows.checks} checks, ${changeRows.mcp_calls} MCP calls in the api's process (a set proposed, accepted, undone; proposed assemblies; the computed figures), all right`);
 console.log(`general requirements rows (F59 c1 and c4, D-1594, D-1592): ${GENREQ_CASES.length} rows, the five drivers, the weeks, the marker, burden once, the table check and the bid's gross-up, right to the cent`);
+console.log(`general requirements rows (D-1607, D-1608, D-1612): ${GENREQ_RULE_CASES.length} rows of each kind in its column and of craft hours at the wage set, the laborer standing in and the workspace week, with the words that say which; ${STARTER_CASES.length} starter jobs (the lines made, on, off and waiting, the total and the totals by kind), right to the cent`);
 console.log(`general requirements in the runner (F59 c3 and c4, D-1594, D-1592): ${RUNNER_EXPECT.lines.length} lines of one bundle through the takeoff-runner (app ${runnerRows.app_commit}), Qty, Unit, state, the percent-of-bid line in its bid and every cent equal to the grid's engine and the hand answers`);

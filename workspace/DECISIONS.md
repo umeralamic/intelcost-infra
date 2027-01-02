@@ -45365,3 +45365,191 @@ wants a session to use.
 `workspace_gr_rate` 19, `workspace_classification` +5, `feature_flag.general_requirements` +1 workspace. No repo
 holds the figures (hard rule 15; the load script and its SQL live in the session's scratch folder). MCP impact:
 none.
+
+### D-1605 — Residential staffing goes on the site and single-trade row: superintendent and project manager shares
+
+**Status:** decided 2027-01-01, the founder's answer 2 on the load ("My table pays residential the same percent for
+supervision as site work"). Done on the bench by SQL in his workspace and the throwaway's (14 size-band rows lose
+`residential`, the two site and single-trade rows gain it); supersedes D-1604 (3)'s reading.
+**Area:** Estimating, bench
+
+**Decision.** The seven size-banded superintendent and project manager templates are on for `gc_all_trades` only;
+`superintendent_site_single_trade` and `project_manager_site_single_trade` are on for `site_utilities`, `mep_single`,
+`other_single` and `residential`. No other template changes: a residential job keeps its own progressive-cleaning,
+toilets, power, water and dumpster lines. The load's generator in the session's scratch folder says the same, so a
+repeat of the load lands here.
+
+**Consequences.** Bench database only (`gr_line_template.on_for` in workspaces 3104 and 5161). The quantity table's
+residential starter rows (D-1612) are worked on this row. MCP impact: none.
+
+### D-1606 — The column's word is "Priced by": "Basis" is already a label; the menu item and the dialog follow the column
+
+**Status:** decided 2027-01-01, the founder's answer 3 ("Driver becomes Basis; if Estimating already uses Basis as a
+label for something else, use Priced by and tell me"). Building in F59 (app).
+**Area:** Estimating
+
+**Decision.** "Basis" is a visible label in four places of Estimating already: the cost component dialog's
+production basis (`ComponentDialog.tsx`), the quantity driver's own basis select in the driver dialog
+(`DriverDialog.tsx`, sheets / gross SF / hardscape SF / labor hours / typed), the project attribute "Labor Pricing
+Basis" and the Excel export's Equipment sheet column, beside the wage calculator's basis segment. So the column is
+"Priced by" (`GR_DRIVER_WORD`, one constant), the row menu's entry is "Priced by…" and the dialog's title carries the
+same word; the grid's write verb reads "save how the line is priced". "State" is already "Status" (d1, `ecc5b8c`,
+D-1599); a share already reads "Time · 25% of full time". Comments and identifiers keep "driver": the word changes
+for people, not for the code.
+
+**Consequences.** App: `generalRequirements.ts` (the constant), `EstimatingView.tsx`, `DriverDialog.tsx`,
+`WorkspaceSettings.tsx`, `CheckDialog.tsx`. Api: none. MCP impact: none (the read tool names the field `driver`).
+
+### D-1607 — Every general requirement line lands in its template's cost kind
+
+**Status:** decided 2027-01-01, the founder's point 7 ("Each line must land in its template's cost kind").
+Building in F59 (app, a calculation change: its own commit and quantity-table rows).
+**Area:** Estimating
+
+**Decision.** The driver engine makes each line's component of the kind its template names (`cost_kind`; a line's
+own `params.cost_kind` first, the template's next), for every driver: a time line that is not staff is an
+equipment rental when its kind is equipment (as before) and otherwise one component of its kind priced per week
+(other: temporary power energy, water, telecom, field office supplies, dumpsters, travel, security; material or
+subcontract likewise); a quantity line is material, other, subcontract (unit rate), equipment (each) or labor; an
+amount is other, subcontract (a quote), equipment (each), material or labor; a one-time line's hours stay labor,
+its fees stay other, its amount takes the template's kind (a survey visit is subcontract), except that a
+labor-kind template's amount stays other (the O&M manuals' printing). A labor lump with no hours is priced as one
+labor component whose hours equal its units (a crew of one at the rate a unit), so the labor column carries it; the
+one such template, commissioning coordination, becomes a one-time line with typed hours at the project engineer's
+rate in both bench workspaces (data, not code). Before this the time basis priced every non-staff line as
+equipment and an equipment or labor amount as material.
+
+**Consequences.** App: `src/lib/estimate/generalRequirements.ts` (`costKindOf`, one `priced` helper); the grid and
+the takeoff-runner share it, so the runner image is rebuilt after the commit. Infra: quantity-table rows per kind in
+`browser/lib/genreq-cases.mjs`. Api: none. MCP impact: none (the runner's line figures move into the right columns).
+
+### D-1608 — Craft labor reads the project's wage set; the workspace's laborer week is the fallback; the line says which it used
+
+**Status:** decided 2027-01-01, the founder's point 8. Building in F59 (app, a calculation change: its own commit
+and quantity-table rows).
+**Area:** Estimating
+
+**Decision.** A general requirement line's craft hours (mobilization, maintenance of traffic, punch list, progressive
+cleaning, O&M manuals) are priced, in order: at the rate typed on the line (`hourly_wage`); else at the project's
+wage set rate for the line's craft (`params.craft`, else its role, by craft name; a flagger has no craft and takes
+the laborer's); else at the wage set's laborer; else at the workspace's `laborer` weekly price over the work week's
+hours (§7.2's convention, [P] ÷ 40); else the line needs a rate. The same for a time line's staff row
+that is craft labor (`price_key` laborer or a `craft`): priced from the wage set unburdened (the estimate's burden
+applies, as to every crew), from the workspace week burdened (the week is a burdened cost, D-1594); its hours are
+production hours, not supervision, so a cleaning laborer never counts as staff. The Priced-by words name the source:
+"64 h × 30.00/h (wage set: Laborer)", "(wage set laborer, no Carpenter)", "(workspace laborer week)" or "(typed)".
+The grid and the runner pass the wage set's crafts by name (`GrContext.wages`); `laborerRate` stays as the old
+rows' shorthand for a wage set with a laborer only.
+
+**Consequences.** App: `generalRequirements.ts` (`craftWage`, `GrLineResult.wage`, the words), `EstimatingView.tsx`
+and `src/runner/estimate.ts` (the crafts map); the runner image rebuilt. Infra: rows for each source and the
+fallback in `genreq-cases.mjs`. Api: none. MCP impact: none.
+
+### D-1609 — The percent table holds five places: `workspace_gr_rate` percents `numeric(9,5)`, folded before the push
+
+**Status:** decided 2027-01-01, the founder's point 9 ("Widen the column so every rate is stored exactly, in the
+fold before the push. The site check at [P] must read [P]"). Building in F59 (api migration and schema,
+app rounding).
+**Area:** Api, Estimating
+
+**Decision.** The nine percent columns of `workspace_gr_rate` (`permit_pct` … `oh_profit_material_pct`) widen from
+`numeric(8,4)` to `numeric(9,5)`; the write schemas take `max_digits=9, decimal_places=5`; the band percent a starter
+resolves (`percent_of_band`) is kept to five places. The migration is written as its own revision, run on the bench
+after its proof, and folds into the one migration file of the next push (D-851, the api's CLAUDE.md). Then his site
+row's toilets rate goes back to its own five places (both workspaces), and the check at [P] reads [P], the sum of
+its seven lines (each table line to the cent, then summed, as `tableCheck`
+already does and the quantity table's site check row already expects). Downgrade narrows back to four places and
+rounds.
+
+**Consequences.** Api: `alembic/versions/d1609…`, `genreq/models.py`, `genreq/schemas.py`. App:
+`starters.ts` (five places). Bench: the migration run before the code; `workspace_gr_rate.toilets_pct` updated in
+3104 and 5161. MCP impact: none.
+
+### D-1610 — The first-enable checkbox names what this job gets; one function makes the starter lines everywhere
+
+**Status:** decided 2027-01-01, the founder's point 6. Building in F59 (app).
+**Area:** Estimating
+
+**Decision.** The project dialog's checkbox reads "Add the 65 starter lines this job gets (33 on, 32 off) of the
+workspace's 109", counted for the job type picked in the dialog (the suggestion until one is picked) and the base
+bid's direct cost; with lines already in the project, "Add the 65 starter lines this job gets beside them (33 on,
+32 off)". The count, the lines' params, names and states come from `starterLinesFor(templates, rates, jobType,
+bandCost)` in `starters.ts`, which the grid's first enable, the dialog and the quantity table (D-1612) all call, so
+the count shown is the count made.
+
+**Consequences.** App: `starters.ts`, `ProjectSettingsDialog.tsx`, `EstimatingView.tsx`. MCP impact: none.
+
+### D-1611 — Growth after switch-on: a band-move notice with Accept or Keep, proposed, not built
+
+**Status:** proposed 2027-01-01 on the founder's point 4 ("Build nothing yet"). Waits for his yes.
+**Area:** Estimating
+
+**Decision (proposal).** Today the lines and the staff shares are set once, from the band at switch-on (D-1602). When
+the base bid grows, by itself: a percent line's amount follows the direct cost, a time line
+follows the weeks typed, the check panel compares against the new band live and flags what now differs. What stays:
+the band's percent inside a percent line (the lower band's percent stays where the table now says another), every staff
+share, every line's on or off, and the lines never made (the field office and telecom at 200K are not in the list
+at 400K). Proposed: the project keeps the band it was enabled at (`project_gr_settings.band_cost_at_enable`); when
+the base bid's direct cost falls in another band, the group header shows "Band moved: under [P] → [P] to
+500,000: 3 lines would be added, 2 shares and 1 percent differ [Review]" (the schedule's pattern, §3.5: nothing
+moves by itself); Review lists each difference with the starter it would become, lines still at their starter
+checked, lines typed over unchecked; Accept applies the checked (lines added through the same path as first enable,
+shares and percents written as their new starter, lines no longer on turned off, typed-over lines never touched);
+Keep records the band as acknowledged, and the notice returns only when the band changes again. Hours: api field,
+migration and schema 2; the pure difference function and its quantity-table rows 4; the header notice and the
+Review dialog 4; the Accept writes 2; smoke 1: 13 hours over one api and one app commit. MCP impact when built: the
+read tool reports the band and the pending differences; Accept is a `general_requirement` change.
+
+**Consequences.** None until his yes.
+
+### D-1612 — Quantity-table rows for the starters: four jobs, hand-worked, counts and totals by cost kind
+
+**Status:** decided 2027-01-01, the founder's point 10 ("Add rows, hand-worked: the count of lines on and off and
+the general requirements total for a general contractor job at 200K and at 300K, a site job and a residential job").
+Building in infra.
+**Area:** Infra (quantity table)
+
+**Decision.** New browser rows (`browser/lib/genreq-starter-cases.mjs`, run by `browser/quantity-table.mjs` through
+`starterLinesFor` and the driver engine): a general contractor at 200,000.00 and at 300,000.00, a site and utilities
+job at 450,000.00 and a residential job at 300,000.00, each at 14 weeks, a 40-hour week, 2,000 production labor
+hours, 40 sheets and 10,000 gross SF, with and without a wage set; each row expects the lines made, on and off, the
+lines waiting for a figure, the total and the totals by cost kind (labor, material, equipment, subcontract, other),
+every figure worked by hand from §7.5's rules, D-1604's staffing shares, D-1605's residential row, §7.2 and §7.3's
+prices and the plan's check figures. The fixture's templates are §7.5's with those shares; its percent table is the
+existing rows' (derived from the plan's check figures, never the firm's); nothing of the founder's table or the
+reference workbook enters the repo.
+
+**Consequences.** Infra: the cases file, the harness, the `quantity table:` summary line. The infra commit carries
+the quantity-table pass on exactly those files. MCP impact: none.
+
+### D-1613 — General requirements over MCP: `get_general_requirements` and the `general_requirement` change kind (step e)
+
+**Status:** decided 2027-01-01, F59 step e (plan §10 A1: the read tool and the change kind). Building in the api
+(contract 1.9.0) and infra (the drive).
+**Area:** Api (AI apps), Infra (quantity table)
+
+**Decision.** One read tool, `get_general_requirements(project)`: the project's switch, mode and job type; the typed
+duration and each bid package's role and own weeks; every general requirement line with what it is priced by (the
+kind, the stored params, on or off, the alternate its time runs on, and the Priced-by words the grid shows, D-1608),
+the starter it came from, the wage its hours took and where it came from, and its computed quantity, unit, state, note
+and cost; and the table check as the check panel shows it (the base bid's band, the seven lines built against the
+table, the flags). `available` is false where the flag does not name the workspace and `enabled` false where the
+project's switch is off. The figures come from the takeoff runner as every computed figure does (D-1574): the runner's
+output gains each line's `words` and `wage` and a `general_requirements` block (D-1608's commit). One change kind on
+`propose_estimate_changes`, `general_requirement`: on a line, `{driver: {driver_kind?, params?, state?, typed_over?,
+time_scope_layer_uuid?}}`, the fields given merged over the stored driver key by key (a new kind needs its whole
+params), checked as the driver dialog's save is and written whole by the same service the PUT route uses; with no
+target, `{duration: {...}}`, the project's typed duration. The same rails as every change (D-1572): pending until a
+person accepts it in Review AI work, `before` and `after` recorded, undo puts the driver or the duration back (no
+duration before the accept puts zero weeks back), preview applies in a rolled-back transaction, Edit estimates is
+the capability. Refusals: `general_requirements_off` (the flag or the switch), `not_general_requirement` (a plain
+line), `invalid_arguments` (driver and duration together, a duration with a target, a new kind without its params, a
+percent without a basis), `not_found` (a time scope package not the project's). The contract moves to 1.9.0
+(additive). The quantity table gains the drive `drives/qt-genreq-mcp-d1613.py` (a throwaway account, workspace and
+client; the flag names the throwaway for the run and forgets it at the end; the rows in its docstring), run by hand
+until its line in `quantity-table.sh` has the founder's yes (D-1563), as D-1596's drive waits.
+
+**Consequences.** Api: `agent/changes.py`, `agent/tools/estimate.py`, `agent/tools/changes.py`,
+`agent/tools/__init__.py`, `agent/guide.py`, `agent/registry.py`, `agent/contract.json`. App: the runner's output and
+Review AI work's label (in D-1608's commit). Infra: the drive; `quantity-table.sh` after his yes. MCP impact: new tool
+(`get_general_requirements`), changed tool (`propose_estimate_changes` gains the kind `general_requirement`).
