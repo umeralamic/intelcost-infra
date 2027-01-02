@@ -45776,7 +45776,7 @@ table's rows; then the screens two per commit, paste and Excel import, Suggest l
 6. **"Add a starter line…"** lists each line once, the one for this job's type and size, and leaves out what the project has.
 7. **Suggest links** never offers pipe or fittings an item of another size; D-1623 5 (n)'s "counts half" is replaced.
 
-**Consequences.** Four pushes when the founder says so: the api twice (one migration file a push), the app, infra.
+**Consequences.** Pushes when the founder says so, one migration file each: the api three times (the third since D-1626), the app, infra.
 MCP impact: changed tool (`general_requirement` takes `weeks_of`).
 
 ### D-1625 — The Bid Form's export: two copies, in the Export dialog that is already there
@@ -45820,8 +45820,10 @@ go stale the moment a quantity, a crew or a rate moves, and something has to not
    stage's own days (P-19, C20 and C21 as adopted in D-1624 5). Lead time includes the submittal's review. Start-up is
    the first week or weeks. Weather and holidays are a flat allowance per field weeks: no project weather table yet.
 4. **A completion date** works back to the notice to proceed it needs.
-5. **General requirements read it only when asked.** "Use these weeks" writes the schedule's total, field and earthwork
-   weeks into the project's duration, as one change. Nothing moves the price on its own.
+5. **General requirements read it only when asked.** "Use these weeks" writes the schedule's field, start-up
+   and close-out weeks into the project's duration, as one change with one undo. Nothing moves the price on its own.
+   Earthwork weeks are not written yet: which activities count as earthwork is the founder's to say. Until then dust
+   control keeps D-1618's rule for a job with no schedule (field weeks on a site job, typed weeks on any other).
 6. Reading takes the project, writing takes Edit estimates, share guests see nothing. A duplicated project keeps its
    schedule settings.
 
