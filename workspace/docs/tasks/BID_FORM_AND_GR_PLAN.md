@@ -14,7 +14,7 @@ data drafts), section 13 (the workbooks' check) and appendices A and B (the rule
 
 **Where the answers stand.** P-1 to P-7, P-9 to P-11, P-13 to P-18, P-20 and P-22 to P-26 are answered yes as
 recommended; P-8 is yes on one condition (the audit in §19 is read before the migration is written); P-12 is yes with
-fix 7; **P-19 stays open** until the founder reads §20 (the trial) and the proposals in §5.2 and §5.3; P-21's order is
+fix 7; **P-19 is adopted as proposed** (§5.2 crews C20, §5.3 overlaps C21; D-1624 5, 2027-01-02); P-21's order is
 changed (§14). The answers become `D-NNNN` entries when piece A1 starts, not before. **§18 lists every section this
 revision changed**, §19 is the sheet audit (D1), §20 the schedule trial (D2).
 
@@ -704,7 +704,7 @@ duration ÷ direct cost scheduled, shown as "based on 62% of direct cost". Activ
 max(longest single line's days, Σ line days ÷ `n`). Every duration carries its source (production, hours, typed,
 default, override) and can be typed over, marked and reset.
 
-**Crews per activity (C20, proposed; P-19 stays open until the founder reads this and §20).** One crew per trade
+**Crews per activity (C20, adopted 2027-01-02, D-1624 5).** One crew per trade
 makes the duration linear in the job's size: [P] labor hours of electrical rough-in at a crew of 4 is [P]
 working days, which no electrical contractor would staff that way. Proposed sizing rule, applied in this order,
 every result shown and typed over per activity:
@@ -742,7 +742,7 @@ its parent's; a node with none up the tree reads "No stage: set one" and its lin
 coverage). Workspace settings › Schedule rules edits the rows. **Other systems:** one rule table per template, by the same pattern; the drafts are kept with
 appendix A.
 
-**Default lags (P-19, open):** the first plan had a stage that follows overlap by a fixed −5 working days. **The
+**Default lags (P-19, adopted 2027-01-02):** the first plan had a stage that follows overlap by a fixed −5 working days. **The
 founder's point stands: 5 days is near end-to-end on a large job** (8% of a 60-day predecessor) and too much on a
 small one. **Proposed (C21):** `overlap = −clamp(round([P] × predecessor's days), 5, 15)` working days: a quarter
 of the predecessor's duration, at least the rule's 5 days, at most 3 weeks; a rule of 0 stays 0 (rough-in →
@@ -1372,7 +1372,7 @@ original wording with the answer in the last column.
 | P-16 | E2 PDF import through Extract Schedule's route and meter (group `schedule`) | yes | a new AI tool and group (migration) | yes |
 | P-17 | the Gantt drawn by the app in SVG | yes | `frappe-gantt` (MIT) with fake dates | yes |
 | P-18 | stage lists and scope rules as bucket releases seeded per workspace by node id | yes | runtime reads with overrides | yes |
-| P-19 | default lags: stage overlap −5 working days, rough-in → drywall 0, trim after paint 0, phase overlap 2 weeks, start-up 1, close-out 3, absorb [P], float 2 | yes | state others | **open:** C20 crews (§5.2) and C21 overlaps (§5.3) proposed; the trial is §20; phases corrected (§5.4) |
+| P-19 | default lags: stage overlap −5 working days, rough-in → drywall 0, trim after paint 0, phase overlap 2 weeks, start-up 1, close-out 3, absorb [P], float 2 | yes | state others | **adopted 2027-01-02 (D-1624 5):** C20 crews (§5.2) and C21 overlaps (§5.3); the trial is §20; phases corrected (§5.4) |
 | P-20 | weather: the project's weather table when a start date exists, else 1 lost day per 4 field weeks plus holidays | yes | none until typed | yes |
 | P-21 | order: D-1577, A1, B, G, H1, H2, E, F, A14 | yes | the Schedule after import | **changed:** D-1577; A1; B with E1, E3, its read tool and link kinds; G; H1; H2; the rest of E; the rest of F; A14; each read tool with its piece |
 | P-22 | A14 built as the last piece | yes (4 h) | drop it | yes |

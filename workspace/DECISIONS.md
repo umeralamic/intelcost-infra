@@ -45236,7 +45236,7 @@ any apply.
 **Area:** Process
 
 **Decision.** To save clock time without dropping a check: (1) screens are grouped into fewer commits; I choose the
-grouping (step d: d2 + d3 as app `edd55e63`, d4 + d5 as `677ea9fc`); one commit per piece stays for anything
+grouping (step d: d2 + d3 as app `69676b03`, d4 + d5 as `cb85fa95`); one commit per piece stays for anything
 that changes a calculation, the api or the database; (2) the quantity table runs once per lettered step, after its
 last commit, not after every commit; (3) every check still runs before a step is reported done, and the report per
 lettered step stays; (4) after step d, while step e's checks run, one full cycle of each gate is timed on this machine
@@ -45245,7 +45245,7 @@ table drive by drive, migration-proof, the wait for founder-active), for a table
 would cut them without dropping or loosening any check, and the minutes each change would save. Nothing in a gate
 script or hook changes until he says yes (D-1563).
 
-**Consequences.** Step d is three app commits (d1 `ecc5b8c`, d2 + d3 `edd55e63`, d4 + d5 `677ea9fc`) and one quantity-table run.
+**Consequences.** Step d is three app commits (d1 `1272688`, d2 + d3 `69676b03`, d4 + d5 `cb85fa95`) and one quantity-table run.
 The gate-timing table is owed with the step e report.
 
 ### D-1599 — Step d's words: the package tab's column is "Status" (was "State"), a staff share reads "Time · 25% of full time", and "Driver" stays the column's and the dialog's word until the founder picks the rename, because "Basis" already names a production basis in Estimating
@@ -45301,7 +45301,7 @@ view open on a flagged workspace. MCP impact: none.
 
 ### D-1602 — First enable makes a starter line only for the templates on for the job's type and the base bid's direct cost band; a template with an off reason starts off, a band percent is resolved from the table, and a template may name its line
 
-**Status:** decided 2027-01-01. Built in F59 d6 (app `e2b030a2`), for the load into the founder's bench workspace.
+**Status:** decided 2027-01-01. Built in F59 d6 (app `e31ceccb`), for the load into the founder's bench workspace.
 **Area:** Estimating
 
 **Decision.** Plan §7.5's "on by default" column says for which job types and sizes a starter is on. A template's
@@ -45393,7 +45393,7 @@ production basis (`ComponentDialog.tsx`), the quantity driver's own basis select
 (`DriverDialog.tsx`, sheets / gross SF / hardscape SF / labor hours / typed), the project attribute "Labor Pricing
 Basis" and the Excel export's Equipment sheet column, beside the wage calculator's basis segment. So the column is
 "Priced by" (`GR_DRIVER_WORD`, one constant), the row menu's entry is "Priced by…" and the dialog's title carries the
-same word; the grid's write verb reads "save how the line is priced". "State" is already "Status" (d1, `ecc5b8c`,
+same word; the grid's write verb reads "save how the line is priced". "State" is already "Status" (d1, `1272688`,
 D-1599); a share already reads "Time · 25% of full time". Comments and identifiers keep "driver": the word changes
 for people, not for the code.
 
@@ -45752,3 +45752,78 @@ list too, so a copy's bid total was lower than the original's by their amount.
 **Consequences.** Build order: the migration and the api; the module in the grid; the runner to the cent; the quantity
 table's rows; then the screens two per commit, paste and Excel import, Suggest links. MCP impact: none yet
 (`get_bid_form` and its change kinds follow the screens).
+
+### D-1624 — The founder's answers of 2027-01-02: the unpushed history, the weeks, the gates, and in-lieu alternates
+
+**Status:** accepted by the founder 2027-01-02.
+**Area:** Process; General requirements; Bid Form; Gates
+
+**Decision.**
+1. **D-1619 is carried out.** The unpushed commits of the api, the app and infra are rewritten so none holds a figure of
+   the founder's, in a file or a message. The quantity table's general requirement rows use invented figures, marked
+   "test figures, not a starter set", each job worked by hand. What was his lives in the private reference folder. Each
+   repo as it stood is kept as a bundle outside the repos, deleted once the push has gone.
+2. **D-1618 is accepted as proposed.** A time line may run on the field weeks or the earthwork weeks
+   (`params.weeks_of`); absent, it runs on all the priced weeks as before. Hauls and daily cleaning run on field weeks.
+   Dust control runs on the schedule's earthwork weeks. Until there is a schedule it runs on the field weeks on a site
+   job, and on any other job it waits for weeks typed on the line. The job type is the one saved on the project.
+   An alternate's line runs on the weeks the alternate adds. Lines already in a project change only by Reset to starter.
+3. **Gates.** The two gates of an app or api check run side by side, and the api's check reads its exit codes the same
+   way. Reusing a check's pass in the commit waits: the folder holding the pass is not on the hook's guard list yet,
+   and adding it is a hook change that needs its own yes. The eslint cache and the third proposal are not taken.
+4. **The quantity table fails on an empty run** of the D-1596 and D-1613 drives.
+5. **Plan P-19:** the crews (C20) and the overlaps (C21) are adopted as proposed.
+6. **"Add a starter line…"** lists each line once, the one for this job's type and size, and leaves out what the project has.
+7. **Suggest links** never offers pipe or fittings an item of another size; D-1623 5 (n)'s "counts half" is replaced.
+
+**Consequences.** Four pushes when the founder says so: the api twice (one migration file a push), the app, infra.
+MCP impact: changed tool (`general_requirement` takes `weeks_of`).
+
+### D-1625 — The Bid Form's export: two copies, in the Export dialog that is already there
+
+**Status:** built under the founder's item 18 of 2027-01-02 ("Export (piece G), Excel only"); his review follows.
+**Area:** Bid Form; Export
+
+**Context.** The form goes to the owner. What the estimator checks it with must never go along by mistake.
+
+**Decision.**
+1. The Export dialog's first choice becomes what to export: the estimate, the bid form's owner's copy, or its working
+   copy. On the Bid Form tab the owner's copy is preselected. No new button (D-1425).
+2. **The owner's copy** is one sheet: number, description, quantity, unit, unit price, amount, the section totals and the
+   bid total. It holds nothing of the takeoff, no cost and no markup.
+3. **The working copy** adds the takeoff quantity, its difference from the bid quantity, what is spread in and the flags,
+   with a sheet of the lines behind each item and the tie-out.
+4. Amounts and totals are live formulas that round as the screen does. A form that does not tie, or has an open item,
+   says so in its first rows.
+5. A deductive alternate's markup lines under its items are negative, like its items. The screen showed them positive.
+
+**Consequences.** PDF is not built. MCP impact: none.
+
+### D-1626 — F61 Schedule begins (plan piece H1): worked out when it is read, never stored
+
+**Status:** building, behind the `schedule` flag (off for every workspace by default), under the founder's item 19 of
+2027-01-02. His review follows.
+**Area:** Schedule; Data model
+
+**Context.** The plan gave the Schedule nine tables, with the computed activities and dates stored in them. Stored dates
+go stale the moment a quantity, a crew or a rate moves, and something has to notice and recompute them.
+
+**Decision.**
+1. **Nothing computed is stored.** Activities, durations and dates are worked out from the estimate each time the tab is
+   read, by one pure module (`src/lib/schedule/schedule.ts`, no network and no React). Three tables rather than nine:
+   `project_schedule` (the settings and the estimator's own changes, one row a project with a revision),
+   `workspace_stage` (the stage list) and `workspace_stage_rule` (which scope goes to which stage).
+2. **The stage list, the scope rules and the lead times are data.** They are rows of a workspace, loaded on the bench only
+   and kept in the private reference folder. Without them the tab says it has no stage list. Test rows use invented ones.
+3. **Durations:** a line's crew days are its hours over its crew's hours a day. Lines on several crews take the sum of
+   their days over the crews. Overlap is a share of the stage before, at least the rule's days, never more than that
+   stage's own days (P-19, C20 and C21 as adopted in D-1624 5). Lead time includes the submittal's review. Start-up is
+   the first week or weeks. Weather and holidays are a flat allowance per field weeks: no project weather table yet.
+4. **A completion date** works back to the notice to proceed it needs.
+5. **General requirements read it only when asked.** "Use these weeks" writes the schedule's total, field and earthwork
+   weeks into the project's duration, as one change. Nothing moves the price on its own.
+6. Reading takes the project, writing takes Edit estimates, share guests see nothing. A duplicated project keeps its
+   schedule settings.
+
+**Consequences.** One migration, schema only. Still to come: the runner and `get_schedule`, a settings page for the
+rules, the weeks an alternate adds, and project weather. MCP impact: none yet.
