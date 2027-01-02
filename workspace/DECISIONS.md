@@ -45829,3 +45829,33 @@ go stale the moment a quantity, a crew or a rate moves, and something has to not
 
 **Consequences.** One migration, schema only. Still to come: the runner and `get_schedule`, a settings page for the
 rules, the weeks an alternate adds, and project weather. MCP impact: none yet.
+
+### D-1627 — The founder's answers of 2027-01-02 (second report): pushes, dust control, in-lieu, the duplicate fix, the next work
+
+**Status:** accepted by the founder 2027-01-02.
+**Area:** Process; Gates; General requirements; Bid Form; Schedule
+
+**Decision.**
+1. **The hook** refuses any call that names a folder of check or gate passes (`.private/app-apply`, `api-apply`,
+   `gate-pass`) or the variable that moves one. The quantity table's and the migration proof's stamps sit in `gate-pass`,
+   so the pattern covers them. Then a commit may reuse a check's pass for lint and typecheck (D-1624 3).
+2. **Dust control** runs on the weeks of the stages marked "counts for dust control", a yes or no on each row of the
+   workspace's stage list. Yes at the start: site clearing and demolition, earthwork (excavation, grading, fill),
+   underground utility trenching, the base course under paving. No: erosion control, shoring, deep foundations. A week
+   counts once however many of those stages run in it.
+3. **In-lieu alternates.** The base work an alternate replaces is ticked by bid item or line, each with a replaced quantity
+   (all of it unless typed). The net is all-in under both markup settings: the same markups on the alternate and on the
+   base work it replaces. It is never added to the bid total.
+4. **The duplicated project's pay items** are fixed alone, in one commit that can be picked onto main. The gates refuse a
+   branch other than `umer-dev`, so the commit is on `umer-dev`.
+5. **The pushes.** A dump of the bench database first, kept in `.private/dumps`. The api goes out in one push rather than
+   three: its three unpushed migrations are folded into one file under the last one's revision id, as the api's own rule
+   asks. Proving each of the three alone would have meant stepping the bench back twice, which drops the Bid Form's tables
+   while the founder is using them. The commits themselves are unchanged.
+6. **Schedule cases.** Shortest takes the low end of each lead time, Baseline the typical, Longest the high end plus the
+   allowances, with the named delays on top. The weather and holiday allowance is a bar of its own at the end of the chart.
+7. **A haul line** reads as hauls at the price of one haul ("5 hauls x 550.00"), the figure a quote gives.
+8. **The Bid Form's line picker** is one component in three places (a bid item's "Add lines…", "Not on the bid form" and
+   "Base work it replaces…"), with the estimate's own Group by and Add filter.
+
+**Consequences.** MCP impact: to be named with each piece.
