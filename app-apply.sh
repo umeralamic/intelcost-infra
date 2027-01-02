@@ -98,8 +98,10 @@ if [ "$mode" = check ]; then
   [ -d "$link/typescript" ] || die "could not link the app's node_modules into $scratch"
 
   printf 'app-apply: checking %s staged file(s), %s removal(s) in %s\n' "${#files[@]}" "${#removes[@]}" "$scratch"
-  (cd "$scratch" && npx tsc -b --noEmit)
-  tsc_exit=$?
+  # tsc and eslint at the same time: both only read the scratch copy. Each one's output is kept and printed whole, and
+  # each exit code is read from its own process.
+  (cd "$scratch" && exec npx tsc -b --noEmit) >"$scratch/.tsc.log" 2>&1 &
+  tsc_pid=$!
   lintable=()
   for f in ${files[@]+"${files[@]}"}; do case "$f" in src/*.ts | src/*.tsx | src/*.js | src/*.jsx | src/*.mjs) lintable+=("$f") ;; esac; done
   lint_exit=0
@@ -107,6 +109,9 @@ if [ "$mode" = check ]; then
     (cd "$scratch" && npx eslint "${lintable[@]}")
     lint_exit=$?
   fi
+  wait "$tsc_pid"
+  tsc_exit=$?
+  cat "$scratch/.tsc.log"
   printf 'CHECK tsc=%s eslint=%s files=%s removes=%s\n' "$tsc_exit" "$lint_exit" "${#files[@]}" "${#removes[@]}"
   [ "$tsc_exit" = 0 ] && [ "$lint_exit" = 0 ] || die "the staged change does not pass (tsc=$tsc_exit eslint=$lint_exit): fix it in the stage and check again"
   [ "$(key_now)" = "$key" ] || die "the app or the stage changed while it was checked: check again"

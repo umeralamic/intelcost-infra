@@ -143,6 +143,31 @@ gate() {
   [ "$rc" -eq 0 ] || die "gate $name exited $rc: no pass stamp, no commit"
 }
 
+# gate_pair <name1> <npm script1> <name2> <npm script2>: two read-only gates at the same time, each one's output kept
+# and printed whole, each exit code read from its own process. Both are waited for; either one non-zero stops the run.
+gate_pair() {
+  local log1 log2 p1 p2 r1 r2
+  log1=$(mktemp)
+  log2=$(mktemp)
+  echo "== gates $1 and $3 at the same time: npm run $2, npm run $4"
+  npm run "$2" >"$log1" 2>&1 &
+  p1=$!
+  npm run "$4" >"$log2" 2>&1 &
+  p2=$!
+  wait "$p1"
+  r1=$?
+  wait "$p2"
+  r2=$?
+  cat "$log1"
+  echo "== gate $1: exit $r1"
+  cat "$log2"
+  echo "== gate $3: exit $r2"
+  rm -f "$log1" "$log2"
+  summary="$summary $1=$r1 $3=$r2"
+  [ "$r1" -eq 0 ] || die "gate $1 exited $r1: no pass stamp, no commit"
+  [ "$r2" -eq 0 ] || die "gate $3 exited $r2: no pass stamp, no commit"
+}
+
 # ---- the infra gate (D-1381) ------------------------------------------------------------------------------
 infra_sh() { # bash -n of every tracked *.sh
   local f n=0 bad=0
@@ -326,8 +351,7 @@ elif [ "$repo_kind" = market ]; then
   gate build npm run build
 elif [ "$repo_kind" = app ]; then
   gate round_dots npm run check:round-dots
-  gate lint npm run lint
-  gate typecheck npm run typecheck
+  gate_pair lint lint typecheck typecheck
   gate build npm run build
 elif command -v poetry >/dev/null 2>&1; then
   gate ruff_check poetry run ruff check .

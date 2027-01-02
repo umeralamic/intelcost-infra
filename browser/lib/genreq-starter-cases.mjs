@@ -53,10 +53,30 @@ export const GENREQ_RULE_CASES = [
   { id: "gr-wage-cleaning-burden", driver: time({ staff: [{ role: "Laborer", share: 0.1, price_key: "laborer" }] }), ctx: { weeks: 14, wages: WAGES_LABORER, burden: 0.4 }, expect: { laborCost: 1680, laborBurden: 672 } },
   // A superintendent beside the laborer: the line is still staff (its hours are supervision) and the words name the laborer's rate.
   { id: "gr-wage-mixed-staff", driver: time({ staff: [{ role: "Superintendent", share: 1, weekly_cost: 2600 }, { role: "Laborer", share: 0.1, price_key: "laborer" }] }), ctx: { weeks: 14, wages: WAGES_LABORER }, expect: { laborCost: 36400 + 1680, staff: true } },
+
+  // D-1618, the part of the job a time line runs on: 18 priced weeks, 14 of them in the field, a hauler at 110.00 a week.
+  // Field weeks: 14 × 110.00 = 1,540.00.
+  { id: "gr-weeks-of-field", driver: time({ rate: 110, rate_unit: "week", weeks_of: "field" }), ctx: { weeks: 18, fieldWeeks: 14, costKind: "other" }, expect: { state: "calculated", quantity: 14, otherCost: 1540, itemCost: 1540, words: "Time · 110.00/wk · field weeks" } },
+  // Without it, all the priced weeks: 18 × 110.00 = 1,980.00.
+  { id: "gr-weeks-of-absent", driver: time({ rate: 110, rate_unit: "week" }), ctx: { weeks: 18, fieldWeeks: 14, costKind: "other" }, expect: { quantity: 18, itemCost: 1980, words: "Time · 110.00/wk" } },
+  // A laborer's share on field weeks: 14 × 40 h × 0.1 × 30.00 = 1,680.00.
+  { id: "gr-weeks-of-field-crew", driver: time({ staff: [{ role: "Laborer", share: 0.1, price_key: "laborer" }], weeks_of: "field" }), ctx: { weeks: 18, fieldWeeks: 14, wages: WAGES_LABORER }, expect: { quantity: 14, laborCost: 1680, manHours: 56, staff: false } },
+  // No field weeks typed: the line waits, never a priced 0.
+  { id: "gr-weeks-of-field-none", driver: time({ rate: 110, rate_unit: "week", weeks_of: "field" }), ctx: { weeks: null, fieldWeeks: null }, expect: { state: "needs_duration", note: "needs a duration", itemCost: 0 } },
+  // Earthwork on a site job with no schedule: the field weeks, 14 × 110.00 = 1,540.00.
+  { id: "gr-weeks-of-earthwork-site", driver: time({ rate: 110, rate_unit: "week", weeks_of: "earthwork" }), ctx: { weeks: 18, fieldWeeks: 14, jobType: "site_utilities" }, expect: { state: "calculated", quantity: 14, equipmentCost: 1540, itemCost: 1540, words: "Time · 110.00/wk · earthwork weeks" } },
+  // On a general contractor job it waits for the weeks; typed on the line, 6 × 110.00 = 660.00.
+  { id: "gr-weeks-of-earthwork-gc", driver: time({ rate: 110, rate_unit: "week", weeks_of: "earthwork" }), ctx: { weeks: 18, fieldWeeks: 14, jobType: "gc_all_trades" }, expect: { state: "needs_basis", note: "needs the earthwork weeks", quantity: 0, itemCost: 0 } },
+  { id: "gr-weeks-of-earthwork-gc-typed", driver: time({ rate: 110, rate_unit: "week", weeks_of: "earthwork", weeks: 6 }), ctx: { weeks: 18, fieldWeeks: 14, jobType: "gc_all_trades" }, expect: { state: "calculated", quantity: 6, itemCost: 660, words: "Time · 110.00/wk" } },
+  // With a schedule its earthwork weeks win on any job: 5 × 110.00 = 550.00.
+  { id: "gr-weeks-of-earthwork-schedule", driver: time({ rate: 110, rate_unit: "week", weeks_of: "earthwork" }), ctx: { weeks: 18, fieldWeeks: 14, earthworkWeeks: 5, jobType: "site_utilities" }, expect: { quantity: 5, itemCost: 550 } },
+  // The scope's three figures: the base bid's, and an alternate's added weeks standing for all its time.
+  { id: "gr-scope-time-base", kind: "scope", duration: { field_weeks: "14", startup_weeks: 1, closeout_weeks: 3, float_weeks: 2 }, expect: { weeks: 18, fieldWeeks: 14, earthworkWeeks: null } },
+  { id: "gr-scope-time-alternate", kind: "scope", duration: { field_weeks: 14, startup_weeks: 1, closeout_weeks: 3, float_weeks: 2 }, alternate: { weeks_added: 3 }, expect: { weeks: 3, fieldWeeks: 3, earthworkWeeks: null } },
 ];
 
 /** One starter job (D-1612): `starterLinesFor` over the fixture's templates at the job type and cost, every on line priced
- *  by the engine at 14 weeks, a 40-hour week, 2,000 production labor hours, 40 sheets, 10,000 gross SF and 80,000.00 of
+ *  by the engine at 14 weeks, 10 of them in the field (D-1618), a 40-hour week, 2,000 production labor hours, 40 sheets, 10,000 gross SF and 80,000.00 of
  *  direct labor; the band percents from RATES. */
 const job = (id, jobType, bandCost, wages, expect) => ({
   id,
@@ -65,7 +85,7 @@ const job = (id, jobType, bandCost, wages, expect) => ({
   rates: RATES,
   jobType,
   bandCost,
-  ctx: { weeks: 14, weekHours: 40, directCost: bandCost, directLabor: 80000, laborHours: 2000, sheetCount: 40, grossSf: 10000, prices: STARTER_PRICES, wages },
+  ctx: { weeks: 14, fieldWeeks: 10, jobType, weekHours: 40, directCost: bandCost, directLabor: 80000, laborHours: 2000, sheetCount: 40, grossSf: 10000, prices: STARTER_PRICES, wages },
   expect,
 });
 
@@ -76,19 +96,19 @@ export const STARTER_CASES = [
   // Labor: superintendent 14 × 0.4 × 2,600 = 14,560.00 + project manager 9,520.00 + mobilization 50 × 41 = 2,050.00 + punch
   // list 60 × 41 = 2,460.00 = 28,590.00. Equipment 1,120.00. Material 120.00. Subcontract: final clean 10,000 × 0.25 = 2,500.00
   // + survey 1,800.00 = 4,300.00. Other: fees 800 + permits 1.2% = 2,400 + plan review 0.6% = 1,200 + tools 1,600 + dumpsters
-  // 2,800 = 8,800.00. Total 42,930.00. Waiting: concrete testing.
-  job("gr-starters-gc-200k", "gc_all_trades", 200000, {}, { made: 16, on: 14, off: 2, calculated: 12, waiting: 1, inBid: 1, itemCost: 42930, laborCost: 28590, equipmentCost: 1120, materialCost: 120, subcontractCost: 4300, otherCost: 8800 }),
+  // 10 field weeks × 200 = 2,000 = 8,000.00. Total 42,130.00. Waiting: concrete testing.
+  job("gr-starters-gc-200k", "gc_all_trades", 200000, {}, { made: 16, on: 14, off: 2, calculated: 12, waiting: 1, inBid: 1, itemCost: 42130, laborCost: 28590, equipmentCost: 1120, materialCost: 120, subcontractCost: 4300, otherCost: 8000 }),
   // General contractor, 400,000.00, wage set laborer 30.00 and carpenter 42.00: 18 made, 16 on, 2 off. Labor: superintendent
-  // 14 × 0.8 × 2,600 = 29,120 + 9,520 + cleaning 14 × 40 × 0.1 × 30 = 1,680 + mobilization 1,500 + punch list 60 × 42 = 2,520 =
-  // 44,340.00. Equipment 1,120 + field office 300 ÷ 4 × 14 = 1,050 = 2,170.00. Other: 800 + permits 0.8% = 3,200 + plan review
-  // 0.4% = 1,600 + 1,600 + 2,800 = 10,000.00. Total 60,930.00.
-  job("gr-starters-gc-400k", "gc_all_trades", 400000, WAGES_BOTH, { made: 18, on: 16, off: 2, calculated: 14, waiting: 1, inBid: 1, itemCost: 60930, laborCost: 44340, equipmentCost: 2170, materialCost: 120, subcontractCost: 4300, otherCost: 10000 }),
+  // 14 × 0.8 × 2,600 = 29,120 + 9,520 + cleaning 10 field weeks × 40 × 0.1 × 30 = 1,200 + mobilization 1,500 + punch list 60 × 42 = 2,520 =
+  // 43,860.00. Equipment 1,120 + field office 300 ÷ 4 × 14 = 1,050 = 2,170.00. Other: 800 + permits 0.8% = 3,200 + plan review
+  // 0.4% = 1,600 + 1,600 + 2,000 = 9,200.00. Total 59,650.00.
+  job("gr-starters-gc-400k", "gc_all_trades", 400000, WAGES_BOTH, { made: 18, on: 16, off: 2, calculated: 14, waiting: 1, inBid: 1, itemCost: 59650, laborCost: 43860, equipmentCost: 2170, materialCost: 120, subcontractCost: 4300, otherCost: 9200 }),
   // Site and utilities, 410,000.00, wage set laborer 30.00: 13 made, 12 on, 1 off. Labor: superintendent 14 × 0.3 × 2,600 =
-  // 10,920 + 9,520 + 1,500 = 21,940.00. Equipment 1,120 + water truck 14 × 500 = 7,000 = 8,120.00. Subcontract: survey 1,800.00.
-  // Other: 800 + tools 1,600 + printing 40 × 2 × 5 = 400 + permits at the site band's 0% = 2,800.00. Total 34,780.00.
-  job("gr-starters-site-410k", "site_utilities", 410000, WAGES_LABORER, { made: 13, on: 12, off: 1, calculated: 10, waiting: 1, inBid: 1, itemCost: 34780, laborCost: 21940, equipmentCost: 8120, materialCost: 120, subcontractCost: 1800, otherCost: 2800 }),
-  // Residential, 300,000.00, wage set laborer 30.00 and carpenter 42.00: 13 made, 12 on, 1 off. Labor 10,920 + 9,520 + 1,680 +
-  // 1,500 + 2,520 = 26,140.00. Subcontract: final clean 2,500.00. Other: 800 + permits at the template's own 1.5% (no
-  // residential band) = 4,500 + 1,600 + 2,800 = 9,700.00. Total 39,580.00. Nothing waiting.
-  job("gr-starters-residential-300k", "residential", 300000, WAGES_BOTH, { made: 13, on: 12, off: 1, calculated: 11, waiting: 0, inBid: 1, itemCost: 39580, laborCost: 26140, equipmentCost: 1120, materialCost: 120, subcontractCost: 2500, otherCost: 9700 }),
+  // 10,920 + 9,520 + 1,500 = 21,940.00. Equipment 1,120 + water truck 10 field weeks × 500 = 5,000 = 6,120.00. Subcontract: survey 1,800.00.
+  // Other: 800 + tools 1,600 + printing 40 × 2 × 5 = 400 + permits at the site band's 0% = 2,800.00. Total 32,780.00.
+  job("gr-starters-site-410k", "site_utilities", 410000, WAGES_LABORER, { made: 13, on: 12, off: 1, calculated: 10, waiting: 1, inBid: 1, itemCost: 32780, laborCost: 21940, equipmentCost: 6120, materialCost: 120, subcontractCost: 1800, otherCost: 2800 }),
+  // Residential, 300,000.00, wage set laborer 30.00 and carpenter 42.00: 13 made, 12 on, 1 off. Labor 10,920 + 9,520 + 1,200 +
+  // 1,500 + 2,520 = 25,660.00. Subcontract: final clean 2,500.00. Other: 800 + permits at the template's own 1.5% (no
+  // residential band) = 4,500 + 1,600 + 2,000 = 8,900.00. Total 38,300.00. Nothing waiting.
+  job("gr-starters-residential-300k", "residential", 300000, WAGES_BOTH, { made: 13, on: 12, off: 1, calculated: 11, waiting: 0, inBid: 1, itemCost: 38300, laborCost: 25660, equipmentCost: 1120, materialCost: 120, subcontractCost: 2500, otherCost: 8900 }),
 ];

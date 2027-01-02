@@ -37,7 +37,12 @@ The rows:
   driver without a basis (`invalid_arguments`); a time scope package the project has not (`not_found`); a plain manual
   line (`not_general_requirement`). Nothing is left awaiting review: the app's list is empty and every set reads
   undone.
-- The throwaways are removed and the flag forgets the workspace.
+- The Bid Form over MCP (F60, plan §10 B), on the same throwaway, its own flag named for it: `get_bid_form` off, not
+  started, then started; a bid item proposed, accepted (source ai) and undone; the time line (7,000.00) put on it,
+  its figures the runner's: cost 7,000.00, one line, and undone back to spread; an update of one field alone; and the
+  refusals (off, not started, an unknown section, a taken number, a heading or an unknown item as a link's target, left
+  out with no reason, a field the form has not, a target on a bid item).
+- The throwaways are removed and the flags forget the workspace.
 
 The runner window (12 computed estimates a minute per connection, D-1574 7) is a product limit these rows reach:
 a read whose `computed_note` names it is waited out once for the window to turn, as an AI app does, and the summary
@@ -72,13 +77,14 @@ CLIENT = "QT general requirements "
 EMAIL_PREFIX = "fx.qtgenreq."
 WORKSPACE_PREFIX = "fx.qt-genreq."
 FLAG_KEY = "general_requirements"
+BID_FLAG_KEY = "bid_form"
 
 
 def err(line: str) -> None:
     print(line, file=sys.stderr, flush=True)
 
 
-async def flag_workspace(workspace_id: int, on: bool) -> None:
+async def flag_workspace(workspace_id: int, on: bool, key: str = FLAG_KEY) -> None:
     """The flag names the throwaway workspace (on) or forgets it (off): one element of the array, no other's."""
     from sqlalchemy import func, select, update
 
@@ -86,10 +92,10 @@ async def flag_workspace(workspace_id: int, on: bool) -> None:
     from app.features.flag.models import FeatureFlag
 
     async with SessionFactory() as session:
-        flag_id = await session.scalar(select(FeatureFlag.id).where(FeatureFlag.key == FLAG_KEY))
+        flag_id = await session.scalar(select(FeatureFlag.id).where(FeatureFlag.key == key))
         if flag_id is None:
             if on:
-                session.add(FeatureFlag(key=FLAG_KEY, description="General requirements (F59)", enabled_globally=False, enabled_for_workspace_ids=[workspace_id]))
+                session.add(FeatureFlag(key=key, description="General requirements (F59)" if key == FLAG_KEY else "Bid Form (F60)", enabled_globally=False, enabled_for_workspace_ids=[workspace_id]))
         else:
             change = func.array_append if on else func.array_remove
             await session.execute(
@@ -121,6 +127,7 @@ async def remove(workspace_uuids: list[str], emails: list[str], client_ids: list
     for ws_id, _ws_uuid, name in found:
         if name.startswith(WORKSPACE_PREFIX):
             await flag_workspace(ws_id, False)
+            await flag_workspace(ws_id, False, BID_FLAG_KEY)
     async with SessionFactory() as session:
         for ws_id, ws_uuid, name in found:
             if not name.startswith(WORKSPACE_PREFIX):
@@ -329,16 +336,16 @@ async def run(out: Any) -> int:
                 await asyncio.sleep(pause)
             raise RuntimeError(f"{name}: unreachable")
 
-        async def read() -> dict[str, Any]:
+        async def read(name: str = "get_general_requirements") -> dict[str, Any]:
             """The general requirements read with the engine's figures. The runner window (12 computed estimates a
             minute per connection, D-1574 7: a read spends one, a preview two) is a product limit these rows reach
             (ten reads, two previews and a summary in under a minute): a read whose `computed_note` names it is
             waited out once for the window to turn, as an AI app does; the wait is counted in the summary."""
             nonlocal waited
             for attempt in (1, 2):
-                data, refused = await tool("get_general_requirements", {"project": project})
+                data, refused = await tool(name, {"project": project})
                 if refused is not None:
-                    raise RuntimeError(f"get_general_requirements refused {refused}")
+                    raise RuntimeError(f"{name} refused {refused}")
                 note = str(data.get("computed_note") or "")
                 if "computed estimates" not in note or attempt == 2:
                     return data
@@ -346,7 +353,7 @@ async def run(out: Any) -> int:
                 pause = min(65, max(1, int(found.group(1)) if found else 60)) + 1
                 waited += pause
                 await asyncio.sleep(pause)
-            raise RuntimeError("get_general_requirements: unreachable")
+            raise RuntimeError(f"{name}: unreachable")
 
         def line_of(data: dict[str, Any], item_uuid: str) -> dict[str, Any]:
             return next((x for x in data.get("lines") or [] if x.get("item_uuid") == item_uuid), {})
@@ -511,9 +518,79 @@ async def run(out: Any) -> int:
         ):
             data, refused = await propose("QT refused", changes)
             check(rid, refused, want)
+        # D (F60): the Bid Form read and changed. The time line is 14 weeks × 500.00 = 7,000.00.
+        def bid_item(**fields: Any) -> dict[str, Any]:
+            return {"kind": "bid_item", "payload": {"op": "create", "fields": fields}}
+
+        def bid_link(target: str, **payload: Any) -> dict[str, Any]:
+            return {"kind": "bid_link", "target": target, "payload": payload}
+
+        data, refused = await tool("get_bid_form", {"project": project})
+        check("bidform-mcp-not-available", (refused, data.get("available")), (None, False))
+        data, refused = await propose("QT bid form off", [bid_link(power_uuid, disposition="spread")])
+        check("bidform-mcp-off-refused", refused, "bid_form_off")
+        await flag_workspace(ws_id, True, BID_FLAG_KEY)
+        data, refused = await tool("get_bid_form", {"project": project})
+        check("bidform-mcp-not-started", (refused, data.get("available"), data.get("started")), (None, True, False))
+        data, refused = await propose("QT bid form not started", [bid_link(power_uuid, disposition="spread")])
+        check("bidform-mcp-not-started-refused", refused, "bid_form_not_started")
+        started = await must("POST", f"{base}/bid-form", 201, json={})
+        section = str(started["sections"][0]["uuid"])
+        b0 = await read("get_bid_form")
+        places = {str(x["item_uuid"]): x["place"] for x in b0.get("not_on_an_item") or []}
+        check("bidform-mcp-read", (b0.get("started"), len(b0.get("sections") or []), b0["sections"][0]["items"], places.get(power_uuid), places.get(plain_uuid), b0.get("computed_note")), (True, 1, [], "spread", "waiting", None))
+
+        data, refused = await propose("QT bid item", [bid_item(section_uuid=section, number="1", description="QT site power", unit="LS", owner_qty=1)])
+        ch = dict((data.get("changes_list") or [{}])[0])
+        check("bidform-mcp-item-proposed", (refused, data.get("status"), ch.get("kind"), ch.get("target"), ch.get("target_label"), ch.get("capability")), (None, "pending", "bid_item", None, "1 · QT site power", "canEditEstimates"))
+        set_e = str(data.get("change_set"))
+        check("bidform-mcp-item-nothing-landed", (await must("GET", f"{base}/bid-form", 200))["items"], [])
+        decided = await decide(set_e, "accept")
+        rows = (await must("GET", f"{base}/bid-form", 200))["items"]
+        check("bidform-mcp-item-landed", (decided["change_set"]["status"], [(x["number"], x["description"], x["unit"], float(x["owner_qty"]), x["source"]) for x in rows]), ("accepted", [("1", "QT site power", "LS", 1.0, "ai")]))
+        item_uuid = str(rows[0]["uuid"])
+
+        data, refused = await propose("QT bid link", [bid_link(power_uuid, bid_item_uuid=item_uuid)])
+        check("bidform-mcp-link-proposed", (refused, data.get("status")), (None, "pending"))
+        set_f = str(data.get("change_set"))
+        review = await must("GET", f"{base}/agent/change-set/{set_f}", 200)
+        row_f = dict(review["changes"][0])
+        check("bidform-mcp-link-review", ((row_f.get("current") or {}).get("where"), (row_f.get("payload") or {}).get("where")), (None, "on bid item 1 · QT site power"))
+        decided = await decide(set_f, "accept")
+        b1 = await read("get_bid_form")
+        on = dict(b1["sections"][0]["items"][0])
+        figures = dict(on.get("computed") or {})
+        check("bidform-mcp-link-landed", (decided["change_set"]["status"], [x["item_uuid"] for x in on.get("lines") or []], figures.get("cost"), figures.get("total") == (b1.get("computed") or {}).get("total"), (b1.get("computed") or {}).get("estimate_total") == (b1.get("computed") or {}).get("total")), ("accepted", [power_uuid], 7000.0, True, True))
+
+        data, refused = await propose("QT bid item unit", [{"kind": "bid_item", "payload": {"op": "update", "bid_item": item_uuid, "fields": {"unit": "EA"}}}])
+        check("bidform-mcp-update-proposed", (refused, data.get("status")), (None, "pending"))
+        set_g = str(data.get("change_set"))
+        await decide(set_g, "accept")
+        row = dict((await must("GET", f"{base}/bid-form", 200))["items"][0])
+        check("bidform-mcp-update-landed", (row["unit"], row["number"], row["description"], float(row["owner_qty"])), ("EA", "1", "QT site power", 1.0))
+        await decide(set_g, "undo")
+        row = dict((await must("GET", f"{base}/bid-form", 200))["items"][0])
+        check("bidform-mcp-update-undone", (row["unit"], row["description"]), ("LS", "QT site power"))
+
+        for rid, changes, want in (
+            ("bidform-mcp-refused-section", [bid_item(section_uuid=str(uuid_module.uuid4()), number="9", description="x")], "not_found"),
+            ("bidform-mcp-refused-number", [bid_item(section_uuid=section, number="1", description="x")], "number_taken"),
+            ("bidform-mcp-refused-field", [bid_item(section_uuid=section, number="9", description="x", price=5)], "invalid_arguments"),
+            ("bidform-mcp-refused-item-target", [{**bid_item(section_uuid=section, number="9"), "target": power_uuid}], "invalid_arguments"),
+            ("bidform-mcp-refused-unknown-item", [bid_link(power_uuid, bid_item_uuid=str(uuid_module.uuid4()))], "not_found"),
+            ("bidform-mcp-refused-no-reason", [bid_link(power_uuid, disposition="left_out")], "invalid_arguments"),
+        ):
+            data, refused = await propose("QT refused", changes)
+            check(rid, refused, want)
+        undone = await decide(set_f, "undo")
+        links = (await must("GET", f"{base}/bid-form", 200))["links"]
+        check("bidform-mcp-link-undone", (undone["change_set"]["status"], links), ("undone", []))
+        undone = await decide(set_e, "undo")
+        check("bidform-mcp-item-undone", (undone["change_set"]["status"], (await must("GET", f"{base}/bid-form", 200))["items"]), ("undone", []))
+
         pending_sets = await must("GET", f"{base}/agent/change-set", 200)  # the app's list: awaiting review
         every_set = await must("GET", f"{base}/agent/change-set", 200, params={"status": "all"})
-        check("genreq-mcp-nothing-pending", ([x["uuid"] for x in pending_sets], sorted(x["status"] for x in every_set)), ([], ["undone"] * 5))
+        check("genreq-mcp-nothing-pending", ([x["uuid"] for x in pending_sets], sorted(x["status"] for x in every_set)), ([], ["undone"] * 8))
     except Exception as exc:  # a setup failure is a failed row set, never a pass
         wrong.append(f"FAIL  genreq-mcp-setup: {type(exc).__name__}: {str(exc)[:300]}")
     finally:

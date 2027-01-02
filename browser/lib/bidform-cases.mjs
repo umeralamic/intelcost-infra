@@ -108,10 +108,52 @@ export const BIDFORM_CASES = [
   { id: "bf-typed-price", items: [item("1", "SF", 100, { typedUnitPrice: 9 })], lines: [line("a", "SF", 100, 800, { link: linked("1") })], expect: { "unit.1": 9, total: 900, "tie.typed": 100, walk: true } },
 ];
 
+// Every form is also written as its two workbooks (D-1625): each formula, read as Excel reads it from the cells it names,
+// gives the figure stored beside it; the form's total is the app's; the owner's copy has one sheet and no word of ours.
+for (const c of BIDFORM_CASES) c.expect.workbook = "";
+
 /** Run in the page: each case through the app's modules, flattened to the keys `expect` names. */
 export const runBidForm = async (cases) => {
   const bf = await import("/src/lib/estimate/bidForm.ts");
   const bs = await import("/src/lib/estimate/bidSummary.ts");
+  const wbm = await import("/src/lib/estimate/bidFormWorkbook.ts");
+  const xf = await import("/src/lib/estimate/exportFormulas.ts");
+  /** What is wrong in a form's workbooks, or "". */
+  const bookFaults = (form, sections, items, lines) => {
+    const bad = [];
+    for (const copy of ["owner", "working"]) {
+      const wb = wbm.buildBidFormWorkbook({ copy, project: "P", currency: "USD", sections, items, form, kindOf: (s) => s.kind, flagsOf: (p) => p.flags.join(","), lines: lines.map((l) => ({ key: l.key, name: l.name, package: "", unit: l.unit, qty: l.qty, place: "", reason: null })), logoRow: false });
+      if (wb.SheetNames.join() !== (copy === "owner" ? "Bid form" : "Bid form,Lines,Tie-out")) bad.push(`${copy}: sheets ${wb.SheetNames}`);
+      for (const name of wb.SheetNames) {
+        const ws = wb.Sheets[name];
+        // A range as its cells, so the reader sees what Excel adds; a cell with a formula is worked out, never read.
+        const wide = (f) => f.replace(/([A-Z]+)(\d+):([A-Z]+)(\d+)/g, (_, a, r1, z, r2) => {
+          const col = (x) => [...x].reduce((t, ch) => t * 26 + ch.charCodeAt(0) - 64, 0);
+          const out = [];
+          for (let c = col(a); c <= col(z); c++) for (let r = +r1; r <= +r2; r++) out.push(`${String.fromCharCode(64 + c)}${r}`);
+          return out.join(",");
+        });
+        const read = (ref) => (ws[ref] === undefined ? 0 : ws[ref].f ? value(ws[ref].f) : ws[ref].t === "n" ? ws[ref].v : 0);
+        const value = (f) => xf.evaluateCellFormula(wide(f), (ref) => read(ref));
+        let formulas = 0;
+        for (const [ref, cell] of Object.entries(ws)) {
+          if (ref.startsWith("!") || !cell.f) continue;
+          formulas += 1;
+          const got = value(cell.f);
+          if (got === null || Math.abs(got - cell.v) >= 0.005) bad.push(`${copy} ${name} ${ref} =${cell.f}: ${got}, stored ${cell.v}`);
+        }
+        const cells = Object.entries(ws).filter(([ref]) => !ref.startsWith("!"));
+        if (formulas === 0) bad.push(`${copy} ${name}: no formula`);
+        if (name === "Bid form") {
+          const at = cells.find(([, c]) => c.v === "Bid form total")?.[0].slice(1);
+          const last = ws[`${copy === "owner" ? "F" : "H"}${at}`];
+          if (!last || Math.abs(last.v - form.total) >= 0.005) bad.push(`${copy}: total ${last?.v}, the form's ${form.total}`);
+        }
+        if (copy === "owner" && cells.some(([, c]) => typeof c.v === "string" && /takeoff|cost|spread|line/i.test(c.v))) bad.push("owner: a word of the takeoff");
+      }
+    }
+    return bad.join(" | ");
+  };
   const cost = (x) => ({ labor: x, material: 0, equipment: 0, subcontract: 0, disposal: 0, item: x });
   return cases.map((c) => {
     const lines = c.lines.map((l) => ({ ...l, cost: cost(l.cost) }));
@@ -126,6 +168,7 @@ export const runBidForm = async (cases) => {
     // The tie-out walks from the estimate to the form's total, to the cent, in every section that has one, and the
     // sections that add end on the form's own total.
     out.walk = Math.abs(t.total - form.total) < 0.005 && form.sections.every((s) => { const w = s.tieOut; return Math.abs(w.estimate - w.leftOut - w.waiting - w.onForm) < 0.005 && Math.abs(w.onForm + w.quantity + w.rounding + w.typed + w.markups - w.total) < 0.005; });
+    out.workbook = bookFaults(form, sections, c.items, lines);
     for (const [k, v] of Object.entries(t)) out[`tie.${k}`] = v;
     for (const s of form.sections) {
       out[`section.${s.key}`] = s.total;

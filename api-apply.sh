@@ -87,8 +87,10 @@ if [ "$mode" = check ]; then
   (cd "$api" && git ls-files -co --exclude-standard -z | tar --null --ignore-failed-read -T - -cf - 2>/dev/null) | tar -xf - -C "$scratch" ||
     die "could not copy the api's working tree to $scratch"
   [ -f "$scratch/pyproject.toml" ] || die "the scratch copy has no pyproject.toml"
-  # mypy's cache only makes the check faster; a stale entry is rechecked by mypy itself.
-  [ -d "$api/.mypy_cache" ] && cp -r "$api/.mypy_cache" "$scratch/.mypy_cache" 2>/dev/null
+  # mypy's cache only makes the check faster: mypy compares each file with its entry by content and checks again what
+  # differs. It is kept in a volume of this script's own (the copy on the host is never written by the container, so it
+  # was always cold), named by the image, so another Python, mypy or package set starts an empty one.
+  cache_volume="intelcost-api-apply-mypy-$(docker image inspect "$image" --format '{{.Id}}' 2>/dev/null | cut -d: -f2 | cut -c1-12)"
   for f in ${removes[@]+"${removes[@]}"}; do rm -f "${scratch:?}/${f:?}"; done
   (cd "$stage" && tar --exclude=./.remove -cf - .) | tar -xf - -C "$scratch" || die "could not lay the stage over the scratch copy"
   docker image inspect "$image" >/dev/null 2>&1 || die "no local image $image"
@@ -114,13 +116,13 @@ if [ "$mode" = check ]; then
       export "$kv"
       names+=(-e "$k")
     done <<<"$live_env"
-    (cd "$scratch" && tar -cf - .) | MSYS_NO_PATHCONV=1 docker run --rm -i --pull never --network none \
+    (cd "$scratch" && tar -cf - .) | MSYS_NO_PATHCONV=1 docker run --rm -i --pull never --network none -v "$cache_volume:/var/cache/mypy" \
       ${names[@]+"${names[@]}"} -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/tmp/chk -w /tmp/chk "$image" sh -c '
 mkdir -p /tmp/chk && tar -xf - -C /tmp/chk || { echo "GATES unpack=1"; exit 0; }
 cd /tmp/chk
 ruff check .; a=$?
 ruff format --check .; b=$?
-mypy app; c=$?
+mypy --cache-dir /var/cache/mypy app; c=$?
 h=$(alembic heads 2>&1); d=$?
 printf "%s\n" "$h"
 n=$(printf "%s\n" "$h" | grep -c "(head)")

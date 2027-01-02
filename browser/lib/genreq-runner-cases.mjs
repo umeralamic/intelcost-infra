@@ -17,11 +17,13 @@
  *   final cleaning 12,000 SF × 0.10                  1,200.00   the project's gross area, the template's subcontract
  *   builder's risk 1,850 off                              off   nothing priced, Qty blank
  *   field office, no rate                    needs a basis   "needs a rate"
+ *   waste hauls 12 field weeks × 110.00            1,320.00   D-1618: the duration's field weeks, not its 14 priced
+ *   water truck on earthwork weeks          needs a basis   no schedule, and the project is not a site job
  *   the alternate's staff 2 WK × 1,000.00            2,000.00   the alternate's weeks_added alone
  *   general liability 1% of the bid total          in the bid   D-1592: no cost on the line; the bid summary's gross-up
- * Direct cost 80,923.00; labor 64,648.00 of which staff 42,600.00; man hours 1,344; overtime at 6 days of 8 h (48 h a
+ * Direct cost 82,243.00; labor 64,648.00 of which staff 42,600.00; man hours 1,344; overtime at 6 days of 8 h (48 h a
  * week, 8 at time and a half): half the rate on 8/48 of the labor that is not staff: 22,048.00 ÷ 12 = 1,837.33. The bid
- * (no rates, every markup 0): (80,923.00 + 1,837.33) ÷ 0.99 = 83,596.29, of which the liability line is 835.96.
+ * (no rates, every markup 0): (82,243.00 + 1,837.33) ÷ 0.99 = 84,929.63, of which the liability line is 849.30.
  */
 
 import { request } from "node:http";
@@ -48,6 +50,8 @@ const G = {
   norate: U(410),
   altStaff: U(411),
   liability: U(412),
+  hauls: U(413),
+  water: U(414),
 };
 
 const FIELDS = ["uuid", "name", "type", "unit", "color", "folder_uuid", "class_folder_uuid", "layer_uuid", "parent_uuid", "effective_quantity", "multiplier", "position", "created_at", "classification_ref_id", "is_reference", "sheet_uuids", "sheet_uuid", "formula_qty", "is_stale", "origin", "source_type", "geometries", "dimensions"];
@@ -82,6 +86,8 @@ export const RUNNER_BUNDLE = {
       gr(G.off, "Builder's risk", "LS", 0),
       gr(G.norate, "Field office", "WK", 0),
       gr(G.liability, "General liability", "LS", 1),
+      gr(G.hauls, "Waste hauls", "WK", 12),
+      gr(G.water, "Water truck", "WK", 0),
       item(G.altStaff, "Alternate's superintendent", "count", "WK", 2, N_01, L_ALT, "general_requirement"),
     ],
   },
@@ -141,6 +147,8 @@ export const RUNNER_BUNDLE = {
         driver(G.clean, "quantity", { basis: "gross_sf", rate: 0.1 }, { template_key: "final_cleaning" }),
         driver(G.off, "amount", { amount: 1850 }, { state: "off" }),
         driver(G.norate, "time", { count: 1 }),
+        driver(G.hauls, "time", { rate: 110, rate_unit: "week", weeks_of: "field", cost_kind: "other" }),
+        driver(G.water, "time", { rate: 500, rate_unit: "week", weeks_of: "earthwork" }),
         driver(G.liability, "percent", { basis: "bid", percent: 1 }),
         driver(G.altStaff, "time", { staff: [{ role: "Superintendent", share: 1, weekly_cost: 1000 }] }),
       ],
@@ -172,9 +180,11 @@ export const RUNNER_EXPECT = {
     { item: G.off, name: "builder's risk", qty: null, unit: "LS", item_cost: 0, gr: { state: "off", note: "off", staff: false } },
     { item: G.norate, name: "field office", qty: null, unit: "WK", item_cost: 0, gr: { state: "needs_basis", note: "needs a rate", staff: false } },
     { item: G.liability, name: "general liability", qty: 1, unit: "LS", item_cost: 0, gr: { state: "in_bid", note: "1% of the bid total, in the bid summary", staff: false, bid_pct: 1 } },
+    { item: G.hauls, name: "waste hauls on field weeks", qty: 12, unit: "WK", item_cost: 1320, other_cost: 1320, gr: { state: "calculated", note: null, staff: false } },
+    { item: G.water, name: "water truck on earthwork weeks", qty: null, unit: "WK", item_cost: 0, gr: { state: "needs_basis", note: "needs the earthwork weeks", staff: false } },
     { item: G.altStaff, name: "alternate's staff", qty: 2, unit: "WK", item_cost: 2000, labor_cost: 2000, man_hours: 80, gr: { state: "calculated", note: null, staff: true } },
   ],
-  totals: { item_cost: 80923, labor_cost: 64648, total_man_hours: 1344, overtime_premium: 22048 / 12, bid: { total: 83596.29, liability: 835.96 } },
+  totals: { item_cost: 82243, labor_cost: 64648, total_man_hours: 1344, overtime_premium: 22048 / 12, bid: { total: 84929.63, liability: 849.3 } },
 };
 
 const cent = (got, want) => typeof got === "number" && Math.abs(got - want) < 0.005;

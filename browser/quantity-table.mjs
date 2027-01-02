@@ -13,6 +13,7 @@ import { APP, openBrowser } from "./lib/bench.mjs";
 import { COST_CASES, ENV_ITEMS, ENV_SHEET } from "./lib/cost-cases.mjs";
 import { BIDFORM_CASES, runBidForm } from "./lib/bidform-cases.mjs";
 import { runBidFormRunnerRows } from "./lib/bidform-runner-cases.mjs";
+import { SCHEDULE_CASES, SCHEDULE_INPUT, runSchedule } from "./lib/schedule-cases.mjs";
 import { GENREQ_CASES } from "./lib/genreq-cases.mjs";
 import { GENREQ_RULE_CASES, STARTER_CASES } from "./lib/genreq-starter-cases.mjs";
 /** Every general requirements row the page prices: c1 and c4's, D-1607 and D-1608's, and D-1612's starter jobs. */
@@ -82,11 +83,16 @@ const mcpRows = JSON.parse(await readFile(`${QT}/mcp-py.json`, "utf8"));
 // D-1572, D-1573, D-1574 (F58 Phase 2): the change-set drive's counts (drives/qt-changes-d1572.py: checks, wrong, mcp_calls;
 // the shell fails before this on SKIPPED).
 const changeRows = JSON.parse(await readFile(`${QT}/changes-py.json`, "utf8"));
+// D-1596 (F59): the sheetless-paths drive's counts (drives/qt-genreq-d1596.py: checks, wrong, mcp_calls; the shell
+// fails before this on SKIPPED). D-1613: the same for general requirements over MCP (drives/qt-genreq-mcp-d1613.py).
+const genreqRows = JSON.parse(await readFile(`${QT}/genreq-py.json`, "utf8"));
+const genreqMcpRows = JSON.parse(await readFile(`${QT}/genreq-mcp-py.json`, "utf8"));
 const browser = await openBrowser();
 let web;
 let costs;
 let genreq;
 let bidform;
+let schedule;
 let equipmentAnswers;
 let waterAnswers;
 let dewaterAnswers;
@@ -633,6 +639,7 @@ try {
   // (§3.2) and the bid's gross-up through the same modules.
   // Bid Form rows (F60, D-1623): the owner's items priced from the lines by the grid's own module, the app's bond in them.
   bidform = await page.evaluate(runBidForm, BIDFORM_CASES);
+  schedule = await page.evaluate(runSchedule, SCHEDULE_INPUT);
   genreq = await page.evaluate(async (cases) => {
     const gr = await import("/src/lib/estimate/generalRequirements.ts");
     const comps = await import("/src/lib/estimate/components.ts");
@@ -644,7 +651,7 @@ try {
     const price = (c, weeks) => {
       const x = c.ctx ?? {};
       // D-1608: `wages` is the project's wage set by craft name (an empty object: a project with none); the old rows' `laborerRate` stays.
-      const ctx = { scope: { weeks, directCost: x.directCost ?? 0, directLabor: x.directLabor ?? 0 }, weekHours: x.weekHours ?? 40, prices: new Map(Object.entries(x.prices ?? {})), wages: x.wages ? new Map(Object.entries(x.wages)) : null, laborerRate: x.laborerRate ?? null, grossSf: x.grossSf ?? null, hardscapeSf: x.hardscapeSf ?? null, sheetCount: x.sheetCount ?? null, laborHours: x.laborHours ?? null, typedQuantity: x.typedQuantity ?? null, costKind: x.costKind ?? null };
+      const ctx = { scope: { weeks, fieldWeeks: x.fieldWeeks ?? null, earthworkWeeks: x.earthworkWeeks ?? null, directCost: x.directCost ?? 0, directLabor: x.directLabor ?? 0 }, jobType: x.jobType ?? null, weekHours: x.weekHours ?? 40, prices: new Map(Object.entries(x.prices ?? {})), wages: x.wages ? new Map(Object.entries(x.wages)) : null, laborerRate: x.laborerRate ?? null, grossSf: x.grossSf ?? null, hardscapeSf: x.hardscapeSf ?? null, sheetCount: x.sheetCount ?? null, laborHours: x.laborHours ?? null, typedQuantity: x.typedQuantity ?? null, costKind: x.costKind ?? null };
       const driver = { driver_kind: c.driver.kind, params: c.driver.params ?? {}, state: c.driver.state ?? "on", typed_over: c.driver.typed_over ?? false };
       const r = gr.grLine(driver, { itemUuid: c.id, name: c.name ?? null, unit: c.unit ?? null }, ctx);
       const burden = x.burden == null ? undefined : { byCraft: {}, fallback: x.burden };
@@ -665,7 +672,7 @@ try {
     };
     return cases.map((c) => {
       if (c.kind === "weeks") return { priced: gr.pricedWeeks(c.duration), withFloat: gr.weeksWithFloat(c.duration), over: gr.contractTimeCheck(c.duration).over, weekHours: gr.weekHours(c.duration) };
-      if (c.kind === "scope") return { weeks: gr.scopeWeeks({ duration: c.duration ?? null, alternate: c.alternate ?? null }) };
+      if (c.kind === "scope") return gr.scopeTime({ duration: c.duration ?? null, alternate: c.alternate ?? null });
       if (c.kind === "marker") return { gr: gr.isGeneralRequirement(c.item, new Map(Object.entries(c.nodes))) };
       if (c.kind === "check") {
         const k = gr.tableCheck({ rates: c.rates, jobType: c.jobType, directCost: c.directCost, bandCost: c.bandCost ?? null, built: c.built ?? [], tolerancePct: c.tolerancePct ?? null });
@@ -3432,6 +3439,17 @@ for (const [i, c] of GENREQ_ALL.entries()) {
     } else if (!cent(got, want)) wrong.push(`${c.id}.${field}: ${got}, expected ${want}`);
   }
 }
+// The Schedule's rows (F61): days, crews, the order, the critical path and the three cases, by the app's own module.
+let scheduleFigures = 0;
+for (const [i, c] of SCHEDULE_CASES.entries()) {
+  for (const [field, want] of Object.entries(c.expect)) {
+    scheduleFigures += 1;
+    const got = schedule?.[i]?.[field];
+    const same = typeof want === "number" ? typeof got === "number" && Math.abs(got - want) < 1e-6 : got === want;
+    if (!same) wrong.push(`${c.id}.${field}: ${got}, by hand ${want}`);
+  }
+}
+if (!(scheduleFigures > 0)) wrong.push("schedule rows: none ran");
 // Bid Form rows (F60, D-1623): every figure to the cent, every flag exact; and the same job through the runner.
 let bidformFigures = 0;
 for (const [i, c] of BIDFORM_CASES.entries()) {
@@ -3735,6 +3753,12 @@ if (!mcpRows.skipped) {
 // table reads its counts, so the summary prints them, and a skipped or empty run is a failure (the founder, 2026-12-31).
 if (changeRows.skipped) wrong.push(`change-set rows: SKIPPED (${changeRows.skipped})`);
 else if (!(changeRows.checks > 0) || changeRows.wrong) wrong.push(`change-set rows: ${changeRows.checks} checks, ${changeRows.wrong} wrong`);
+// The six sheetless paths (D-1596) and general requirements over MCP (D-1613): each drive checks its rows in the api's
+// process; a skipped or empty run is a failure.
+if (genreqRows.skipped) wrong.push(`sheetless-path rows: SKIPPED (${genreqRows.skipped})`);
+else if (!(genreqRows.checks > 0) || genreqRows.wrong) wrong.push(`sheetless-path rows: ${genreqRows.checks} checks, ${genreqRows.wrong} wrong`);
+if (genreqMcpRows.skipped) wrong.push(`general requirements MCP rows: SKIPPED (${genreqMcpRows.skipped})`);
+else if (!(genreqMcpRows.checks > 0) || genreqMcpRows.wrong) wrong.push(`general requirements MCP rows: ${genreqMcpRows.checks} checks, ${genreqMcpRows.wrong} wrong`);
 
 const worked = CASES.filter((c) => c.expect !== undefined).length;
 if (disagree.length || wrong.length) {
@@ -3762,7 +3786,10 @@ console.log(
     : `MCP rows (D-1550): ${mcpRows.rows.length} items stored through the takeoff routes and read back through list_takeoff_items (${mcpRows.read_one} through get_takeoff_item) equal the browser's engine, the api's and the hand answers to the 4 places the tools give, units right`,
 );
 console.log(`change-set rows (D-1572, D-1573, D-1574): ${changeRows.checks} checks, ${changeRows.mcp_calls} MCP calls in the api's process (a set proposed, accepted, undone; proposed assemblies; the computed figures), all right`);
+console.log(`general requirements, the six sheetless paths (D-1596): ${genreqRows.checks} checks, ${genreqRows.mcp_calls} MCP calls in the api's process (typed SF and LF lines never stale, a change set on one, a share bundle, package and folder undo, out of Unfiled, an assembly applied), all right`);
+console.log(`general requirements over MCP (D-1613): ${genreqMcpRows.checks} checks, ${genreqMcpRows.mcp_calls} MCP calls in the api's process (the read, the change proposed, previewed, accepted and undone, the refusals), all right`);
 console.log(`general requirements rows (F59 c1 and c4, D-1594, D-1592): ${GENREQ_CASES.length} rows, the five drivers, the weeks, the marker, burden once, the table check and the bid's gross-up, right to the cent`);
 console.log(`general requirements rows (D-1607, D-1608, D-1612): ${GENREQ_RULE_CASES.length} rows of each kind in its column and of craft hours at the wage set, the laborer standing in and the workspace week, with the words that say which; ${STARTER_CASES.length} starter jobs (the lines made, on, off and waiting, the total and the totals by kind), right to the cent`);
+console.log(`schedule rows (F61, D-1626): ${SCHEDULE_CASES.length} jobs, ${scheduleFigures} figures through the app's module (days from hours and production, overlaps, cures, lead times, crews and their cap, phases, part of the job, the three cases, typed days and links, a circle named), right to the day`);
 console.log(`bid form rows (F60, D-1623): ${BIDFORM_CASES.length} forms, ${bidformFigures} figures through the grid's module (markups inside and under the items, both quantity rules, measuring lines, spread and pins, pay items, a deduct, an allowance, a typed price; the app's bond), and ${bidformRunner.figures} through the takeoff-runner (app ${bidformRunner.app_commit}), right to the cent`);
 console.log(`general requirements in the runner (F59 c3 and c4, D-1594, D-1592): ${RUNNER_EXPECT.lines.length} lines of one bundle through the takeoff-runner (app ${runnerRows.app_commit}), Qty, Unit, state, the percent-of-bid line in its bid and every cent equal to the grid's engine and the hand answers`);
