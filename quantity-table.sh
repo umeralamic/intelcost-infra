@@ -345,6 +345,20 @@ docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-mcp-d1550.p
 # a pass (the founder, 2026-12-31).
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-changes-d1572.py" </dev/null >$QT/changes-py.json || { echo "FAIL  change-set rows (above)"; exit 1; }
 if grep -q '"skipped"' $QT/changes-py.json; then echo "FAIL  change-set rows SKIPPED: $(cat $QT/changes-py.json)"; exit 1; fi
+# D-1596 (F59, the founder's check 8 of 2027-01-01): on a throwaway the drive makes and removes, in the api's own
+# process: typed SF and LF general requirement lines never stale; an AI change set (sub-items, cost components) on a
+# sheetless line proposed, accepted and undone; a share link's item details with one in the project; undo of a deleted
+# package and of a deleted folder holding one; one moved out of Unfiled; an assembly applied to one (the second tab's
+# live update is the project frame, proven by hand). The drive adds only its own throwaway's id to the general_requirements
+# flag row and takes only it out (the founder's conditions). An api with the feature off says SKIPPED, and that is a failure.
+docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-genreq-d1596.py" </dev/null >$QT/genreq-py.json || { echo "FAIL  general requirements rows (above)"; exit 1; }
+if grep -q '"skipped"' $QT/genreq-py.json; then echo "FAIL  general requirements rows SKIPPED: $(cat $QT/genreq-py.json)"; exit 1; fi
+# D-1613, D-1614 (F59 step e): general requirements over MCP, on a throwaway the drive makes and removes, in the api's own
+# process after the real sign-in: the read tool's lines, weeks and check, the general_requirement change proposed,
+# previewed, accepted and undone (a first duration's undo leaves none), and the refusals. The flag row gains and loses
+# only the throwaway's id (the founder's conditions, 2027-01-02). SKIPPED is a failure.
+docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/qt-genreq-mcp-d1613.py" </dev/null >$QT/genreq-mcp-py.json || { echo "FAIL  general requirements MCP rows (above)"; exit 1; }
+if grep -q '"skipped"' $QT/genreq-mcp-py.json; then echo "FAIL  general requirements MCP rows SKIPPED: $(cat $QT/genreq-mcp-py.json)"; exit 1; fi
 # Union agreements (D-1041): an agreement's craft through the engine, cash vs plan fringe, a craft not in it location-adjusted.
 docker compose exec -T "$QT_API" sh -lc "cd /srv && python drives/quantity-table.py union" </dev/null || { echo "FAIL  union (above)"; exit 1; }
 # Typed values on a site machine across Apply tier (D-758 follow-up): carried, or named in the notice.

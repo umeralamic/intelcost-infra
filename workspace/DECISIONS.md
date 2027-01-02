@@ -45553,3 +45553,186 @@ until its line in `quantity-table.sh` has the founder's yes (D-1563), as D-1596'
 `agent/tools/__init__.py`, `agent/guide.py`, `agent/registry.py`, `agent/contract.json`. App: the runner's output and
 Review AI work's label (in D-1608's commit). Infra: the drive; `quantity-table.sh` after his yes. MCP impact: new tool
 (`get_general_requirements`), changed tool (`propose_estimate_changes` gains the kind `general_requirement`).
+
+### D-1614 — Undo of a first duration removes the row: the project reads "needs a duration" again
+
+**Status:** decided 2027-01-02, the founder's answer 1 ("Undo of a first duration removes the row. After an undo the
+project must be exactly as before: 'needs a duration', no typed zero"). Amends D-1613, whose undo put zero weeks back.
+**Area:** Api (AI apps, general requirements), Infra (the D-1613 drive)
+
+**Decision.** Undo of an accepted `general_requirement` duration change whose `before` held no duration deletes the
+project's duration row (`genreq/service.py` `clear_duration`) and rewrites the time lines' quantities, as a duration
+write does; with a duration before, it writes that one back as now. The read answers `duration` null again and every
+time line waits for a duration. The drive gains the row: a set proposed and accepted on a project with no duration,
+undone, reads null again and the time line's quantity is what it was.
+
+**Consequences.** Api only, no contract change. MCP impact: none (the tool's shape is the same; what undo leaves is
+corrected).
+
+### D-1615 — "Add a starter line…" on the group header's right-click
+
+**Status:** decided 2027-01-02, the founder's answer 2 (go; "in its list, mark the lines that start at the job's
+current size"). Building in the app.
+**Area:** App (estimate grid, general requirements)
+
+**Decision.** Right-click on the general requirements group's header opens a menu with "Add a starter line…" (no new
+toolbar button, D-1425), for a person who may price. The dialog lists every starter of the workspace that is not
+hidden, by its name and code, with a search; a line that would start on at the job's current size (the one function of
+D-1610, `starterLinesFor`, at the base bid's direct cost today) is marked "starts at this size", and one the project
+already has is marked "in the project" and may be added again. The chosen lines are added to the package the group is
+in, with the starter's kind and defaults, **on**: a line a person picks is wanted, so a starter's off reason shows as a
+note in the list and does not turn the line off. No line already there is touched.
+
+**Consequences.** `genreq/StarterLineDialog.tsx`, `EstimatingView.tsx`. MCP impact: none.
+
+### D-1616 — One line in the group header when the job's band moved since switch-on; the cost at switch-on is kept
+
+**Status:** decided 2027-01-02, the founder's answer 3: D-1611's notice is not built now; "build only one line in the
+group header when the job's band differs from the band at switch-on, naming both bands, with no Accept logic".
+**Area:** Api (schema, settings), App (group header)
+
+**Decision.** `project_gr_settings.switch_on_cost` (`numeric(16,2)`, null) holds the base bid's direct cost at the
+moment the switch went from off to on, sent by the app in the settings write and stored only on that step (a later
+settings save never moves it; off and on again takes the new cost). The app finds both bands in the workspace's table
+for the project's job type and, when they differ, the group header says so in one line with both bands' words. No
+Accept, no Keep, nothing changes a line. A project switched on before this shows nothing. With no job type typed, the
+suggested one is used, as the check against the percent table does.
+
+**Consequences.** One nullable column, schema only, folded into the general requirements migration before the push.
+MCP impact: none. D-1611 stays proposed, for later.
+
+### D-1617 — The two general requirements drives join `quantity-table.sh`, on the founder's conditions
+
+**Status:** decided 2027-01-02, the founder's answer 4 (his yes under D-1563).
+**Area:** Infra (quantity table)
+
+**Decision.** `drives/qt-genreq-d1596.py` and `drives/qt-genreq-mcp-d1613.py` each get the one pattern: run the
+drive, fail on a non-zero exit, fail on "skipped", plus comment lines. Nothing else in the file changes. Each drive
+touches only its own throwaways and leaves the flag row's other ids as found. Three lines in
+`browser/quantity-table.mjs` that would print D-1596's counts in the summary are not part of the yes and wait.
+
+**Consequences.** Infra only. MCP impact: none.
+
+### D-1618 — Hauls, daily cleaning and dust control read the priced weeks; the plan means field weeks: a defect, fix proposed
+
+**Status:** found 2027-01-02 answering the founder's question 7; **the fix waits for his yes** (it changes figures he
+has accepted in D-1612's rows).
+**Area:** App (general requirements engine), the workspaces' starter rows
+
+**Finding.** The engine has one week number, field + start-up + close-out, and every time line reads it. Plan §7.5
+gives dumpster hauls and progressive cleaning per **field** week, and dust control per **earthwork** field week. So
+those lines are priced for the start-up and close-out weeks too.
+
+**Proposed.** A `weeks_of: "field"` parameter on a time or count driver (absent: the priced weeks, as now), set on
+those starters; the typed `weeks` the driver already takes serves dust control's earthwork weeks until the schedule
+gives them; the words say "field wk"; D-1612's hand answers worked again. Lines already in a project change only by
+Reset to starter.
+
+**Consequences.** None until his yes.
+
+### D-1619 — The fixture's figures: a correction to D-1612, and the infra commits that carry them wait
+
+**Status:** found 2027-01-02 answering the founder's question 9; **the remedy waits for his choice. Infra is not to be
+pushed before it.**
+**Area:** Infra (quantity table fixture), hard rule 15
+
+**Finding.** D-1612 says the fixture's percent table is never the firm's and that nothing of the founder's table
+enters the repo. That was wrong: some of the fixture's percents, and its starter rows and prices, are the same as what
+was loaded into his workspace. They sit in infra commits that are local only; no remote holds them. The plan
+document's section 7 drafts are in the mirror as well.
+
+**Proposed.** Replace the fixture's figures with invented round ones, work the four jobs again by hand, and rewrite the
+unpushed infra commits so history never carries the old ones.
+
+**Consequences.** The api and the app can be pushed on their own; infra waits.
+
+### D-1620 — First enable picks the starters at the job's real direct cost, not at zero: a defect of D-1610 fixed
+
+**Status:** found and fixed 2027-01-02, in the smoke of D-1616.
+**Area:** App (estimate grid, general requirements)
+
+**Finding.** The grid summed each scope's direct cost only when the project already had a general requirement line. With
+the switch off, or on and empty, the sum was absent and read as 0.00: the settings dialog's count, the starters first
+enable makes and the band percents they start with were those of a job in the lowest band, whatever it cost. No project
+of the founder's had been switched on. The quantity table did not see it: its rows hand the cost to the function.
+
+**Decision.** The sums are made whenever the project has the feature; lines that would be general requirements (made as
+one, or on a flagged node) are left out of them with the switch off too, so the figure is the same before and after.
+
+**Consequences.** `EstimatingView.tsx` only. MCP impact: none.
+
+### D-1621 — D-1577 option B built: a Calculate over MCP is a change set, run by the button's own module
+
+**Status:** accepted by the founder 2027-01-02 (D-1577, option B); building.
+**Area:** App (earthwork Calculate, takeoff runner, Review AI work), Api (agent tools, one migration), contract 1.10.0
+
+**Decision.**
+1. **One module.** The pure part of the Calculate button (what it reads, its key, the sheet's lines, the job balance
+   across sheets) moves out of the hook into `src/features/takeoff/earthwork/calculateSheet.ts`, `jobPlan.ts`,
+   `compaction.ts` and `utilities/settings.ts`. The button and the runner call the same functions. The runner may import
+   these pure modules and the pure ones they use (`geotech/placed`, `utilities/calculate`); this amends D-1574 1, which
+   kept the runner out of `src/features`. They take data in and return data out (hard rule 2).
+2. **The api assembles the bundle at run time** from the same route functions the page's requests reach, and posts it to
+   the runner's `/earthwork/calculate`. Nothing of the bundle is stored.
+3. **Refusals.** A shape, surface, assumption or link changed since the last Calculate, on the sheet or on another member
+   of its job, refuses with the sheets named. No scale, no assumptions, no first Calculate, and a sheet inside a stitched
+   site refuse too. A Calculate by an older engine does not refuse: the answer says so, since refusing could never clear.
+4. **The proposal** is a change set of one change, kind `calculate`: totals before and after, and the lines new, changed
+   or gone, by sheet. The same Calculate proposed twice gives the set already awaiting review. Nothing to change
+   proposes nothing. `propose_estimate_changes` does not take the kind.
+5. **Accepting follows the button:** the bundle is read again, run again, must give the same fingerprint, and is written
+   through the button's two routes. It takes Edit takeoff. Running it takes Edit estimates, Edit takeoff and the owner's
+   Suggested changes switch.
+6. **Undo is exact.** The accept keeps the inverse of every row it changed (`agent_change.restore`, jsonb, a schema-only
+   migration). Undo puts them back and refuses if any of them changed since.
+7. **Review AI work** lists the calculated sheet's lines first, then the job's other sheets with the balance lines
+   rewritten on each.
+8. The layout allowance's bid row is not synced again on accept: it follows the assumptions, and changed assumptions refuse.
+
+**Consequences.** The recheck that wrote nothing is gone: `run_calculate` with no difference still answers the figures
+and "Nothing would change". MCP impact: changed tool (`run_calculate`).
+
+### D-1622 — A duplicated project keeps its general requirements and its pay items: a gap fixed
+
+**Status:** found and fixed 2027-01-02, preparing general requirements for the push.
+**Area:** Api (Duplicate project, a shared link's Save to my workspace)
+
+**Finding.** The copier's table list never gained F59's per-project tables, so a copy's general requirement lines had no
+driver (nothing to price them), no duration, and the switch off. The owner's pay items (D-1331) were missing from the
+list too, so a copy's bid total was lower than the original's by their amount.
+
+**Decision.** `project_gr_settings`, `project_duration`, `layer_duration_delta`, `gr_line_driver` and
+`estimate_pay_item` are copied. Into another workspace they cross only with pricing, as the estimate's other tables do.
+
+**Consequences.** A copy's bid total equals the original's. Copies already made are not changed. MCP impact: none.
+
+### D-1623 — F60 Bid Form begins (plan piece B): the schema, the api, one pricing module, and what the plan left to the build
+
+**Status:** accepted by the founder 2027-01-02 (his item 12), on his answers D-1587; in build, behind its own flag.
+**Area:** Estimating; Backend; Frontend; takeoff runner
+
+**Decision.**
+1. **Flag.** `bid_form`, off by default, as general requirements has its own. Off, every route answers 404 and nothing
+   shows.
+2. **Schema** (plan 2.2, schema only): `bid_form`, `bid_form_section`, `bid_item`, `bid_line_link`,
+   `bid_form_import`, and `takeoff_layer.bid_section_id`. An item's number is unique in its section whatever its case;
+   rows with no number repeat freely.
+3. **No price is stored.** `src/lib/estimate/bidForm.ts` works every figure out from the rows and the estimate;
+   `bidFormInput.ts` feeds it. The grid and the runner call both.
+4. **A pay item's row** reads its words, quantity and price from the estimate's pay item, and edits write there. A pay
+   item added in the estimate is added to a started form; deleting either deletes both.
+5. **Left to the build, decided here.** (a) A machine cost no line carries is spread, like a general requirement.
+   (b) A percent-of-bid line's price is its own amount; it takes no other markup. (c) Typed amounts (allowances) fall
+   in the tie-out's "typed prices" row, since the estimate does not hold them. (d) Lines nobody has placed and items
+   with no price yet are their own tie-out row, "waiting", so the walk always adds up. (e) With markups at the bottom,
+   the markups on the quantity differences are their own row. (f) A line in a package excluded from the bid is left
+   out with that reason unless someone places it. (g) A deductive alternate's lines are priced as positive and its
+   section reads negative; nothing multiplies them by -1 in the estimate. (h) The share of the bond that the pay items
+   cause goes into the other items, since the owner's price for a pay item is fixed. (i) Pay items join the first base
+   section when a form starts. (j) A package's multiplier multiplies the takeoff quantity as it does the cost,
+   so a unit price stays the price of one unit.
+6. **Permissions.** Reading takes the project; every write takes Edit estimates. Share guests see nothing (P-15).
+
+**Consequences.** Build order: the migration and the api; the module in the grid; the runner to the cent; the quantity
+table's rows; then the screens two per commit, paste and Excel import, Suggest links. MCP impact: none yet
+(`get_bid_form` and its change kinds follow the screens).
