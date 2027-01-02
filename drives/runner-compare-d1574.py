@@ -95,6 +95,20 @@ async def main(project_uuid: str) -> int:
             print(f"  group {group['name']}: {money(group['total']['item_cost'])} ({len(group['line_keys'])} lines)")
             for child in group["children"]:
                 print(f"    {child['name']}: {money(child['total']['item_cost'])} ({len(child['line_keys'])} lines)")
+        form = out.get("bid_form")
+        if form is None:
+            print("bid form: none")
+        else:
+            walk = "; ".join(f"{name} {money(amount)}" for name, amount in form["tie_out"].items())
+            print(f"bid form total: {money(form['total'])}; finished {form['finished']}; waiting {form['waiting']}")
+            print(f"  walk: {walk}")
+            for section in form["sections"]:
+                print(f"  section total {money(section['total'])}, {len(section['items'])} items")
+                for item in section["items"]:
+                    print(
+                        f"    takeoff qty {item['takeoff_qty']}, unit price {money(item['unit_price'])}, total "
+                        f"{money(item['total'])}, flags {item['flags']}"
+                    )
         stale = await earthwork_lines.stale_sheet_ids(workspace.id, session, project.id)
         rows = (
             await session.execute(

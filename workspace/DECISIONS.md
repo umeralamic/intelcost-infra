@@ -45736,6 +45736,10 @@ list too, so a copy's bid total was lower than the original's by their amount.
    section when a form starts. (j) A package's multiplier multiplies the takeoff quantity as it does the cost,
    so a unit price stays the price of one unit. (k) An in-lieu alternate shows its own price beside the total. The
    base lines it would replace have nowhere to be held as a credit yet, so the form does not work out the net change.
+   (l) A base bid package with no lines gets no section when a form starts (every project is seeded with two); a line
+   put there later belongs to the first base section. (m) A package made an alternate, unit prices or an allowance
+   after the form started gets a section of that kind: its own changes kind when nothing else uses it, otherwise a new
+   one is made. Without this its lines would have stayed in the base bid.
 6. **Permissions.** Reading takes the project; every write takes Edit estimates. Share guests see nothing (P-15).
 
 **Consequences.** Build order: the migration and the api; the module in the grid; the runner to the cent; the quantity

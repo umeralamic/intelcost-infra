@@ -11,6 +11,8 @@ import { readFile, writeFile } from "node:fs/promises";
 
 import { APP, openBrowser } from "./lib/bench.mjs";
 import { COST_CASES, ENV_ITEMS, ENV_SHEET } from "./lib/cost-cases.mjs";
+import { BIDFORM_CASES, runBidForm } from "./lib/bidform-cases.mjs";
+import { runBidFormRunnerRows } from "./lib/bidform-runner-cases.mjs";
 import { GENREQ_CASES } from "./lib/genreq-cases.mjs";
 import { GENREQ_RULE_CASES, STARTER_CASES } from "./lib/genreq-starter-cases.mjs";
 /** Every general requirements row the page prices: c1 and c4's, D-1607 and D-1608's, and D-1612's starter jobs. */
@@ -84,6 +86,7 @@ const browser = await openBrowser();
 let web;
 let costs;
 let genreq;
+let bidform;
 let equipmentAnswers;
 let waterAnswers;
 let dewaterAnswers;
@@ -628,6 +631,8 @@ try {
   // General requirements rows (F59 step c1, D-1594; c4, D-1592): the driver module's figures through the app's own engine,
   // the way the grid and the runner price a general requirement line (rules 2, no wastage, multiplier 1); the table check
   // (§3.2) and the bid's gross-up through the same modules.
+  // Bid Form rows (F60, D-1623): the owner's items priced from the lines by the grid's own module, the app's bond in them.
+  bidform = await page.evaluate(runBidForm, BIDFORM_CASES);
   genreq = await page.evaluate(async (cases) => {
     const gr = await import("/src/lib/estimate/generalRequirements.ts");
     const comps = await import("/src/lib/estimate/components.ts");
@@ -3427,6 +3432,18 @@ for (const [i, c] of GENREQ_ALL.entries()) {
     } else if (!cent(got, want)) wrong.push(`${c.id}.${field}: ${got}, expected ${want}`);
   }
 }
+// Bid Form rows (F60, D-1623): every figure to the cent, every flag exact; and the same job through the runner.
+let bidformFigures = 0;
+for (const [i, c] of BIDFORM_CASES.entries()) {
+  for (const [field, want] of Object.entries(c.expect)) {
+    bidformFigures += 1;
+    const got = bidform[i]?.[field];
+    if (typeof want === "number" ? !cent(got, want) : got !== want) wrong.push(`${c.id}.${field}: ${got}, expected ${want}`);
+  }
+}
+const bidformRunner = await runBidFormRunnerRows();
+if (bidformRunner.skipped) wrong.push(`runner bid form rows: SKIPPED (${bidformRunner.skipped})`);
+else for (const line of bidformRunner.wrong) wrong.push(`runner.bidform.${line}`);
 // General requirements in the runner (F59 step c3, D-1594): one bundle through the takeoff-runner's POST /estimate on
 // the compose network, its two passes against the same hand-worked cents. A runner that cannot be reached fails the
 // table: it is part of the bench, and the api's AI apps price with it.
@@ -3747,4 +3764,5 @@ console.log(
 console.log(`change-set rows (D-1572, D-1573, D-1574): ${changeRows.checks} checks, ${changeRows.mcp_calls} MCP calls in the api's process (a set proposed, accepted, undone; proposed assemblies; the computed figures), all right`);
 console.log(`general requirements rows (F59 c1 and c4, D-1594, D-1592): ${GENREQ_CASES.length} rows, the five drivers, the weeks, the marker, burden once, the table check and the bid's gross-up, right to the cent`);
 console.log(`general requirements rows (D-1607, D-1608, D-1612): ${GENREQ_RULE_CASES.length} rows of each kind in its column and of craft hours at the wage set, the laborer standing in and the workspace week, with the words that say which; ${STARTER_CASES.length} starter jobs (the lines made, on, off and waiting, the total and the totals by kind), right to the cent`);
+console.log(`bid form rows (F60, D-1623): ${BIDFORM_CASES.length} forms, ${bidformFigures} figures through the grid's module (markups inside and under the items, both quantity rules, measuring lines, spread and pins, pay items, a deduct, an allowance, a typed price; the app's bond), and ${bidformRunner.figures} through the takeoff-runner (app ${bidformRunner.app_commit}), right to the cent`);
 console.log(`general requirements in the runner (F59 c3 and c4, D-1594, D-1592): ${RUNNER_EXPECT.lines.length} lines of one bundle through the takeoff-runner (app ${runnerRows.app_commit}), Qty, Unit, state, the percent-of-bid line in its bid and every cent equal to the grid's engine and the hand answers`);
